@@ -196,6 +196,7 @@ template <class T>
 T Solver::channel_flow(const Channel& c, const T& ua, const T& qa, const T& qb) const {
     using std::exp;
     using std::expm1;
+    using std::log1p;
     if (c.from != c.to) {
         const double xa = value(qa) - c.E, xb = value(qb) - c.E;
         // f(xa) - f(xb), escrito para que no se cancele cuando son casi iguales.

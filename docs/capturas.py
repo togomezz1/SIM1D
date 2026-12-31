@@ -17,7 +17,7 @@ os.environ.setdefault("QT_SCALE_FACTOR", "2")
 
 from PIL import Image, ImageChops, ImageOps  # noqa: E402
 from PySide6.QtCore import QEventLoop, QPoint, QRect, QTimer  # noqa: E402
-from PySide6.QtWidgets import QApplication, QPushButton  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea  # noqa: E402
 
 from sim1d import load  # noqa: E402
 from sim1d.gui import app as gui, theme  # noqa: E402
@@ -91,6 +91,12 @@ def fold(w, titles, name):
         grid = head.parentWidget()._grid
         parts += [head, grid.itemAt(grid.indexOf(head) + 1).widget()]
     wait(200)
+    area = parts[0]  # en una pantalla baja, la sección puede haber quedado fuera de la vista
+    while not isinstance(area, QScrollArea):
+        area = area.parentWidget()
+    area.ensureWidgetVisible(parts[-1])
+    area.ensureWidgetVisible(parts[0])
+    wait(100)
     shoot(w, name, parts[0], to=parts[-1])
 
 
