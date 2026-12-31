@@ -13,6 +13,10 @@ Describa una celda capa por capa y obtenga su curva J-V, su eficiencia y lo que 
 <a href="#citar">Citar</a>
 </p>
 
+<p align="center">
+<a href="https://github.com/togomezz1/SIM1D/actions/workflows/pruebas.yml"><img src="https://github.com/togomezz1/SIM1D/actions/workflows/pruebas.yml/badge.svg" alt="Pruebas automáticas"></a>
+</p>
+
 ![Ventana de SIM1D con una celda de perovskita](docs/latex/capturas/ventana_bandas.png)
 
 SIM1D resuelve la ecuación de Poisson y las de continuidad de electrones y huecos en una pila de semiconductores, con
@@ -73,8 +77,8 @@ python3 -m venv ~/sim1d-env
 En los tres sistemas, la última línea abre la ventana y es la única que hace falta de ahí en adelante. Para desinstalar, borre la carpeta `sim1d-env`.
 Los errores más comunes y su solución están en la sección 2.6 de la [documentación](docs/SIM1D_documentacion.pdf).
 
-> SIM1D se desarrolló y se probó en macOS con Apple Silicon. El núcleo da los mismos resultados compilado para Intel/AMD y con GCC, pero la
-> instalación completa en Windows y Linux todavía no se ha probado.
+> Con cada cambio, GitHub instala SIM1D, corre las pruebas y abre la ventana en Windows, Linux y macOS, y sigue estas instrucciones en
+> Ubuntu, Debian y Fedora. [Ver los resultados](https://github.com/togomezz1/SIM1D/actions).
 
 ## Usar
 
@@ -121,7 +125,8 @@ No hay un número máximo de capas. Una simulación completa tarda menos de un s
 
 [**SIM1D_documentacion.pdf**](docs/SIM1D_documentacion.pdf) reúne la instalación, el manual, la teoría física, los métodos numéricos, la explicación del
 código, seis ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
-[SIM1D_overleaf.zip](docs/SIM1D_overleaf.zip) se puede subir directamente a Overleaf.
+se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.githubusercontent.com/togomezz1/SIM1D/main/docs/SIM1D_overleaf.zip)
+(pide iniciar sesión).
 
 ## Organización
 
@@ -129,7 +134,7 @@ código, seis ejemplos de aplicación y la validación con sus referencias. Est�
 |---|---|
 | [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
 | [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
-| [`tests/`](tests) | 118 pruebas automáticas |
+| [`tests/`](tests) | 120 pruebas automáticas |
 | [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros métodos, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
 

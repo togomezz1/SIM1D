@@ -148,7 +148,8 @@ publicado no se puede confirmar:
 - **Procesador y compilador:** el núcleo da los mismos resultados compilado para Apple Silicon y para Intel/AMD
   (diferencia relativa menor que 1e-13), con Clang y con GCC 15. No hubo errores con los detectores de memoria y de
   comportamiento indefinido.
-- **Sin probar:** la instalación completa y la interfaz en Linux y en Windows.
+- **Sistemas:** GitHub instala SIM1D, corre las 120 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
+  ([resultados](https://github.com/togomezz1/SIM1D/actions)).
 
 ## Errores que encontró esta validación
 
