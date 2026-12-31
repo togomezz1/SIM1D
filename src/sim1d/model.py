@@ -340,7 +340,8 @@ class Conditions:
     # Circuito externo. Los voltajes son los de los terminales
     Rs: float = 0.0              # resistencia en serie [ohm cm^2]
     Rsh: float = 0.0             # resistencia en paralelo [ohm cm^2]; 0: no hay
-    # Capacitancia, en las mismas condiciones de luz que la curva J-V
+    # Capacitancia
+    capacitance_light: bool = False  # con la luz de la curva J-V; si no, en la oscuridad
     compute_cv: bool = False
     cv_start: float = -1.0
     cv_stop: float = 0.4
@@ -350,10 +351,17 @@ class Conditions:
     cf_voltage: float = 0.0
     cf_start: float = 1e2        # [Hz]
     cf_stop: float = 1e7
+    # Iones móviles: en las curvas estacionarias se acomodan a cada voltaje; si no, se quedan
+    # donde estaban en equilibrio
+    ions_follow: bool = True
     # Curva J-V medida en el tiempo, de ida y de vuelta (histéresis)
     compute_scan: bool = False
     scan_rate: float = 0.1       # [V/s]
     scan_from: float = 1.2       # voltaje donde se espera antes de empezar, y de donde se baja
+    # Respuesta al apagar la luz
+    compute_decay: bool = False
+    decay_open: bool = True      # a circuito abierto se sigue el voltaje; si no, la corriente en cortocircuito
+    decay_time: float = 1e-3     # [s]
 
     def validate(self) -> list[str]:
         out = []
@@ -375,6 +383,8 @@ class Conditions:
             out.append("La curva C-f necesita frecuencias positivas, con la final mayor que la inicial.")
         if self.compute_scan and (not self.scan_rate > 0 or self.scan_from <= self.v_start):
             out.append("El barrido en el tiempo necesita una rapidez positiva y salir de un voltaje mayor que el inicio.")
+        if self.compute_decay and not self.decay_time > 0:
+            out.append("El tiempo para seguir el decaimiento debe ser positivo.")
         return out
 
 

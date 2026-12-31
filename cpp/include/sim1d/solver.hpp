@@ -123,8 +123,8 @@ private:
     };
     // Lo que está guardado en el dispositivo en un instante.
     struct Stored {
-        std::vector<double> n, p, f;  // por media caja; f es la ocupación de sus defectos con carga
-        std::vector<double> sheet;    // ocupación de los defectos de interfaz
+        std::vector<double> n, p, f;  // por media caja; f es la parte llena y la vacía de cada defecto con carga
+        std::vector<double> sheet;    // lo mismo para los defectos de interfaz
         std::vector<double> ions;     // por nodo
         std::vector<double> P;        // por intervalo: eps dphi/dx / q
     };

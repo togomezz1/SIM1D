@@ -11,21 +11,21 @@ Solver::Stored Solver::store() const {
     const size_t M = iv_.size();
     s.n.assign(2 * M, 0.0);
     s.p.assign(2 * M, 0.0);
-    s.f.assign(2 * M * max_traps_, 0.0);
-    s.sheet.assign(iface_.size() * max_sheet_, 0.0);
+    s.f.assign(4 * M * max_traps_, 0.0);
+    s.sheet.assign(2 * iface_.size() * max_sheet_, 0.0);
     s.P.resize(M);
     for (size_t k = 0; k < M; ++k) {
         const Interval& iv = iv_[k];
         double Jn, Jp;
         fluxes<double>(iv, &u_[k], &v_[k], &w_[k], s.P[k], Jn, Jp);
         if (iv.iface >= 0) {
-            if (max_sheet_) iface_rates<double>(iv, &u_[k], &v_[k], &w_[k], rule_, &s.sheet[iv.iface * max_sheet_]);
+            if (max_sheet_) iface_rates<double>(iv, &u_[k], &v_[k], &w_[k], rule_, &s.sheet[2 * iv.iface * max_sheet_]);
             continue;
         }
         for (size_t half = 2 * k; half < 2 * k + 2; ++half) {
             const size_t i = k + half % 2;
             const auto b = bulk<double>(mat_[half % 2 ? iv.mat_r : iv.mat_l], u_[i], v_[i], w_[i], rule_, half,
-                                        max_traps_ ? &s.f[half * max_traps_] : nullptr);
+                                        max_traps_ ? &s.f[2 * half * max_traps_] : nullptr);
             s.n[half] = b.n;
             s.p[half] = b.p;
         }

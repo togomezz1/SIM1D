@@ -42,8 +42,9 @@ S Solver::history(const TimeRule<S>& rule, std::vector<double> Stored::*what, si
 // Densidades, carga y recombinación en un punto de una capa.
 //
 // La ocupación f de un defecto con carga cumple df/dt = capturas - emisiones. Con la regla de
-// tiempo, df/dt = a f + H y f se despeja: por eso los defectos no agregan incógnitas. Los
-// neutros no guardan carga, y se toma siempre su valor estacionario.
+// tiempo, df/dt = a f + H y f se despeja: por eso los defectos no agregan incógnitas. La parte
+// vacía, e = 1 - f, se lleva aparte porque restarla borra sus cifras cuando el defecto está casi
+// lleno. Los neutros no guardan carga, y se toma siempre su valor estacionario.
 template <class T, class S>
 Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T& w, const TimeRule<S>& rule,
                              size_t half, double* occupation) const {
@@ -73,14 +74,18 @@ Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T&
         b.un += rate;
         b.up += rate;
         if (!charged) continue;
-        const T H = history(rule, &Stored::f, half * max_traps_ + j);
+        const size_t past = 2 * (half * max_traps_ + j);
+        const T Hf = history(rule, &Stored::f, past), He = history(rule, &Stored::f, past + 1);
         if (rule.on()) {
-            b.un += (t.Nt * t.cn) * (rule.a * b.n + H * (b.n + n1)) / den;
-            b.up -= (t.Nt * t.cp) * (rule.a * p1 + H * (b.p + p1)) / den;
+            b.un += (t.Nt * t.cn) * (n1 * Hf - b.n * He) / den;
+            b.up += (t.Nt * t.cp) * (p1 * He - b.p * Hf) / den;
         }
-        const T f = (t.cn * b.n + t.cp * p1 - H) / den;
+        const T f = (t.cn * b.n + t.cp * p1 - Hf) / den;
         b.rho += t.Nt * (t.q0 + (t.q1 - t.q0) * f);
-        if (occupation) occupation[j] = value(f);
+        if (occupation) {
+            occupation[2 * j] = value(f);
+            occupation[2 * j + 1] = value(T((t.cn * n1 + t.cp * b.p - He) / den));
+        }
         ++j;
     }
     b.r_rad = m.B * excess;
@@ -159,21 +164,26 @@ Solver::IfaceRates<T> Solver::iface_rates(const Interval& iv, const T* u, const 
         const T px = -pl * p1r * expm1(w[0] - w[1]);  // paso de huecos izq -> der vía el defecto
         T Unl = t.cn * nx + t.cp * (ll + lr), Unr = t.cp * (rl + rr) - t.cn * nx;
         T Upl = t.cp * px + t.cn * (ll + rl), Upr = t.cn * (lr + rr) - t.cp * px;
-        const T H = charged ? T(history(rule, &Stored::sheet, iv.iface * max_sheet_ + j)) : T(0.0);
+        const size_t past = 2 * (iv.iface * max_sheet_ + j);
+        const T Hf = timed ? T(history(rule, &Stored::sheet, past)) : T(0.0);
+        const T He = timed ? T(history(rule, &Stored::sheet, past + 1)) : T(0.0);
         if (timed) {
-            Unl += rule.a * nl + H * (nl + n1l);
-            Unr += rule.a * nr + H * (nr + n1r);
-            Upl -= rule.a * p1l + H * (pl + p1l);
-            Upr -= rule.a * p1r + H * (pr + p1r);
+            Unl += n1l * Hf - nl * He;
+            Unr += n1r * Hf - nr * He;
+            Upl += p1l * He - pl * Hf;
+            Upr += p1r * He - pr * Hf;
         }
         r.Un_l += (t.Nt * t.cn) * Unl / den;
         r.Un_r += (t.Nt * t.cn) * Unr / den;
         r.Up_l += (t.Nt * t.cp) * Upl / den;
         r.Up_r += (t.Nt * t.cp) * Upr / den;
         if (!charged) continue;
-        const T f = (t.cn * (nl + nr) + t.cp * (p1l + p1r) - H) / den;
+        const T f = (t.cn * (nl + nr) + t.cp * (p1l + p1r) - Hf) / den;
         r.rho += t.Nt * (t.q0 + (t.q1 - t.q0) * f);
-        if (occupation) occupation[j] = value(f);
+        if (occupation) {
+            occupation[2 * j] = value(f);
+            occupation[2 * j + 1] = value(T((t.cn * (n1l + n1r) + t.cp * (pl + pr) - He) / den));
+        }
         ++j;
     }
     return r;

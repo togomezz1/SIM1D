@@ -1,4 +1,4 @@
-"""Barridos sobre el núcleo en C++: curva J-V, perfiles internos y eficiencia cuántica."""
+"""Barridos sobre el núcleo en C++: curva J-V, perfiles, eficiencia cuántica, capacitancia y tiempo."""
 
 from __future__ import annotations
 
@@ -8,10 +8,11 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from . import _core, optics
-from .model import Conditions, Device
+from .model import KB, Conditions, Device
 
 # Flujo solar de entrada en mW/cm^2 para 1 sol (AM1.5G).
 P_SUN = 100.0
+EPS0 = 8.8541878128e-14  # [F/cm]
 
 
 HINT = ("Suele pasar cuando una capa queda aislada por barreras de energía muy altas, de más de 1.5 eV: "
@@ -33,6 +34,46 @@ class Metrics:
 
 
 @dataclass
+class Capacitance:
+    x: np.ndarray  # voltaje [V] o frecuencia [Hz]
+    C: np.ndarray  # [nF/cm^2]
+    G: np.ndarray  # conductancia [S/cm^2]
+
+    def mott_schottky(self, eps: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """1/C^2 [cm^4/F^2] y, para una unión en un material de permitividad `eps`, el ancho de la
+        zona de carga [um] y el dopaje aparente [1/cm^3] en cada voltaje."""
+        inverse = (1e-9 * self.C) ** -2.0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            doping = -2.0 / (optics.Q * eps * EPS0 * np.gradient(inverse, self.x))
+        return inverse, 1e4 * eps * EPS0 * np.sqrt(inverse), doping
+
+    def step(self) -> np.ndarray:
+        """-f dC/df [nF/cm^2]: tiene un máximo en la frecuencia a la que deja de responder cada defecto."""
+        return -np.gradient(self.C, np.log(self.x))
+
+
+@dataclass
+class Scan:
+    V: np.ndarray              # [V], de menor a mayor
+    J_down: np.ndarray         # bajando desde el voltaje de espera [mA/cm^2]
+    J_up: np.ndarray           # volviendo a subir
+    down: Metrics | None
+    up: Metrics | None
+
+
+@dataclass
+class Decay:
+    t: np.ndarray              # tiempo desde que se apaga la luz [s]
+    y: np.ndarray              # voltaje [V] o corriente [mA/cm^2]
+    open: bool
+
+    def lifetime(self, T: float) -> np.ndarray:
+        """Tiempo de vida aparente [s] del decaimiento del voltaje: (kT/q) / |dV/dt|."""
+        with np.errstate(divide="ignore"):
+            return KB * T / np.abs(np.gradient(self.y, self.t))
+
+
+@dataclass
 class Result:
     device: Device
     conditions: Conditions
@@ -45,7 +86,11 @@ class Result:
     built_in: float
     wavelength: np.ndarray | None = None
     eqe: np.ndarray | None = None
-    absorbed: np.ndarray | None = None  # fracción de fotones absorbida en el dispositivo
+    absorbed: np.ndarray | None = None  # fotones absorbidos en el dispositivo [%]
+    cv: Capacitance | None = None
+    cf: Capacitance | None = None
+    scan: Scan | None = None
+    decay: Decay | None = None
     J_generated: float = 0.0           # corriente equivalente a toda la luz absorbida [mA/cm^2]
     warnings: list[str] = field(default_factory=list)
 
@@ -95,6 +140,23 @@ def measure(solver: _core.Solver, V: np.ndarray, J: np.ndarray, suns: float) -> 
     return Metrics(jsc, voc, 100 * pmax / (jsc * voc), 100 * pmax / (P_SUN * suns), vmp, pmax / vmp)
 
 
+def curve_metrics(V: np.ndarray, J: np.ndarray, suns: float) -> Metrics | None:
+    """Los mismos parámetros, leídos de una curva ya medida (V creciente). None si no cruza Voc."""
+    k = int(np.argmax(J > 0))
+    if k == 0 or V[0] > 0:
+        return None
+    voc = V[k - 1] - J[k - 1] * (V[k] - V[k - 1]) / (J[k] - J[k - 1])
+    jsc = -float(np.interp(0.0, V, J))
+    P = -V * J
+    m = int(np.clip(np.argmax(P[: k + 1]), 1, len(V) - 2))
+    a, b, _ = np.polyfit(V[m - 1 : m + 2] - V[m], P[m - 1 : m + 2], 2)  # parábola por los tres puntos más altos
+    vmp = V[m] - b / (2 * a) if a < 0 else V[m]
+    pmax = P[m] - b * b / (4 * a) if a < 0 else P[m]
+    if voc <= 0 or jsc <= 0 or pmax <= 0:
+        return None
+    return Metrics(jsc, float(voc), 100 * pmax / (jsc * voc), 100 * pmax / (P_SUN * suns), float(vmp), float(pmax / vmp))
+
+
 def _sweep(solver: _core.Solver, V: np.ndarray, tick: Callable[[str], None], label: str,
            stop_after_voc: bool, profiles: dict | None) -> tuple[np.ndarray, str | None]:
     J = []
@@ -114,15 +176,81 @@ def _sweep(solver: _core.Solver, V: np.ndarray, tick: Callable[[str], None], lab
     return np.array(J), None
 
 
+def _admittance(solver: _core.Solver, frequency: float) -> tuple[float, float]:
+    omega = 2 * np.pi * frequency
+    y = solver.admittance(omega)
+    return 1e9 * y.imag / omega, y.real
+
+
+def _capacitance(solver: _core.Solver, x: np.ndarray, bias: Callable[[float], None], frequency: Callable[[float], float],
+                 tick: Callable[[str], None], label: str) -> tuple[Capacitance, str | None]:
+    out: list[tuple[float, float]] = []
+    warn = None
+    for value in x:
+        tick(f"{label}: {value:.3g}")
+        try:
+            bias(float(value))
+            out.append(_admittance(solver, frequency(float(value))))
+        except RuntimeError as e:
+            warn = f"{label}: {e}."
+            break
+    C, G = np.array(out).reshape(-1, 2).T
+    return Capacitance(x[: len(out)], C, G), warn
+
+
+def _scan(solver: _core.Solver, cond: Conditions, V: np.ndarray, tick: Callable[[str], None]) -> Scan:
+    """Curva J-V con el voltaje cambiando a `scan_rate`: baja desde `scan_from` y vuelve a subir."""
+    solver.set_ions_follow(True)
+    solver.solve(float(V[-1]))  # la espera antes de medir
+    J = [1e3 * solver.current()]
+    path = np.concatenate([V[::-1][1:], V[1:]])
+    before = V[-1]
+    for v in path:
+        tick(f"Barrido en el tiempo: V = {v:.3f} V")
+        solver.evolve(abs(v - before) / cond.scan_rate, float(v))
+        J.append(1e3 * solver.current())
+        before = v
+    down, up = np.array(J[: len(V)][::-1]), np.array(J[len(V) - 1 :])
+    suns = cond.suns if cond.illuminated else 0.0
+    return Scan(V, down, up, curve_metrics(V, down, suns) if suns else None, curve_metrics(V, up, suns) if suns else None)
+
+
+def _decay(solver: _core.Solver, cond: Conditions, voc: float | None, t: np.ndarray, tick: Callable[[str], None]) -> Decay:
+    """Voltaje a circuito abierto, o corriente en cortocircuito, después de apagar la luz."""
+    solver.set_ions_follow(True)
+    solver.solve(voc if cond.decay_open else 0.0)
+    solver.set_dark()
+    solver.set_ions_follow(False)
+    y, before = [], 0.0
+    for now in t:
+        tick(f"Decaimiento: t = {now:.2e} s")
+        if cond.decay_open:
+            solver.evolve_open_circuit(now - before)
+        else:
+            solver.evolve(now - before, 0.0)
+        y.append(solver.voltage() if cond.decay_open else 1e3 * solver.current())
+        before = now
+    return Decay(t, np.array(y), cond.decay_open)
+
+
+def _steps(start: float, stop: float, step: float) -> np.ndarray:
+    return start + step * np.arange(int(round((stop - start) / step)) + 1)
+
+
 def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool] | None = None) -> Result:
     """Simula el dispositivo. `progress(fracción, mensaje)` devuelve False para cancelar."""
     problems = device.validate() + cond.validate()
     if problems:
         raise ValueError("\n".join(problems))
 
-    V = cond.v_start + cond.v_step * np.arange(int(round((cond.v_stop - cond.v_start) / cond.v_step)) + 1)
+    V = _steps(cond.v_start, cond.v_stop, cond.v_step)
     light_on = cond.illuminated and cond.suns > 0
-    total = len(V) * ((1 if light_on else 0) + (1 if cond.compute_dark or not light_on else 0)) + 2
+    dark = cond.compute_dark or not light_on
+    V_cv = _steps(cond.cv_start, cond.cv_stop, cond.cv_step) if cond.compute_cv else np.array([])
+    f = np.geomspace(cond.cf_start, cond.cf_stop, 1 + int(round(10 * np.log10(cond.cf_stop / cond.cf_start)))) if cond.compute_cf else np.array([])
+    V_scan = _steps(cond.v_start, cond.scan_from, cond.v_step) if cond.compute_scan else np.array([])
+    t = cond.decay_time * np.geomspace(1e-6, 1.0, 61) if cond.compute_decay and light_on else np.array([])
+    total = 2 + len(V) * (light_on + dark) + len(V_cv) + len(f) + 2 * len(V_scan) + len(t)
     done = 0
 
     def tick(msg: str) -> None:
@@ -132,25 +260,32 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
             raise Cancelled
 
     tick("Equilibrio")
+    external = cond.Rs, 1 / cond.Rsh if cond.Rsh > 0 else 0.0
     solver = _core.Solver(device.to_core(cond.T, cond.fermi_dirac))
+    solver.set_external(*external)
+    solver.set_ions_follow(cond.ions_follow)
     solver.solve_equilibrium()
     res = Result(device, cond, V, None, None, None, {}, solver.profile(), solver.built_in_voltage)
 
-    if cond.compute_dark or not light_on:
+    if dark:
         res.J_dark, warn = _sweep(solver, V, tick, "Oscuridad", False, None if light_on else res.profiles)
         if warn:
             res.warnings.append(warn)
 
+    generation = None
     if light_on or cond.compute_qe:
         solver.solve_equilibrium()
         if light_on:
-            solver.set_generation(optics.solar_generation(device, cond, solver))
+            generation = optics.solar_generation(device, cond, solver)
+            solver.set_generation(generation)
             res.J_generated = 1e3 * solver.photogenerated_current()
-            try:
-                solver.solve(0.0)
-            except RuntimeError as e:
-                res.warnings.append(f"Con luz: {e}. {HINT}")
-                return res
+        try:
+            # Se mide con el dispositivo en cortocircuito, sin las resistencias externas.
+            solver.set_external(0.0, 0.0)
+            solver.solve(0.0)
+        except RuntimeError as e:
+            res.warnings.append(f"Con luz: {e}. {HINT}")
+            return res
         if cond.compute_qe:
             tick("Eficiencia cuántica")
             wl = np.arange(cond.wl_start, cond.wl_stop + 0.5 * cond.wl_step, cond.wl_step)
@@ -158,6 +293,7 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
             res.wavelength = wl
             res.eqe = 100 * solver.quantum_efficiency(absorbed.ravel())
             res.absorbed = 100 * absorbed.sum(axis=1)
+        solver.set_external(*external)
     if light_on:
         res.J_light, warn = _sweep(solver, V, tick, "Con luz", True, res.profiles)
         if warn:
@@ -168,4 +304,37 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
             res.warnings.append(f"No se pudieron calcular los parámetros de la celda: {e}")
         if res.metrics is None and not res.warnings:
             res.warnings.append("La curva con luz no cruza corriente cero: amplíe el barrido de voltaje para obtener Voc, FF y eficiencia.")
+
+    def restart(light: bool) -> None:
+        solver.set_ions_follow(cond.ions_follow)
+        solver.solve_equilibrium()
+        if light and generation is not None:
+            solver.set_generation(generation)
+
+    if cond.compute_cv:
+        restart(cond.capacitance_light)
+        res.cv, warn = _capacitance(solver, V_cv, solver.solve, lambda _: cond.cv_frequency, tick, "C-V, V")
+        if warn:
+            res.warnings.append(warn)
+    if cond.compute_cf:
+        restart(cond.capacitance_light)
+        try:
+            solver.solve(cond.cf_voltage)
+            res.cf, warn = _capacitance(solver, f, lambda _: None, lambda x: x, tick, "C-f, f (Hz)")
+        except RuntimeError as e:
+            warn = f"C-f: {e}."
+        if warn:
+            res.warnings.append(warn)
+    try:
+        if cond.compute_scan:
+            restart(light_on)
+            res.scan = _scan(solver, cond, V_scan, tick)
+        if len(t):
+            if cond.decay_open and res.metrics is None:
+                res.warnings.append("El decaimiento del voltaje necesita una curva J-V que llegue hasta Voc.")
+            else:
+                restart(True)
+                res.decay = _decay(solver, cond, res.metrics.Voc if res.metrics else None, t, tick)
+    except RuntimeError as e:
+        res.warnings.append(f"Cálculo en el tiempo: {e}.")
     return res

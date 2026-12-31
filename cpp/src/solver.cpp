@@ -405,6 +405,7 @@ void Solver::gummel(int iterations) {
 bool Solver::newton(int max_it, double tol) {
     const int N = num_nodes();
     std::vector<double> d(nv_ * N);
+    double before = 1e300;  // cambio en la iteración anterior
     for (int it = 0; it < max_it; ++it) {
         ++newton_its_;
         update_channels();
@@ -453,7 +454,11 @@ bool Solver::newton(int max_it, double tol) {
             change = std::max({change, std::abs(sv), std::abs(sw), std::abs(sz)});
         }
         if (dV != 0.0) set_contacts(V_ + t * dV);
-        if (t == 1.0 && change < tol) {
+        // Cerca de la solución cada cambio es el cuadrado del anterior. Si ya no baja, es que llegó al
+        // error de redondeo, que se nota en portadores casi ausentes (menos de uno por cm^3).
+        const bool rounding = change < 1e-5 && change > 0.5 * before;
+        before = change;
+        if (t == 1.0 && (change < tol || rounding)) {
             for (size_t k = 0; k < iv_.size(); ++k) {
                 Jn_[k] = d[nv_ * k + kJn];
                 Jp_[k] = d[nv_ * k + kJp];
