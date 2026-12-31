@@ -159,7 +159,7 @@ Lo que SCAPS no calcula, o no publica con ejemplos, se comparó con resultados p
 | Interferencia, en capas antirreflejo | COMSOL | 0.0002 puntos |
 | Túnel en una barrera, a 300 K | COMSOL | 1 % entre -0.6 y 0.15 V; 5 % en todo el rango |
 | Túnel hacia los defectos, a 300 K | Lumerical | 9 % |
-| Iones, capacitancia y tiempo, en una perovskita | Setfos | 2.8 % en la C-f a oscuras; hasta 19 % en un salto de voltaje |
+| Iones, capacitancia y tiempo, en una perovskita | Setfos | 2.8 % en la C-f a oscuras; hasta 22 % en un salto de voltaje |
 
 Con el túnel, casi toda la diferencia viene de que cada programa usa otra fórmula. El quinto es Sentaurus: en una celda de CdS/CdTe da lo mismo que SIM1D
 dentro de 0.002 mA/cm².
