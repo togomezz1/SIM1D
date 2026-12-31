@@ -115,7 +115,7 @@ class StackView(QWidget):
             add(LayerRow(L, t), ("layer", i))
             if i < len(ifaces):
                 n = len(ifaces[i].defects)
-                tunnel = "  ·  unión túnel" if ifaces[i].band_to_band else "  ·  túnel" if ifaces[i].tunnel else ""
+                tunnel = "  ·  unión túnel" if ifaces[i].band_to_band else "  ·  túnel" if ifaces[i].tunnel or ifaces[i].trap_tunnel else ""
                 b = QPushButton("Interfaz" + (f"  ·  {n} defecto{'s' if n > 1 else ''}" if n else "  ·  sin defectos") + tunnel)
                 b.setObjectName("iface")
                 b.setFixedHeight(22)
@@ -356,7 +356,8 @@ class DevicePanel(QWidget):
         f.number(L, "Cn_auger", "Auger, Cn", "cm⁶/s", ch)
         f.number(L, "Cp_auger", "Auger, Cp", "cm⁶/s", ch)
         f.section("Defectos")
-        table = DefectTable(L.defects, "cm⁻³", "Energía sobre la banda de valencia", Defect(Et=round(L.Eg / 2, 3)), L.grading is not None)
+        table = DefectTable(L.defects, "cm⁻³", "Energía sobre la banda de valencia", Defect(Et=round(L.Eg / 2, 3)), L.grading is not None,
+                            multivalent=True)
         table.changed.connect(ch)
         f.full(table)
         f.section("Absorción de luz")
@@ -373,6 +374,12 @@ class DevicePanel(QWidget):
         silicon = QPushButton("Poner los valores del silicio")
         silicon.clicked.connect(lambda: (L.__dict__.update(SILICON_GAP), ch(), self._refresh_editor()))
         gap.full(silicon)
+
+        tunnel = self._fold(f, "Túnel hacia los defectos", L.trap_tunnel)
+        masses = tunnel.switch("La captura aumenta con el campo eléctrico", L.trap_tunnel, lambda on: (setattr(L, "trap_tunnel", on), ch()),
+                               "Las bandas alcanzan los defectos por túnel (modelo de Hurkx). Cuenta también para los tiempos de vida")
+        masses.number(L, "mass_n", "Masa de túnel, electrones", "m₀", ch, tip="En masas del electrón")
+        masses.number(L, "mass_p", "Masa de túnel, huecos", "m₀", ch, tip="En masas del electrón")
 
         ions = self._fold(f, "Iones móviles", L.ions > 0)
         ions.number(L, "ions", "Densidad media", "cm⁻³", ch, tip="Iones positivos, sobre un fondo negativo fijo que los compensa. 0 = no hay")
@@ -482,7 +489,9 @@ class DevicePanel(QWidget):
         self._tunnel_fields(f, face, (("tunnel", "A través de las barreras de esta unión",
                                        "Túnel dentro de una misma banda: picos entre materiales y capas de pocos nanómetros"),
                                       ("band_to_band", "De banda a banda (unión túnel)",
-                                       "Entre la banda de valencia de un lado y la de conducción del otro, como en una celda tándem")))
+                                       "Entre la banda de valencia de un lado y la de conducción del otro, como en una celda tándem"),
+                                      ("trap_tunnel", "Hacia los defectos de la interfaz",
+                                       "Los capturan portadores de las dos bandas que no alcanzan a llegar hasta la interfaz")))
         return f
 
     def _tunnel_fields(self, f: Form, owner: Interface | Contact, options) -> None:

@@ -119,9 +119,21 @@ def _bulk_defect(items: dict[str, str], L: Layer) -> Defect:
     return Defect(kind, Nt * 1e-6, Et, _numbers(items["sigma_n"])[0] * 1e4, _numbers(items["sigma_p"])[0] * 1e4, **_spread(items))
 
 
+def _trap_tunnel(face: Interface, defects: list[dict[str, str]]) -> None:
+    """En SCAPS cada defecto tiene su casilla de túnel y sus masas; en SIM1D las comparten todos los de la interfaz."""
+    on = [_on(items, "Tunneling to trap") for items in defects]
+    if not any(on):
+        return
+    masses = [_masses(items) for items in defects]
+    if face.tunnel:
+        masses.append({"mass_n": face.mass_n, "mass_p": face.mass_p})
+    if not all(on) or any(m != masses[0] for m in masses):
+        raise NotModelled("túnel distinto hacia cada defecto de una interfaz")
+    face.trap_tunnel = True
+    face.mass_n, face.mass_p = masses[0]["mass_n"], masses[0]["mass_p"]
+
+
 def _interface_defect(items: dict[str, str], a: Layer, b: Layer) -> Defect:
-    if _on(items, "Tunneling to trap"):
-        raise NotModelled("túnel hacia los defectos de una interfaz")
     spread = _spread(items)
     # Un defecto distribuido trae la densidad del máximo, por eV.
     total = {"uniform": 1.0, "gauss": np.sqrt(np.pi)}[spread["distribution"]] * spread["width"] if spread else 1.0
@@ -195,6 +207,8 @@ def read_definition(path: str | Path) -> ScapsCase:
     device.interfaces = device.normalized_interfaces()
     for k, items in pending:
         device.interfaces[k].defects.append(_interface_defect(items, device.layers[k], device.layers[k + 1]))
+    for k in {k for k, _ in pending}:
+        _trap_tunnel(device.interfaces[k], [items for j, items in pending if j == k])
 
     for side, items in fronts.items():
         if "optical filter" not in items:

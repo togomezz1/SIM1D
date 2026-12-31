@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from sim1d import Conditions, Contact, Defect, Device, Layer, _core, load, load_example, optics, run, save
+from sim1d import Conditions, Contact, Defect, Device, Layer, Level, _core, load, load_example, optics, run, save
 from sim1d.model import Grading, Interface, OpticalLayer, from_dict
 
 SI = dict(Eg=1.12, chi=4.05, eps=11.7, Nc=2.8e19, Nv=2.65e19, mu_n=1000.0, mu_p=400.0)
@@ -141,8 +141,10 @@ def test_a_stricter_time_tolerance_gives_a_smaller_error():
 def everything():
     graded = Layer("gradual", 1.0, grading=Grading([[0, 0.2], [0.4, 0.0], [1, 1]], {"Eg": 1.5, "Nc": 1e18}, {"Eg": 0.1}, {"model": "material", "name": "GaAs"}),
                    defects=[Defect("donor", 1e15, 0.3, distribution="gauss", width=0.05, Nt_end=1e16)], varshni_a=4.73e-4, varshni_b=636, bgn_energy=6.92e-3)
-    ionic = Layer("iones", 0.3, ions=1e18, D_ion=1e-11)
-    return Device("Todo ñ", [graded, ionic], [Interface([Defect("acceptor", 1e10, 0.4)], True, True, 0.1, 0.2)], Contact(False, 4.7, tunnel=True, mass_n=0.3), Contact(),
+    ionic = Layer("iones", 0.3, ions=1e18, D_ion=1e-11, trap_tunnel=True, mass_n=0.2, mass_p=0.4,
+                  defects=[Defect("amphoteric", 1e14, 0.4, more=[Level(0.7, 1e-14, 1e-16)]),
+                           Defect("custom", 1e13, 0.2, more=[Level(0.5), Level(0.8)], top_charge=2, degeneracy=False)])
+    return Device("Todo ñ", [graded, ionic], [Interface([Defect("acceptor", 1e10, 0.4)], True, True, 0.1, 0.2, True)], Contact(False, 4.7, tunnel=True, mass_n=0.3), Contact(),
                   [OpticalLayer("Vidrio", 1000.0, "Vidrio"), OpticalLayer("propio", 0.1, "", 1.8, 0.01)], [OpticalLayer("Ag", 0.1, "Ag")])
 
 
@@ -150,6 +152,41 @@ def test_new_options_survive_a_file(tmp_path):
     cond = Conditions(Rs=1.0, Rsh=300.0, fermi_dirac=True, interference=True, compute_cv=True, compute_scan=True, decay_open=False)
     save(tmp_path / "d.json", everything(), cond)
     assert load(tmp_path / "d.json") == (everything(), cond)
+
+
+def test_degeneracy_shifts_the_levels():
+    """De las cuatro maneras de llenar dos niveles, dos tienen un solo electrón: es como subir kT ln 2 el primero y bajar
+    lo mismo el segundo."""
+    base = dict(Eg=1.5, chi=4.0, eps=10.0, Nc=2e18, Nv=1.8e19, tau_n=1e-8, tau_p=1e-8)
+    shift = 0.025852 * np.log(2)
+
+    def current(*defects):
+        return run(Device("n", [Layer("n", 0.5, Nd=2e16, defects=list(defects), **base)], [], Contact(), Contact(False, 5.2)),
+                   Conditions(v_stop=0.8, v_step=0.1, **ONLY_LIGHT)).J_light
+
+    plain = current(Defect("double_acceptor", 1e15, 0.3, more=[Level(1.0)], degeneracy=False))
+    counted = current(Defect("double_acceptor", 1e15, 0.3 + shift, more=[Level(1.0 - shift)]))
+    ignored = current(Defect("double_acceptor", 1e15, 0.3, more=[Level(1.0)]))
+    assert counted == pytest.approx(plain, rel=1e-6)
+    assert abs(ignored[0] / plain[0] - 1) > 1e-4
+
+
+@pytest.mark.parametrize("where", ["capa", "interfaz"])
+def test_tunnelling_to_defects_vanishes_for_heavy_carriers(where):
+    """Con masas enormes nadie cruza la barrera: queda la celda sin túnel. Con masas pequeñas se pierde voltaje."""
+    device, cond = load_example("cds_cdte")
+    device.interfaces = device.normalized_interfaces()
+    device.interfaces[1].defects = [Defect("neutral", 1e12, 0.6)]
+    cond.compute_dark = cond.compute_qe = False
+    plain = run(device, cond).metrics
+    for thing in device.layers if where == "capa" else device.interfaces:
+        thing.trap_tunnel, thing.mass_n, thing.mass_p = True, 1e30, 1e30
+    heavy = run(device, cond).metrics
+    for thing in device.layers if where == "capa" else device.interfaces:
+        thing.mass_n = thing.mass_p = 0.05
+    light = run(device, cond).metrics
+    assert (heavy.Voc, heavy.Jsc, heavy.FF) == pytest.approx((plain.Voc, plain.Jsc, plain.FF), rel=1e-9)
+    assert light.eta < plain.eta - 0.01
 
 
 def test_files_of_the_first_version_are_read():
@@ -166,6 +203,11 @@ def test_files_of_the_first_version_are_read():
     (lambda d, c: setattr(d.interfaces[0], "mass_n", 0.0), "Interfaz 1"),
     (lambda d, c: setattr(d.left, "mass_p", -1.0), "Contacto izquierdo"),
     (lambda d, c: setattr(d.layers[1], "ions", -1.0), "ions"),
+    (lambda d, c: setattr(d.layers[1], "mass_n", 0.0), "masas de túnel"),
+    (lambda d, c: setattr(d.layers[1].defects[0].more[0], "Et", 1.3), "1.3 eV, fuera del gap"),
+    (lambda d, c: d.layers[1].defects[0].more.clear(), "'amphoteric' no puede tener 1 nivel"),
+    (lambda d, c: setattr(d.layers[1].defects[1], "type", "donante"), "no existe el tipo de defecto 'donante'"),
+    (lambda d, c: d.interfaces[0].defects[0].more.append(Level()), "solo pueden ir dentro de una capa"),
     (lambda d, c: setattr(c, "Rs", -1.0), "resistencias"),
     (lambda d, c: (setattr(c, "compute_cv", True), setattr(c, "cv_step", 0.0)), "C-V"),
     (lambda d, c: (setattr(c, "compute_cf", True), setattr(c, "cf_start", 0.0)), "C-f"),

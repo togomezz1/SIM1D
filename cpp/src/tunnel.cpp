@@ -54,12 +54,20 @@ std::vector<Solver::Exit> Solver::exits(int start, int dir, int band, bool cross
     return r;
 }
 
-// Integral de sqrt(B - E) dx desde `start` hasta donde la banda baja a E [cm kT^(1/2)].
-double Solver::barrier(int start, int dir, int band, double E) const {
-    double sum = 0.0, b0 = band_edge(start, band) - E;
-    for (int i = start + dir; b0 > 0 && i >= 0 && i < num_nodes(); i += dir) {
+// Bordes de la banda desde el nodo `start` hasta el nodo `end`.
+std::vector<double> Solver::path(int start, int dir, int band, int end) const {
+    std::vector<double> r;
+    for (int i = start; i != end + dir; i += dir) r.push_back(band_edge(i, band));
+    return r;
+}
+
+// Integral de sqrt(B - E) dx desde `start` hasta donde la banda, de bordes `edges`, baja a E [cm kT^(1/2)].
+double Solver::barrier(int start, int dir, const std::vector<double>& edges, double E) const {
+    double sum = 0.0, b0 = edges[0] - E;
+    for (size_t k = 1; b0 > 0 && k < edges.size(); ++k) {
+        const int i = start + dir * int(k);
         const Interval& iv = iv_[std::min(i, i - dir)];
-        const double b1 = band_edge(i, band) - E, h = iv.iface >= 0 ? 0.0 : iv.h;
+        const double b1 = edges[k] - E, h = iv.iface >= 0 ? 0.0 : iv.h;
         const double r0 = std::sqrt(b0), r1 = b1 > 0 ? std::sqrt(b1) : 0.0;
         sum += b1 > 0 ? h * (b0 + r0 * r1 + b1) / (r0 + r1) : h * b0 * r0 / (b0 - b1);
         b0 = b1;
@@ -77,8 +85,10 @@ void Solver::add_intraband(int left, int right, int band, double prefactor, doub
     const auto R = right >= N ? std::vector<Exit>{{right, -kInf, kInf}} : exits(right, +1, band, true);
     const double top = std::max(L[0].low, R[0].low);
     const double scale = 2.0 * kWave * std::sqrt(mass * Vt_);
+    const std::vector<double> to_left = left < 0 ? std::vector<double>() : path(left, -1, band, L.back().node);
+    const std::vector<double> to_right = right >= N ? std::vector<double>() : path(right, +1, band, R.back().node);
     const auto action = [&](double E) {
-        return scale * ((left < 0 ? 0.0 : barrier(left, -1, band, E)) + (right >= N ? 0.0 : barrier(right, +1, band, E)));
+        return scale * ((left < 0 ? 0.0 : barrier(left, -1, to_left, E)) + (right >= N ? 0.0 : barrier(right, +1, to_right, E)));
     };
     // A menos de 2 kT de la cima el portador no salta: llega por deriva y difusión hasta la
     // interfaz, y el túnel solo le facilita cruzarla. Es el mínimo de SCAPS-1D, con un paso gradual.
@@ -238,7 +248,127 @@ void Solver::update_channels() {
         }
         if (f.band_to_band) add_band_to_band(j, f.mass_n * f.mass_p / (f.mass_n + f.mass_p));
     }
+    for (Link& l : links_) update_tails(l);
 }
+
+// ---------------------------------------------------------------- túnel hacia los defectos de una interfaz
+
+// Nodo del lado que tiene la banda de valencia más alta, desde donde se mide la energía del defecto, y esa energía [kT].
+std::pair<int, double> Solver::link_level(const Link& l) const {
+    const double a = -band_edge(l.interval, kW), b = -band_edge(l.interval + 1, kW);
+    const double Et = iface_[iv_[l.interval].iface][l.trap].Et;
+    return a > b ? std::pair(l.interval, a + Et) : std::pair(l.interval + 1, b + Et);
+}
+
+// Portadores con menos energía que el borde de la banda en la interfaz: no llegan a ella por la banda, pero sí por
+// túnel hasta el defecto. Cuentan los que tienen más energía que él. Después de llegar pierden la que les sobra.
+void Solver::update_tails(Link& l) {
+    l.tails.clear();
+    const Interface& f = dev_.interfaces[iv_[l.interval].iface];
+    const double Et = link_level(l).second;
+    for (const int band : {kV, kW})
+        for (const int dir : {-1, 1}) {
+            const int start = l.interval + (dir > 0);
+            const double level = band == kV ? Et : -Et, top = band_edge(start, band);
+            const double scale = 2.0 * kWave * std::sqrt((band == kV ? f.mass_n : f.mass_p) * Vt_);
+            const std::vector<Exit> out = exits(start, dir, band, true);
+            const std::vector<double> edges = path(start, dir, band, out.back().node);
+            const auto action = [&](double E) { return scale * barrier(start, dir, edges, E); };
+            for (const Exit& e : out) {
+                const double low = std::max(e.low, level), high = std::min(e.high, top);
+                if (!(high > low)) continue;
+                if (action(high) > top - high + 30.0) break;  // despreciable frente a los que llegan por la banda
+                const double N = band == kV ? at(e.node).Nc : at(e.node).Nv;
+                const auto density = [&](double E) { return N * std::exp(-E - action(E)); };
+                const auto put = [&](double states, double E) {
+                    if (states > 0.0) l.tails.push_back({e.node, band, states, E});
+                };
+                if (!dev_.fermi_dirac) {
+                    put(integrate(low, high, density), 0.0);
+                    continue;
+                }
+                const int n = std::max(1, int(std::ceil(high - low)));
+                const double h = (high - low) / n;
+                for (int i = 0; i < 2 * n; ++i) {
+                    const double E = low + (i / 2 + 0.5 + (i % 2 ? 0.5 : -0.5) / std::sqrt(3.0)) * h;
+                    put(0.5 * h * density(E), E);
+                }
+            }
+        }
+}
+
+// De dónde puede capturar portadores: de los dos lados de la interfaz y de las fuentes lejanas.
+std::vector<Solver::Source> Solver::sources(const Link& l) const {
+    std::vector<Source> r = l.tails;
+    for (const int node : {l.interval, l.interval + 1})
+        for (const int band : {kV, kW}) r.push_back({node, band, 0.0, 0.0});
+    return r;
+}
+
+// Ocupación del defecto con las fuentes `from`, y lo que le quita entonces a cada una de las fuentes `to`. Es la
+// fórmula de Pauwels y Vanhoutte con cualquier número de fuentes. Las capturas netas van como diferencias de
+// cuasi-Fermi, exactas cerca del equilibrio.
+Solver::Captures Solver::captures(const Link& l, const std::vector<Source>& from, const std::vector<Source>& to) const {
+    const IfaceTrap& t = iface_[iv_[l.interval].iface][l.trap];
+    const double E = link_level(l).second;
+    struct Rates { bool n; double q, in, out; };  // captura y emisión por cada defecto [1/s]
+    const auto arrive = [&](const Source& s) { return states<double>(s, u_[s.node], (s.band == kV ? v_ : w_)[s.node]); };
+    const auto rates = [&](const Source& s, double states) {
+        const bool n = s.band == kV;
+        const double q = (n ? v_ : w_)[s.node], c = (n ? t.cn : t.cp) * states;
+        return Rates{n, q, c * std::exp(n ? q : -q), c * std::exp(n ? E : -E)};
+    };
+    const auto together = [](const Source* a, const Source& b) { return a && a->node == b.node && a->band == b.band; };
+    std::vector<Rates> all;
+    double fill = 0.0, drain = 0.0;
+    const Source* before = nullptr;
+    for (const Source& s : from) {
+        const Rates b = rates(s, arrive(s));
+        fill += b.n ? b.in : b.out;
+        drain += b.n ? b.out : b.in;
+        if (together(before, s)) {  // otra energía del mismo nodo
+            all.back().in += b.in;
+            all.back().out += b.out;
+        } else {
+            all.push_back(b);
+        }
+        before = &s;
+    }
+    const bool timed = l.slot >= 0 && rule_.on();
+    const double Hf = timed ? history(rule_, &Stored::sheet, l.slot) : 0.0;
+    const double He = timed ? history(rule_, &Stored::sheet, l.slot + 1) : 0.0;
+    const double den = fill + drain + (timed ? rule_.a : 0.0);
+    Captures r{(fill - Hf) / den, (drain - He) / den, {}};
+    double each = 0.0;  // lo que captura por cada estado de ese nodo, que no depende de la energía
+    before = nullptr;
+    for (const Source& s : to) {
+        if (!together(before, s)) {
+            const Rates a = rates(s, 1.0);
+            double sum = a.n ? a.out * Hf - a.in * He : a.out * He - a.in * Hf;
+            for (const Rates& b : all) sum += a.out * (a.n == b.n ? b.in : b.out) * std::expm1(a.n ? a.q - b.q : b.q - a.q);
+            each = t.Nt * sum / den;
+        }
+        before = &s;
+        r.flow.push_back(each * arrive(s));
+    }
+    return r;
+}
+
+// Signo con que suma a la corriente en el intervalo `cut` lo que el defecto captura de una fuente, o cero si
+// los portadores no pasan por ahí. En el propio intervalo de la interfaz se cuentan los que vienen de la izquierda.
+double Solver::crossing(const Link& l, const Source& s, int cut) const {
+    const double charge = s.band == kV ? -1.0 : 1.0;
+    if (s.node <= l.interval) return s.node <= cut && cut <= l.interval ? charge : 0.0;
+    return l.interval < cut && cut < s.node ? -charge : 0.0;
+}
+
+std::vector<Solver::Source> Solver::crossing_tails(const Link& l, int cut) const {
+    std::vector<Source> r;
+    std::copy_if(l.tails.begin(), l.tails.end(), std::back_inserter(r), [&](const Source& s) { return crossing(l, s, cut) != 0.0; });
+    return r;
+}
+
+// ---------------------------------------------------------------- respuesta de las barreras
 
 // Lo que cambian los flujos de túnel si el potencial se mueve en la dirección y, por el solo
 // cambio de las barreras: lo que depende de los cuasi-Fermi ya está en el jacobiano. Lo suma a
@@ -252,6 +382,7 @@ double Solver::barrier_change(const std::vector<double>& y, int parts, int part,
     const double h = 0.01 / largest;
     const std::vector<double> u = u_;
     const std::vector<Channel> now = channels_;
+    const std::vector<Link> links = links_;
     for (const double side : {h, -h}) {
         for (int i = 0; i < N; ++i) u_[i] = u[i] + side * y[parts * i + part];
         update_channels();
@@ -265,8 +396,18 @@ double Solver::barrier_change(const std::vector<double>& y, int parts, int part,
             if (c.b >= 0 && c.b < N) take(c.b, c.to, c.from == c.to ? -1.0 : 1.0);
             J += crossing(c) * flow;
         }
+        for (size_t l = 0; l < links.size(); ++l)
+            for (const Source& s : links_[l].tails) {
+                // Con la ocupación de ahora: cómo cambia ella lo dice su propia ecuación.
+                const double arrive = states<double>(s, u_[s.node], (s.band == kV ? v_ : w_)[s.node]);
+                const double flow = links[l].rate[2 * s.node + (s.band == kW)] * arrive / (2.0 * side), sign = s.band == kV ? 1.0 : -1.0;
+                out[parts * (nv_ * s.node + s.band) + part] -= sign * flow;
+                out[parts * link_row(l) + part] += sign * flow;
+                J += crossing(links[l], s, cut_) * flow;
+            }
     }
     channels_ = now;
+    links_ = links;
     return J;
 }
 
@@ -276,7 +417,17 @@ double Solver::barrier_change(const std::vector<double>& y, int parts, int part,
 // Devuelve lo que se le suma por eso a la corriente en el corte.
 std::array<double, 2> Solver::follow_barriers(const BandMatrix& J, std::vector<double>& x, int parts, double tol) {
     std::array<double, 2> extra{0.0, 0.0};
-    if (channels_.empty()) return extra;
+    if (channels_.empty() && std::all_of(links_.begin(), links_.end(), [](const Link& l) { return l.tails.empty(); })) return extra;
+    for (Link& l : links_) {  // lo que captura de los nodos de alrededor, hasta un poco más allá de donde llega el túnel
+        int first = l.interval, last = l.interval + 1;
+        for (const Source& s : l.tails) first = std::min(first, s.node), last = std::max(last, s.node);
+        std::vector<Source> each;
+        for (int node = std::max(first - 5, 0); node <= std::min(last + 5, num_nodes() - 1); ++node)
+            for (const int band : {kV, kW}) each.push_back({node, band, 1.0, kInf});
+        const Captures r = captures(l, sources(l), each);
+        l.rate.assign(2 * num_nodes(), 0.0);
+        for (size_t s = 0; s < each.size(); ++s) l.rate[2 * each[s].node + (each[s].band == kW)] = r.flow[s];
+    }
     using Vector = std::vector<double>;
     const size_t n = size_t(num_nodes()) * parts;
     const auto potential = [&](const Vector& all) {
@@ -360,7 +511,7 @@ bool Solver::stable() {
     std::vector<double> M(m * m, 0.0);
     const std::vector<double> u = u_;
     for (size_t c = 0; c < m; ++c) {
-        std::vector<double> d(size_t(nv_) * num_nodes(), 0.0);
+        std::vector<double> d(sys_.F.size(), 0.0);
         d[nv_ * tunnels[c].n + kV] = -1.0;
         d[nv_ * tunnels[c].p + kW] = 1.0;
         sys_.J.solve(d);

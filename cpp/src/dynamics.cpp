@@ -11,7 +11,7 @@ Solver::Stored Solver::store() const {
     const size_t M = iv_.size();
     s.n.assign(2 * M, 0.0);
     s.p.assign(2 * M, 0.0);
-    s.f.assign(4 * M * max_traps_, 0.0);
+    s.f.assign(2 * M * slots_, 0.0);
     s.sheet.assign(2 * iface_.size() * max_sheet_, 0.0);
     s.P.resize(M);
     for (size_t k = 0; k < M; ++k) {
@@ -19,16 +19,25 @@ Solver::Stored Solver::store() const {
         double Jn, Jp;
         fluxes<double>(iv, &u_[k], &v_[k], &w_[k], s.P[k], Jn, Jp);
         if (iv.iface >= 0) {
-            if (max_sheet_) iface_rates<double>(iv, &u_[k], &v_[k], &w_[k], rule_, &s.sheet[2 * iv.iface * max_sheet_]);
+            if (max_sheet_ && !dev_.interfaces[iv.iface].trap_tunnel)
+                iface_rates<double>(iv, &u_[k], &v_[k], &w_[k], rule_, &s.sheet[2 * iv.iface * max_sheet_]);
             continue;
         }
+        const double slope = (u_[k + 1] - u_[k]) / iv.h;
         for (size_t half = 2 * k; half < 2 * k + 2; ++half) {
             const size_t i = k + half % 2;
-            const auto b = bulk<double>(mat_[half % 2 ? iv.mat_r : iv.mat_l], u_[i], v_[i], w_[i], rule_, half,
-                                        max_traps_ ? &s.f[2 * half * max_traps_] : nullptr);
+            const Material& m = mat_[half % 2 ? iv.mat_r : iv.mat_l];
+            const auto b = bulk<double>(m, u_[i], v_[i], w_[i], rule_, half, m.trap_tunnel() ? &slope : nullptr,
+                                        slots_ ? &s.f[half * slots_] : nullptr);
             s.n[half] = b.n;
             s.p[half] = b.p;
         }
+    }
+    for (const Link& l : links_) {
+        if (l.slot < 0) continue;
+        const Captures r = captures(l, sources(l), {});
+        s.sheet[l.slot] = r.full;
+        s.sheet[l.slot + 1] = r.empty;
     }
     s.ions = past_[0].ions;
     if (ion_rule_.on())
@@ -64,7 +73,7 @@ std::complex<double> Solver::admittance(double omega) {
     past_[0] = store();
     read_ions();
     const TimeRule<C> rule{C(0.0, omega), C(0.0, -omega), C(0.0)};
-    const int n = nv_ * num_nodes();
+    const int n = int(sys_.F.size());
     ComplexSystem sys{BandMatrix(2 * n, 2 * (nv_ + 2) + 1)};
     assemble(sys, rule, rule);
     sys.J.factorize();

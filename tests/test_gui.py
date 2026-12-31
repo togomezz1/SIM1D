@@ -12,12 +12,12 @@ import pytest
 from matplotlib.image import imread
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLineEdit, QMessageBox, QPushButton
 
-from sim1d import Conditions, Device, Layer, load
+from sim1d import Conditions, Device, Layer, Level, load
 from sim1d.gui import app as gui
 from sim1d.gui import theme
-from sim1d.gui.widgets import NumberEdit, fmt
+from sim1d.gui.widgets import DefectTable, NumberEdit, fmt
 
 
 def spin(ms):
@@ -134,6 +134,40 @@ def test_layers_and_interfaces_stay_aligned(window):
         p._select(("layer", 0))
         p._delete()
     assert p.device.interfaces == [] and not p._tools["del"].isEnabled()
+
+
+def test_a_defect_with_several_charges(window):
+    """Al elegir un tipo con varias cargas aparece un renglón por nivel, y se pueden agregar y quitar."""
+    window.panel._select(("layer", 1))
+    layer, table = window.panel.device.layers[1], lambda: window.panel.findChild(DefectTable)
+    layer.defects.clear()
+    window.panel._rebuild_editor()
+
+    def press(text, kind=QPushButton):
+        QTest.mouseClick(next(b for b in table().findChildren(kind) if text in (b.text(), b.accessibleName())), Qt.MouseButton.LeftButton)
+
+    def choose(kind):
+        combo = next(c for c in table().findChildren(QComboBox) if c.findData("neutral") >= 0)
+        combo.setCurrentIndex(combo.findData(kind))
+        combo.activated.emit(combo.currentIndex())
+
+    press("Agregar defecto")
+    rows = table()._table.rowCount
+    assert rows() == 2 and layer.defects[0].more == []
+    choose("amphoteric")
+    d = layer.defects[0]
+    assert rows() == 4 and len(d.more) == 1 and d.charges() == [1, 0, -1] and not window.panel.device.validate()
+    edit(window, "Et (eV), nivel 0/−", "0.9")
+    assert d.more[0].Et == 0.9
+    choose("custom")
+    press("Agregar nivel")
+    assert rows() == 6 and len(d.more) == 2 and not window.panel.device.validate()
+    press("Quitar el nivel 0/−")
+    assert rows() == 5 and d.more == [Level(1.02, d.sigma_n, d.sigma_p)]
+    QTest.mouseClick(next(b for b in table().findChildren(QCheckBox)), Qt.MouseButton.LeftButton)
+    assert d.degeneracy is False
+    choose("donor")
+    assert rows() == 2 and d.more == []
 
 
 def test_auto_simulation_reruns_after_edits(window):

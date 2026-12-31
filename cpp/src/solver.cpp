@@ -44,11 +44,15 @@ Solver::Solver(const Device& dev) : dev_(dev), Vt_(kBoltzmannEV * dev.T) {
             throw std::invalid_argument("composición gradual mal definida en la capa '" + L.name + "'");
         for (const Layer& s : L.samples) {
             check(s);
-            if (s.defects.size() != L.samples[0].defects.size())
+            if (!std::equal(s.defects.begin(), s.defects.end(), L.samples[0].defects.begin(), L.samples[0].defects.end(),
+                            [](const Defect& a, const Defect& b) { return a.more.size() == b.more.size(); }))
                 throw std::invalid_argument("los defectos de la capa '" + L.name + "' cambian de número");
         }
         if (L.ions > 0) nv_ = 7;
     }
+    for (const Interface& f : dev.interfaces)
+        for (const Defect& D : f.defects)
+            if (!D.more.empty()) throw std::invalid_argument("los defectos de una interfaz son de un solo nivel");
     dev_.interfaces.resize(dev.layers.size() - 1);
 
     build_mesh();
@@ -83,13 +87,23 @@ Layer Solver::sample(int layer, double x) const {
     for (double Layer::*f : {&Layer::Nc, &Layer::Nv, &Layer::vth_n, &Layer::vth_p, &Layer::Nd, &Layer::Na, &Layer::tau_n,
                              &Layer::tau_p, &Layer::B_rad, &Layer::Cn_auger, &Layer::Cp_auger})
         r.*f = log(a.*f, b.*f);
+    const auto move = [&](Level& p, const Level& q) {
+        p.Et = line(p.Et, q.Et);
+        p.sigma_n = log(p.sigma_n, q.sigma_n);
+        p.sigma_p = log(p.sigma_p, q.sigma_p);
+    };
     for (size_t i = 0; i < r.defects.size(); ++i) {
-        const Defect &p = a.defects[i], &q = b.defects[i];
-        r.defects[i].Et = line(p.Et, q.Et);
-        for (double Defect::*f : {&Defect::Nt, &Defect::sigma_n, &Defect::sigma_p}) r.defects[i].*f = log(p.*f, q.*f);
+        Defect& p = r.defects[i];
+        const Defect& q = b.defects[i];
+        p.Nt = log(p.Nt, q.Nt);
+        move(p, q);
+        for (size_t s = 0; s < p.more.size(); ++s) move(p.more[s], q.more[s]);
     }
     r.ions = L.ions;
     r.ion_diffusion = L.ion_diffusion;
+    r.trap_tunnel = L.trap_tunnel;
+    r.mass_n = L.mass_n;
+    r.mass_p = L.mass_p;
     return r;
 }
 
@@ -121,9 +135,23 @@ Solver::Material Solver::material(const Layer& L) const {
     }
     for (const Defect& D : L.defects) {
         if (!(D.Nt > 0)) continue;
-        m.traps.push_back({D.type == Charge::Donor ? 1.0 : 0.0, D.type == Charge::Acceptor ? -1.0 : 0.0, D.Nt,
-                           D.sigma_n * m.vth_n, D.sigma_p * m.vth_p, m.Nc * std::exp(-(L.Eg - D.Et) / Vt_),
-                           m.Nv * std::exp(-D.Et / Vt_)});
+        if (D.more.size() >= kMaxLevels) throw std::invalid_argument("un defecto de la capa '" + L.name + "' tiene demasiados niveles");
+        const auto trap = [&](const Level& e, size_t s) {  // s: electrones que ya tenía
+            return Trap{D.charge(s), D.charge(s + 1), D.Nt, e.sigma_n * m.vth_n, e.sigma_p * m.vth_p,
+                        m.Nc * std::exp(-(L.Eg - e.Et) / Vt_), m.Nv * std::exp(-e.Et / Vt_)};
+        };
+        if (D.more.empty()) {
+            m.traps.push_back(trap(D, 0));
+            continue;
+        }
+        std::vector<Trap> chain{trap(D, 0)};
+        for (const Level& e : D.more) chain.push_back(trap(e, chain.size()));
+        m.chains.push_back(std::move(chain));
+    }
+    if (L.trap_tunnel) {
+        // Alcance del túnel para una pendiente de 1 kT/cm: 1 / (2 k), con k el número de onda a 1 kT del borde.
+        m.reach_n = 0.5 / (kWave * std::sqrt(L.mass_n * Vt_));
+        m.reach_p = 0.5 / (kWave * std::sqrt(L.mass_p * Vt_));
     }
     return m;
 }
@@ -167,7 +195,7 @@ void Solver::build_mesh() {
 // nodo si su composición cambia.
 void Solver::assign_materials() {
     mat_.clear();
-    max_traps_ = 0;
+    slots_ = 0;
     for (size_t k = 0; k < iv_.size(); ++k) {
         Interval& iv = iv_[k];
         if (iv.iface >= 0) continue;
@@ -178,9 +206,12 @@ void Solver::assign_materials() {
         if (!dev_.layers[iv.layer].at.empty()) mat_.push_back(material(sample(iv.layer, x_[k + 1] - x0)));
         iv.mat_r = int(mat_.size()) - 1;
     }
-    for (const Material& m : mat_)
-        max_traps_ = std::max<size_t>(max_traps_, std::count_if(m.traps.begin(), m.traps.end(),
-                                                                [](const Trap& t) { return t.q0 != t.q1; }));
+    for (const Material& m : mat_) {
+        size_t count = 0;
+        for (const Trap& t : m.traps) count += t.q0 != t.q1 ? 2 : 0;
+        for (const auto& c : m.chains) count += c[0].q0 != c[0].q1 ? c.size() + 1 : 0;
+        slots_ = std::max(slots_, count);
+    }
 
     iface_.assign(dev_.interfaces.size(), {});
     max_sheet_ = 0;
@@ -193,24 +224,40 @@ void Solver::assign_materials() {
         size_t charged = 0;
         for (const Defect& D : dev_.interfaces[iv.iface].defects) {
             if (!(D.Nt > 0)) continue;
-            iface_[iv.iface].push_back({D.type == Charge::Donor ? 1.0 : 0.0, D.type == Charge::Acceptor ? -1.0 : 0.0,
-                                        D.Nt, D.sigma_n * std::min(a.vth_n, b.vth_n),
+            iface_[iv.iface].push_back({D.charge(0), D.charge(1), D.Nt, D.sigma_n * std::min(a.vth_n, b.vth_n),
                                         D.sigma_p * std::min(a.vth_p, b.vth_p), D.Et / Vt_});
-            charged += D.type != Charge::Neutral;
+            charged += D.charged;
         }
         max_sheet_ = std::max(max_sheet_, charged);
+    }
+
+    // Material de cada nodo. En una interfaz de un solo nodo las bandas de los dos lados coinciden.
+    node_mat_.resize(iv_.size() + 1);
+    for (size_t i = 0; i < node_mat_.size(); ++i)
+        node_mat_[i] = i < iv_.size() && iv_[i].iface < 0 ? iv_[i].mat_l : iv_[i - 1].mat_r;
+
+    links_.clear();
+    for (size_t k = 0; k < iv_.size(); ++k) {
+        const int f = iv_[k].iface;
+        if (f < 0 || !dev_.interfaces[f].trap_tunnel) continue;
+        int slot = 2 * f * int(max_sheet_);
+        for (size_t j = 0; j < iface_[f].size(); ++j) {
+            const bool charged = iface_[f][j].q0 != iface_[f][j].q1;
+            links_.push_back({int(k), j, charged ? slot : -1, {}, {}});
+            if (charged) slot += 2;
+        }
     }
 }
 
 void Solver::allocate() {
     assign_materials();
-    const int N = num_nodes();
+    const int N = num_nodes(), size = nv_ * N + int(links_.size());
     for (auto* a : {&u_, &v_, &w_, &z_}) a->assign(N, 0.0);
     G_.assign(2 * iv_.size(), 0.0);
     Jn_.assign(iv_.size(), 0.0);
     Jp_.assign(iv_.size(), 0.0);
-    sys_.J = BandMatrix(nv_ * N, nv_ + 2);
-    sys_.F.assign(nv_ * N, 0.0);
+    sys_.J = BandMatrix(size, nv_ + 2);
+    sys_.F.assign(size, 0.0);
     // La corriente se lee en el intervalo más ancho: ahí pesa menos el redondeo del campo eléctrico.
     cut_ = 0;
     for (size_t k = 0; k < iv_.size(); ++k)
@@ -266,18 +313,13 @@ std::vector<HalfBox> Solver::half_boxes() const {
     return r;
 }
 
-// Material de un nodo. En una interfaz de un solo nodo las bandas de los dos lados coinciden.
-const Solver::Material& Solver::at(int node) const {
-    return size_t(node) < iv_.size() && iv_[node].iface < 0 ? mat_[iv_[node].mat_l] : mat_[iv_[node - 1].mat_r];
-}
-
 // Potencial que anula la carga con EF = 0 (bisección: la carga es monótona en u).
 double Solver::neutral_potential(const Material& m) const {
     double lo = -m.chi - m.Eg - 40.0, hi = -m.chi + 40.0;
     for (int i = 0; i < 200; ++i) {
         const double mid = 0.5 * (lo + hi);
         if (mid <= lo || mid >= hi) break;
-        (bulk<double>(m, mid, 0.0, 0.0, TimeRule<double>(), 0).rho > 0 ? lo : hi) = mid;
+        (bulk<double>(m, mid, 0.0, 0.0, TimeRule<double>(), 0, nullptr).rho > 0 ? lo : hi) = mid;
     }
     return 0.5 * (lo + hi);
 }
@@ -313,6 +355,12 @@ double Solver::current_now() const {
     }
     for (const Channel& c : channels_)
         if (const double sign = crossing(c)) J += sign * channel_flow(c);
+    for (const Link& l : links_) {
+        const std::vector<Source> over = crossing_tails(l, cut_);
+        if (over.empty()) continue;
+        const Captures r = captures(l, sources(l), over);
+        for (size_t s = 0; s < over.size(); ++s) J += crossing(l, over[s], cut_) * r.flow[s];
+    }
     return J;
 }
 
@@ -395,9 +443,11 @@ double Solver::step_carrier(int variable) {
 }
 
 bool Solver::solve_poisson_only(int max_it, double tol) {
-    for (int it = 0; it < max_it; ++it)
-        if (step_poisson() < tol) return true;
-    return false;
+    preparing_ = true;
+    bool ok = false;
+    for (int it = 0; it < max_it && !ok; ++it) ok = step_poisson() < tol;
+    preparing_ = false;
+    return ok;
 }
 
 // Método de Gummel: Poisson, electrones y huecos por turnos. Converge despacio,
@@ -405,16 +455,18 @@ bool Solver::solve_poisson_only(int max_it, double tol) {
 void Solver::gummel(int iterations) {
     for (int it = 0; it < iterations; ++it) {
         solve_poisson_only(20, 1e-3);
+        preparing_ = true;
         const double dn = step_carrier(kV);
         const double dp = step_carrier(kW);
+        preparing_ = false;
         if (std::max(dn, dp) < 1e-2) break;
     }
 }
 
 // Newton acoplado sobre todas las ecuaciones: convergencia cuadrática cerca de la solución.
 bool Solver::newton(int max_it, double tol) {
-    const int N = num_nodes();
-    std::vector<double> d(nv_ * N);
+    const int N = num_nodes(), size = int(sys_.F.size());
+    std::vector<double> d(size);
     double before = 1e300;  // cambio en la iteración anterior
     for (int it = 0; it < max_it; ++it) {
         ++newton_its_;
@@ -423,7 +475,7 @@ bool Solver::newton(int max_it, double tol) {
         for (double f : sys_.F)
             if (!std::isfinite(f)) return false;
         sys_.J.factorize();
-        for (int i = 0; i < nv_ * N; ++i) d[i] = -sys_.F[i];
+        for (int i = 0; i < size; ++i) d[i] = -sys_.F[i];
         sys_.J.solve(d);
 
         // Si va despacio, que el paso tenga en cuenta que las barreras de túnel cambian con él.
@@ -438,7 +490,7 @@ bool Solver::newton(int max_it, double tol) {
             const double unit = forward_left_ ? kQ : -kQ;
             dV = (circuit_.gamma - circuit_.alpha * V_ - circuit_.beta * unit * J) /
                  (circuit_.alpha + circuit_.beta * unit * slope);
-            for (int i = 0; i < nv_ * N; ++i) d[i] += dV * e[i];
+            for (int i = 0; i < size; ++i) d[i] += dV * e[i];
             J += dV * slope;
         }
 
@@ -496,6 +548,7 @@ bool Solver::try_solve() {
             if (prepare) gummel(30);
             if (newton(prepare ? 60 : 40, tol)) return true;
         } catch (const std::runtime_error&) {
+            preparing_ = false;
         }
         restore(start);
         set_contacts(V);
@@ -694,10 +747,15 @@ double Solver::current_nonuniformity() const {
         double P, Jn, Jp;
         fluxes<double>(iv_[k], &u_[k], &v_[k], &w_[k], P, Jn, Jp);
         double total = Jn + Jp;
-        if (iv_[k].iface >= 0) {
+        if (iv_[k].iface >= 0 && !dev_.interfaces[iv_[k].iface].trap_tunnel) {
             // Corriente que cruza por los defectos: capturan un electrón de un lado y un hueco del otro.
             const auto r = iface_rates<double>(iv_[k], &u_[k], &v_[k], &w_[k], TimeRule<double>());
             total += r.Up_l - r.Un_l;
+        }
+        for (const Link& l : links_) {
+            const std::vector<Source> from = sources(l);
+            const Captures r = captures(l, from, from);
+            for (size_t s = 0; s < from.size(); ++s) total += crossing(l, from[s], int(k)) * r.flow[s];
         }
         for (const Channel& c : channels_) {
             if (int(k) < std::min(c.a, c.b) || int(k) >= std::max(c.a, c.b)) continue;
@@ -728,7 +786,8 @@ Profile Solver::profile() const {
         for (int s = 0; s < 2; ++s) {
             const int i = int(k) + s;
             const Material& m = mat_[s ? iv.mat_r : iv.mat_l];
-            const auto b = bulk<double>(m, u_[i], v_[i], w_[i], rule, 2 * k + s);
+            const double slope = (u_[k + 1] - u_[k]) / iv.h;
+            const auto b = bulk<double>(m, u_[i], v_[i], w_[i], rule, 2 * k + s, m.trap_tunnel() ? &slope : nullptr);
             const double h = 0.5 * iv.h, ions = m.ions > 0 ? past_[0].ions[i] : 0.0;
             r.Jn[i] += kQ * Jn_[k];
             r.Jp[i] += kQ * Jp_[k];
@@ -744,7 +803,7 @@ Profile Solver::profile() const {
             r.R_rad[i] += h * b.r_rad;
             r.R_aug[i] += h * b.r_aug;
             r.G[i] += G_[2 * k + s];
-            r.field[i] += -h * (u_[k + 1] - u_[k]) * Vt_ / iv.h;
+            r.field[i] += -h * slope * Vt_;
         }
     }
     for (int i = 0; i < N; ++i) {

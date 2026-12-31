@@ -25,7 +25,8 @@ def test_published_quantum_efficiency(code):
 
 
 @pytest.mark.parametrize("before, after, reason", [
-    ("Tunneling to trap: 0", "Tunneling to trap: 1", "defectos de una interfaz"),
+    ("Tunneling to trap: 0 (0: no tunneling, 1: with tunneling)\nRelative electron mass :  1.00",
+     "Tunneling to trap: 1 (0: no tunneling, 1: with tunneling)\nRelative electron mass :  0.50", "defecto de una interfaz"),
     ("Tunneling in layer: 0", "Tunneling in layer: 1", "dentro de una capa"),
     ("1.550000\t  1.550000\t 0\t 0\t[eV]", "1.550000\t  1.650000\t 0\t 0\t[eV]", "varía dentro de la capa"),
     ("energy distribution : single", "energy distribution : CB tail", "distribuidos"),
@@ -36,3 +37,11 @@ def test_reader_refuses_what_is_not_modelled(tmp_path, before, after, reason):
     (tmp_path / "otra.def").write_text(text.replace(before, after), encoding="latin-1")
     with pytest.raises(sf.NotModelled, match=reason):
         sf.read_definition(tmp_path / "otra.def")
+
+
+def test_reader_understands_tunnelling_to_interface_defects(tmp_path):
+    text = (DATA / "def" / "GoldMaster_S3.def").read_text(encoding="latin-1")
+    (tmp_path / "otra.def").write_text(text.replace("Tunneling to trap: 0", "Tunneling to trap: 1"), encoding="latin-1")
+    before, after = (sf.read_definition(p).device.interfaces for p in (DATA / "def" / "GoldMaster_S3.def", tmp_path / "otra.def"))
+    assert [f.trap_tunnel for f in before] == [False, False] and [f.trap_tunnel for f in after] == [True, True]
+    assert [(f.defects, f.tunnel, f.mass_n, f.mass_p) for f in before] == [(f.defects, f.tunnel, f.mass_n, f.mass_p) for f in after]

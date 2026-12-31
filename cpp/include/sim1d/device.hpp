@@ -7,16 +7,20 @@
 
 namespace sim1d {
 
-enum class Charge { Donor = 1, Neutral = 0, Acceptor = -1 };
-
-// Defecto de un solo nivel. En una capa Nt va en cm^-3 y Et se mide desde Ev.
-// En una interfaz Nt va en cm^-2 y Et se mide desde el Ev más alto de los dos lados.
-struct Defect {
-    Charge type = Charge::Neutral;
-    double Nt = 0.0;
+struct Level {
     double Et = 0.0;
     double sigma_n = 1e-15;  // sección eficaz de captura de electrones [cm^2]
     double sigma_p = 1e-15;  // sección eficaz de captura de huecos [cm^2]
+};
+
+// Defecto. En una capa Nt va en cm^-3 y Et se mide desde Ev. En una interfaz Nt va en cm^-2 y Et
+// se mide desde el Ev más alto de los dos lados.
+struct Defect : Level {
+    double Nt = 0.0;
+    std::vector<Level> more;  // solo en una capa: los niveles que siguen, si puede capturar más de un electrón
+    bool charged = false;     // si no, su carga no se tiene en cuenta
+    int top_charge = 0;       // sin ningún electrón capturado: 1 en un donor, 0 en un aceptor
+    double charge(size_t electrons) const { return charged ? top_charge - double(electrons) : 0.0; }
 };
 
 struct Layer {
@@ -35,6 +39,8 @@ struct Layer {
     double ions = 0.0;                // iones móviles positivos, densidad media [cm^-3]
     double ion_diffusion = 0.0;       // [cm^2/s]
     std::vector<Defect> defects;
+    bool trap_tunnel = false;           // el campo eléctrico aumenta la captura (hurkx.hpp)
+    double mass_n = 1.0, mass_p = 1.0;  // masas efectivas de túnel, en masas del electrón
 
     // Composición gradual: la capa en varias posiciones, de 0 (izquierda) a 1 (derecha).
     // Entre ellas se interpola. Vacío: la capa es uniforme y vale lo de arriba.
@@ -47,6 +53,7 @@ struct Interface {
     std::vector<Defect> defects;
     bool tunnel = false;                // túnel a través del pico de una banda
     bool band_to_band = false;          // túnel entre la banda de valencia de un lado y la de conducción del otro
+    bool trap_tunnel = false;           // túnel entre las bandas y los defectos de la interfaz
     double mass_n = 1.0, mass_p = 1.0;  // masas efectivas de túnel, en masas del electrón
 };
 

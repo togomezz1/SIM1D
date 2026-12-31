@@ -24,14 +24,34 @@ KB = 8.617333262e-5  # constante de Boltzmann [eV/K]
 
 
 @dataclass
+class Level:
+    """Nivel de un defecto: la energía con que cambia de una carga a la siguiente."""
+
+    Et: float = 0.6        # sobre la banda de valencia [eV]
+    sigma_n: float = 1e-15
+    sigma_p: float = 1e-15
+
+
+# Defectos con dos niveles, y la carga que tienen sin haber capturado ningún electrón.
+MULTIVALENT = {"double_donor": 2, "amphoteric": 1, "double_acceptor": 0}
+MAX_LEVELS = 6
+# Cuántos niveles puede tener cada tipo de defecto.
+LEVELS = {"donor": (1, 1), "acceptor": (1, 1), "neutral": (1, MAX_LEVELS), "custom": (1, MAX_LEVELS), **dict.fromkeys(MULTIVALENT, (2, 2))}
+
+
+@dataclass
 class Defect:
     """Defecto. Nt en cm^-3 dentro de una capa, en cm^-2 en una interfaz.
 
     Con `distribution` distinta de "single" sus niveles se reparten en energía, con las
     definiciones de SCAPS-1D: `width` es la energía característica y Nt, la densidad total.
+
+    Dentro de una capa puede capturar más de un electrón. `Et`, `sigma_n` y `sigma_p` son entonces los del
+    primero y `more` trae los de cada uno de los que siguen. Con el tipo "custom", sus cargas empiezan en
+    `top_charge` y bajan de a una; con "neutral" ninguna cuenta.
     """
 
-    type: str = "neutral"  # "donor", "neutral" o "acceptor"
+    type: str = "neutral"  # "donor", "neutral", "acceptor", uno de MULTIVALENT o "custom"
     Nt: float = 1e14
     Et: float = 0.6        # sobre la banda de valencia [eV]
     sigma_n: float = 1e-15
@@ -39,9 +59,21 @@ class Defect:
     distribution: str = "single"  # "single", "uniform", "gauss", "cb_tail" o "vb_tail"
     width: float = 0.1            # energía característica [eV]
     Nt_end: float | None = None   # densidad en y = 1, en una capa de composición gradual
+    more: list[Level] = field(default_factory=list)
+    top_charge: int = 0
+    degeneracy: bool = True  # con H niveles, hay H!/(s!(H - s)!) maneras de tener s electrones; si no, una sola
+
+    def all_levels(self) -> list[Level]:
+        return [Level(self.Et, self.sigma_n, self.sigma_p), *self.more]
+
+    def charges(self) -> list[int]:
+        """Carga con 0, 1, 2... electrones capturados."""
+        top = {"donor": 1, "neutral": 0, "acceptor": 0, "custom": self.top_charge, **MULTIVALENT}
+        return [0 if self.type == "neutral" else top[self.type] - s for s in range(len(self.more) + 2)]
 
     def levels(self, Eg: float, T: float = 300.0) -> list[tuple[float, float]]:
-        """Niveles con que se representa el defecto: [(energía, densidad), ...]."""
+        """Niveles con que se representa el defecto: [(energía, densidad), ...]. Si tiene varias cargas,
+        los demás se corren lo mismo que el primero."""
         if self.distribution == "single" or not self.width > 0:
             return [(self.Et, self.Nt)]
         low, high, density, total = DISTRIBUTIONS[self.distribution]
@@ -49,18 +81,26 @@ class Defect:
         # unos pocos kT: con un nivel por kT el error de la suma es de una parte en diez mil.
         n = max(10, math.ceil((high - low) * self.width / (KB * T)))
         z, weight = np.polynomial.legendre.leggauss(n)
-        low, high = max(low, -self.Et / self.width), min(high, (Eg - self.Et) / self.width)
+        energies = [level.Et for level in self.all_levels()]
+        low, high = max(low, -min(energies) / self.width), min(high, (Eg - max(energies)) / self.width)
         half = 0.5 * max(high - low, 0.0)
         z = 0.5 * (low + high) + half * z
         return [(float(self.Et + self.width * a), float(self.Nt * b))
                 for a, b in zip(z, half * weight * density(z) / total)]
 
     def to_core(self, Eg: float, T: float) -> list[_core.Defect]:
+        # Con g maneras de tener cada carga, un nivel se comporta como uno sin degeneración corrido kT ln(g/g').
+        H = len(self.more) + 1
+        ways = [math.comb(H, s) if self.degeneracy else 1 for s in range(H + 1)]
+        shift = [KB * T * math.log(a / b) for a, b in zip(ways, ways[1:])]
         out = []
         for Et, Nt in self.levels(Eg, T):
             d = _core.Defect()
-            d.type = getattr(_core.Charge, self.type)
-            d.Nt, d.Et, d.sigma_n, d.sigma_p = Nt, Et, self.sigma_n, self.sigma_p
+            d.Nt, d.charged, d.top_charge = Nt, self.type != "neutral", self.charges()[0]
+            parts = [d] + [_core.Level() for _ in self.more]
+            for part, level, change in zip(parts, self.all_levels(), shift):
+                part.Et, part.sigma_n, part.sigma_p = level.Et + (Et - self.Et) + change, level.sigma_n, level.sigma_p
+            d.more = parts[1:]
             out.append(d)
         return out
 
@@ -131,6 +171,10 @@ class Layer:
     # Iones positivos móviles, sobre un fondo negativo fijo que los compensa
     ions: float = 0.0   # densidad media [cm^-3]
     D_ion: float = 1e-12  # [cm^2/s]
+    # Túnel desde las bandas hacia los defectos, que crece con el campo eléctrico (modelo de Hurkx)
+    trap_tunnel: bool = False
+    mass_n: float = 1.0  # masas efectivas de túnel, en masas del electrón
+    mass_p: float = 1.0
 
     def at(self, position: float) -> "Layer":
         """La capa en una posición relativa de 0 a 1, ya con su composición: un material uniforme."""
@@ -178,7 +222,7 @@ class Layer:
         c.name = self.name
         c.thickness = self.thickness_um * 1e-4
         for key in ("eps", "Nc", "Nv", "mu_n", "mu_p", "vth_n", "vth_p", "Nd", "Na",
-                    "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger", "ions"):
+                    "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger", "ions", "trap_tunnel", "mass_n", "mass_p"):
             setattr(c, key, getattr(self, key))
         c.ion_diffusion = self.D_ion
         thermal, narrowing = self.gap_change(T, fermi_dirac)
@@ -207,11 +251,13 @@ class Interface:
     band_to_band: bool = False  # túnel de banda a banda: unión túnel de una celda tándem
     mass_n: float = 1.0         # masas efectivas de túnel, en masas del electrón
     mass_p: float = 1.0
+    trap_tunnel: bool = False   # túnel desde las bandas de las dos capas hacia los defectos de la interfaz
 
     def to_core(self, Eg: float, T: float) -> _core.Interface:
         c = _core.Interface()
         c.defects = [level for d in self.defects for level in d.to_core(Eg, T)]
-        c.tunnel, c.band_to_band, c.mass_n, c.mass_p = self.tunnel, self.band_to_band, self.mass_n, self.mass_p
+        for key in ("tunnel", "band_to_band", "trap_tunnel", "mass_n", "mass_p"):
+            setattr(c, key, getattr(self, key))
         return c
 
 
@@ -291,8 +337,13 @@ class Device:
                     out += problems
                     break
         for k, f in enumerate(self.normalized_interfaces(), 1):
-            if (f.tunnel or f.band_to_band) and not (f.mass_n > 0 and f.mass_p > 0):
+            if (f.tunnel or f.band_to_band or f.trap_tunnel) and not (f.mass_n > 0 and f.mass_p > 0):
                 out.append(f"Interfaz {k}: las masas de túnel deben ser mayores que cero.")
+            for d in f.defects:
+                if d.more or d.type in MULTIVALENT or d.type == "custom":
+                    out.append(f"Interfaz {k}: los defectos con varias cargas solo pueden ir dentro de una capa.")
+                else:
+                    out += _check_type(f"Interfaz {k}", d)
         for side, c in (("izquierdo", self.left), ("derecho", self.right)):
             if c.tunnel and not (c.mass_n > 0 and c.mass_p > 0):
                 out.append(f"Contacto {side}: las masas de túnel deben ser mayores que cero.")
@@ -306,6 +357,14 @@ class Device:
                         for f, a, b in zip(self.normalized_interfaces(), self.layers, self.layers[1:])]
         c.left, c.right = self.left.to_core(), self.right.to_core()
         return c
+
+
+def _check_type(who: str, d: Defect) -> list[str]:
+    if d.type not in LEVELS:
+        return [f"{who}: no existe el tipo de defecto '{d.type}'."]
+    low, high = LEVELS[d.type]
+    n = len(d.more) + 1
+    return [] if low <= n <= high else [f"{who}: un defecto de tipo '{d.type}' no puede tener {n} nivel{'es' if n > 1 else ''}."]
 
 
 def _check_layer(who: str, L: Layer) -> list[str]:
@@ -323,8 +382,12 @@ def _check_layer(who: str, L: Layer) -> list[str]:
     if (L.tau_n > 0) != (L.tau_p > 0):
         out.append(f"{who}: indique los dos tiempos de vida, o deje ambos en cero.")
     for d in L.defects:
-        if not 0 <= d.Et <= L.Eg:
-            out.append(f"{who}: hay un defecto con energía {d.Et:g} eV, fuera del gap (0 a {L.Eg:g} eV).")
+        for level in d.all_levels():
+            if not 0 <= level.Et <= L.Eg:
+                out.append(f"{who}: hay un defecto con energía {level.Et:g} eV, fuera del gap (0 a {L.Eg:g} eV).")
+        out += _check_type(who, d)
+    if L.trap_tunnel and not (L.mass_n > 0 and L.mass_p > 0):
+        out.append(f"{who}: las masas de túnel deben ser mayores que cero.")
     return out
 
 
@@ -408,7 +471,7 @@ def _build(cls, data: dict):
 
 
 def _defects(items) -> list[Defect]:
-    return [_build(Defect, d) for d in items]
+    return [_build(Defect, {**d, "more": [_build(Level, x) for x in d.get("more", [])]}) for d in items]
 
 
 def _layer(data: dict) -> Layer:

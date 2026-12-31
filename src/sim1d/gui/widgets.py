@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
                                QPushButton, QSizePolicy, QTableWidget, QVBoxLayout, QWidget)
 
 from .. import optics
-from ..model import LINEAR, Defect, Layer, OpticalLayer
+from ..model import LINEAR, MAX_LEVELS, MULTIVALENT, Defect, Layer, Level, OpticalLayer
 
 
 def fmt(value: float) -> str:
@@ -188,7 +188,6 @@ class RowTable(QWidget):
     HEAD: tuple[str, ...] = ()
     FIXED: dict[int, int] = {}  # ancho en píxeles de las columnas que no se estiran
     ADD, REMOVE = "Agregar", "Quitar"
-    LINES = 1  # renglones de cada elemento
     MINIMUM = 0  # elementos que no se pueden quitar
 
     def __init__(self, items: list):
@@ -221,8 +220,12 @@ class RowTable(QWidget):
         raise NotImplementedError
 
     def fill(self, row: int, item) -> None:
-        """Pone los controles de un elemento."""
+        """Pone los controles de un elemento, que empieza en ese renglón."""
         raise NotImplementedError
+
+    def lines(self, item) -> int:
+        """Renglones que ocupa un elemento."""
+        return 1
 
     def tips(self, **by_column: str) -> None:
         for column, text in by_column.items():
@@ -252,59 +255,103 @@ class RowTable(QWidget):
         self._rebuild()
         self.changed.emit()
 
+    def cross(self, row: int, tip: str, name: str, action) -> None:
+        """Botón «×» al final de un renglón."""
+        button = QPushButton("×")
+        button.setToolTip(tip)
+        button.setAccessibleName(name)
+        button.setStyleSheet("padding: 0; border: none;")
+        button.clicked.connect(lambda _: action())
+        self._table.setCellWidget(row, len(self.HEAD), button)
+
     def _rebuild(self) -> None:
-        n = self.LINES * len(self._items)
+        n = sum(map(self.lines, self._items))
         self._table.setRowCount(0)
+        self._table.clearSpans()
         self._table.setRowCount(n)
+        row = 0
         for i, item in enumerate(self._items):
-            row = self.LINES * i
             self.fill(row, item)
-            for line in range(self.LINES):
-                self._table.setRowHeight(row + line, 32)
             if len(self._items) > self.MINIMUM:
-                remove = QPushButton("×")
-                remove.setToolTip(self.REMOVE)
-                remove.setAccessibleName(f"{self.REMOVE} {i + 1}")
-                remove.setStyleSheet("padding: 0; border: none;")
-                remove.clicked.connect(lambda _, i=i: self._remove(i))
-                self._table.setCellWidget(row, len(self.HEAD), remove)
+                self.cross(row, self.REMOVE, f"{self.REMOVE} {i + 1}", lambda i=i: self._remove(i))
+            row += self.lines(item)
+        for row in range(n):
+            self._table.setRowHeight(row, 32)
         self._table.setVisible(bool(self._items))
         self._table.setFixedHeight(32 * n + self._table.horizontalHeader().sizeHint().height() + 2 * self._table.frameWidth())
 
 
+def charge(q: int) -> str:
+    """Una carga como se escribe en los defectos: 2+, +, 0, −, 2−."""
+    return "0" if q == 0 else (str(abs(q)) if abs(q) > 1 else "") + ("+" if q > 0 else "−")
+
+
 class DefectTable(RowTable):
-    """Defectos de una capa o de una interfaz. Cada uno ocupa dos renglones: el segundo dice cómo se reparten sus niveles."""
+    """Defectos de una capa o de una interfaz.
+
+    El último renglón de cada uno dice cómo se reparten sus niveles en energía. Los que tienen varias cargas, que solo
+    van en las capas, ocupan además un renglón por nivel.
+    """
 
     TYPES = (("neutral", "Neutro"), ("donor", "Donor"), ("acceptor", "Aceptor"))
-    SPREAD = (("single", "Un solo nivel"), ("uniform", "Niveles repartidos"), ("gauss", "Gaussiana"),
-              ("cb_tail", "Cola hacia Ec"), ("vb_tail", "Cola hacia Ev"))
+    MORE_TYPES = (("double_donor", "Doble donor"), ("double_acceptor", "Doble aceptor"), ("amphoteric", "Anfótero"),
+                  ("custom", "A medida"))
+    DEGENERACY_TIP = ("Con H niveles hay H!/(s!·(H − s)!) maneras de tener s electrones, como en SCAPS-1D. "
+                      "Sin esto hay una sola, y las energías son las de transición que se miden.")
+    SPREAD = (("uniform", "Niveles repartidos"), ("gauss", "Gaussiana"), ("cb_tail", "Cola hacia Ec"), ("vb_tail", "Cola hacia Ev"))
     WIDTH_TIP = ("Energía característica w. Niveles repartidos: ancho total. Gaussiana: exp(−((E − Et)/w)²). "
                  "Colas: exp(−|E − Et|/w), que empieza en Et y entra en el gap.")
-    FIXED = {0: 88}
     ADD, REMOVE = "Agregar defecto", "Quitar este defecto"
-    LINES = 2
 
-    def __init__(self, defects: list[Defect], density_unit: str, et_tip: str, new_defect: Defect, graded: bool = False):
+    def __init__(self, defects: list[Defect], density_unit: str, et_tip: str, new_defect: Defect, graded: bool = False,
+                 multivalent: bool = False):
         self.HEAD = ("Tipo", f"Nt ({density_unit})", "Et (eV)", "σn (cm²)", "σp (cm²)")
-        self._template, self._graded = new_defect, graded
+        self.FIXED = {0: 126 if multivalent else 88}
+        self._template, self._graded, self._multivalent = new_defect, graded, multivalent
         super().__init__(defects)
         self.tips(_1="Densidad total del defecto", _2=et_tip)
+
+    @staticmethod
+    def _several(d: Defect) -> bool:
+        return bool(d.more) or d.type == "custom" or d.type in MULTIVALENT
+
+    def lines(self, d: Defect) -> int:
+        return 2 + (len(d.all_levels()) if self._several(d) else 0) + (d.type == "custom")
+
+    def _set_type(self, d: Defect, kind: str) -> None:
+        """Cambia el tipo y deja los niveles que le corresponden."""
+        d.type = kind
+        if kind in MULTIVALENT or kind == "custom":
+            if not d.more:
+                self._add_level(d)
+            if kind != "custom":
+                del d.more[1:]
+        else:
+            d.more.clear()
+
+    def _add_level(self, d: Defect) -> None:
+        last, gap = d.all_levels()[-1], 2.0 * self._template.Et
+        d.more.append(Level(round(max(min(last.Et + 0.2, gap - 0.1), last.Et), 3), last.sigma_n, last.sigma_p))
 
     def new(self) -> Defect:
         t = self._template
         return Defect(t.type, t.Nt, t.Et, t.sigma_n, t.sigma_p)
 
     def fill(self, row: int, d: Defect) -> None:
-        put = lambda attr: lambda v: setattr(d, attr, v)
-        self._table.setCellWidget(row, 0, self.combo(self.TYPES, d.type, put("type")))
-        for column, attr in ((1, "Nt"), (2, "Et"), (3, "sigma_n"), (4, "sigma_p")):
-            self.number(row, column, getattr(d, attr), put(attr))
+        put = lambda attr, o=d: lambda v: setattr(o, attr, v)
+        kind = self.combo(self.TYPES + (self.MORE_TYPES if self._multivalent else ()), d.type, lambda k: self._set_type(d, k))
+        kind.activated.connect(self._rebuild)
+        self._table.setCellWidget(row, 0, kind)
+        self.number(row, 1, d.Nt, put("Nt"))
+        if self._several(d):
+            row = self._fill_levels(row, d, put)
+        else:
+            for column, attr in ((2, "Et"), (3, "sigma_n"), (4, "sigma_p")):
+                self.number(row, column, getattr(d, attr), put(attr))
 
-        line = QWidget()
-        box = QHBoxLayout(line)
-        box.setContentsMargins(0, 0, 4, 0)
-        box.setSpacing(6)
-        spread = self.combo(self.SPREAD, d.distribution, put("distribution"))
+        line, box = self._strip()
+        fixed = "Niveles fijos" if self._several(d) else "Un solo nivel"
+        spread = self.combo((("single", fixed), *self.SPREAD), d.distribution, put("distribution"))
         spread.setAccessibleName("Energía de los niveles")
         spread.setFixedWidth(150)
         spread.activated.connect(self._rebuild)
@@ -328,6 +375,72 @@ class DefectTable(RowTable):
         box.addStretch()
         self._table.setSpan(row + 1, 0, 1, len(self.HEAD) + 1)
         self._table.setCellWidget(row + 1, 0, line)
+
+    @staticmethod
+    def _strip() -> tuple[QWidget, QHBoxLayout]:
+        """Renglón de controles que no siguen las columnas."""
+        line = QWidget()
+        box = QHBoxLayout(line)
+        box.setContentsMargins(0, 0, 4, 0)
+        box.setSpacing(6)
+        return line, box
+
+    def _fill_levels(self, row: int, d: Defect, put) -> int:
+        """Un renglón por nivel. Devuelve el último que ocupó."""
+        ways = QCheckBox("Contar degeneraciones")
+        ways.setChecked(d.degeneracy)
+        ways.setToolTip(self.DEGENERACY_TIP)
+        ways.toggled.connect(lambda on: (put("degeneracy")(on), self.changed.emit()))
+        self._table.setSpan(row, 2, 1, 3)
+        self._table.setCellWidget(row, 2, ways)
+
+        def change(action) -> None:
+            action()
+            self._rebuild()
+            self.changed.emit()
+
+        def remove(k: int) -> None:
+            if k == 0:  # el que sigue pasa a ser el primero
+                first = d.more.pop(0)
+                d.Et, d.sigma_n, d.sigma_p = first.Et, first.sigma_n, first.sigma_p
+            else:
+                del d.more[k - 1]
+
+        q = d.charges()
+        for k, level in enumerate([d, *d.more]):
+            row += 1
+            name = f"{charge(q[k])}/{charge(q[k + 1])}" if d.type != "neutral" else str(k + 1)
+            label = QLabel(f"Nivel {name}")
+            label.setObjectName("badge")
+            label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            label.setIndent(8)
+            label.setToolTip(f"Con esta energía el defecto pasa de la carga {charge(q[k])} a la {charge(q[k + 1])}" if d.type != "neutral" else "")
+            self._table.setSpan(row, 0, 1, 2)
+            self._table.setCellWidget(row, 0, label)
+            for column, attr in ((2, "Et"), (3, "sigma_n"), (4, "sigma_p")):
+                self.number(row, column, getattr(level, attr), put(attr, level)).setAccessibleName(f"{self.HEAD[column]}, nivel {name}")
+            if d.type == "custom" and d.more:
+                self.cross(row, "Quitar este nivel", f"Quitar el nivel {name}", lambda k=k: change(lambda: remove(k)))
+        if d.type == "custom":
+            row += 1
+            line, box = self._strip()
+            start = self.combo([(q, charge(q)) for q in range(MAX_LEVELS, -1, -1)], d.top_charge, put("top_charge"))
+            start.setFixedWidth(56)
+            start.activated.connect(self._rebuild)
+            text = QLabel("Carga sin electrones")
+            text.setObjectName("badge")
+            for w in (text, start):
+                w.setToolTip("La que tiene sin haber capturado ninguno. Con cada nivel baja en una")
+            start.setAccessibleName(text.text())
+            more = QPushButton("Agregar nivel")
+            more.setEnabled(len(d.more) + 1 < MAX_LEVELS)
+            more.clicked.connect(lambda _: change(lambda: self._add_level(d)))
+            for w in (text, start, more):
+                box.addWidget(w)
+            box.addStretch()
+            self._table.setSpan(row, 0, 1, len(self.HEAD) + 1)
+            self._table.setCellWidget(row, 0, line)
+        return row
 
 
 class ProfileTable(RowTable):

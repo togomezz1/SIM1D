@@ -95,14 +95,14 @@ case("Defecto profundo: capacitancia a baja frecuencia", 1e-2, "baja frecuencia"
 case("Defecto profundo: frecuencia a la que deja de responder", 0.1, "frecuencia")(deep_level)
 
 
-def step_response(f):
+def step_response(f, trap=Defect(**TRAP)):
     """La respuesta a un escalón de voltaje da la admitancia a todas las frecuencias:
 
         Y(w) = [J(inf) + i w int (J(t) - J(inf)) e^(-i w t) dt] / dV
 
     Un cálculo avanza en el tiempo y el otro resuelve un sistema de números complejos: no comparten el método.
     """
-    s, V, dV, ramp = schottky(1e16, [Defect(**TRAP)]), -1.0, 1e-3, 1e-15
+    s, V, dV, ramp = schottky(1e16, [trap]), -1.0, 1e-3, 1e-15
     s.refine(V)
     s.solve(V)
     w = 2 * np.pi * f

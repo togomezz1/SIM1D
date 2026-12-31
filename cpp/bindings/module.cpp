@@ -19,18 +19,18 @@ PYBIND11_MODULE(_core, m) {
     // Nivel de Fermi respecto a la banda [kT] que da una densidad de `ratio` veces la efectiva de estados.
     m.def("fermi_level", &fermi_level, py::arg("ratio"));
 
-    py::enum_<Charge>(m, "Charge")
-        .value("donor", Charge::Donor)
-        .value("neutral", Charge::Neutral)
-        .value("acceptor", Charge::Acceptor);
-
-    py::class_<Defect>(m, "Defect")
+    py::class_<Level>(m, "Level")
         .def(py::init<>())
-        .def_readwrite("type", &Defect::type)
+        .def_readwrite("Et", &Level::Et)
+        .def_readwrite("sigma_n", &Level::sigma_n)
+        .def_readwrite("sigma_p", &Level::sigma_p);
+
+    py::class_<Defect, Level>(m, "Defect")
+        .def(py::init<>())
         .def_readwrite("Nt", &Defect::Nt)
-        .def_readwrite("Et", &Defect::Et)
-        .def_readwrite("sigma_n", &Defect::sigma_n)
-        .def_readwrite("sigma_p", &Defect::sigma_p);
+        .def_readwrite("more", &Defect::more)
+        .def_readwrite("charged", &Defect::charged)
+        .def_readwrite("top_charge", &Defect::top_charge);
 
     py::class_<Layer>(m, "Layer")
         .def(py::init<>())
@@ -55,6 +55,9 @@ PYBIND11_MODULE(_core, m) {
         .def_readwrite("ions", &Layer::ions)
         .def_readwrite("ion_diffusion", &Layer::ion_diffusion)
         .def_readwrite("defects", &Layer::defects)
+        .def_readwrite("trap_tunnel", &Layer::trap_tunnel)
+        .def_readwrite("mass_n", &Layer::mass_n)
+        .def_readwrite("mass_p", &Layer::mass_p)
         .def_readwrite("at", &Layer::at)
         .def_readwrite("samples", &Layer::samples)
         .def_readwrite("kinks", &Layer::kinks);
@@ -64,6 +67,7 @@ PYBIND11_MODULE(_core, m) {
         .def_readwrite("defects", &Interface::defects)
         .def_readwrite("tunnel", &Interface::tunnel)
         .def_readwrite("band_to_band", &Interface::band_to_band)
+        .def_readwrite("trap_tunnel", &Interface::trap_tunnel)
         .def_readwrite("mass_n", &Interface::mass_n)
         .def_readwrite("mass_p", &Interface::mass_p);
 

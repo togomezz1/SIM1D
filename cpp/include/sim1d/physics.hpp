@@ -13,6 +13,7 @@
 #include "sim1d/constants.hpp"
 #include "sim1d/dual.hpp"
 #include "sim1d/fermi.hpp"
+#include "sim1d/hurkx.hpp"
 #include "sim1d/solver.hpp"
 
 namespace sim1d {
@@ -45,9 +46,11 @@ S Solver::history(const TimeRule<S>& rule, std::vector<double> Stored::*what, si
 // tiempo, df/dt = a f + H y f se despeja: por eso los defectos no agregan incógnitas. La parte
 // vacía, e = 1 - f, se lleva aparte porque restarla borra sus cifras cuando el defecto está casi
 // lleno. Los neutros no guardan carga, y se toma siempre su valor estacionario.
+//
+// Con túnel hacia los defectos, `slope` es la pendiente de las bandas [kT/cm] en ese punto. Si no, es nulo.
 template <class T, class S>
 Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T& w, const TimeRule<S>& rule,
-                             size_t half, double* occupation) const {
+                             size_t half, const T* slope, double* occupation) const {
     using std::exp;
     using std::expm1;
     Bulk<T> b;
@@ -64,33 +67,118 @@ Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T&
     }
     b.rho = b.p - b.n + m.doping;
     b.un = b.up = T(0.0);
-    size_t j = 0;  // número de orden entre los defectos con carga
-    for (const Trap& t : m.traps) {
+    size_t j = 0;  // dónde se guarda la ocupación del defecto
+    const auto level = [&](const Trap& t, const auto& cn, const auto& cp) {
         const T n1 = t.n1 * gn, p1 = t.p1 * gp;
-        T den = t.cn * (b.n + n1) + t.cp * (b.p + p1);
+        T den = cn * (b.n + n1) + cp * (b.p + p1);
         const bool charged = t.q0 != t.q1;
         if (charged && rule.on()) den += T(rule.a);
-        const T rate = (t.Nt * t.cn * t.cp) * excess / den;
+        const T rate = (t.Nt * cn * cp) * excess / den;
         b.un += rate;
         b.up += rate;
-        if (!charged) continue;
-        const size_t past = 2 * (half * max_traps_ + j);
+        if (!charged) return;
+        const size_t past = half * slots_ + j;
         const T Hf = history(rule, &Stored::f, past), He = history(rule, &Stored::f, past + 1);
         if (rule.on()) {
-            b.un += (t.Nt * t.cn) * (n1 * Hf - b.n * He) / den;
-            b.up += (t.Nt * t.cp) * (p1 * He - b.p * Hf) / den;
+            b.un += (t.Nt * cn) * (n1 * Hf - b.n * He) / den;
+            b.up += (t.Nt * cp) * (p1 * He - b.p * Hf) / den;
         }
-        const T f = (t.cn * b.n + t.cp * p1 - Hf) / den;
+        const T f = (cn * b.n + cp * p1 - Hf) / den;
         b.rho += t.Nt * (t.q0 + (t.q1 - t.q0) * f);
         if (occupation) {
-            occupation[2 * j] = value(f);
-            occupation[2 * j + 1] = value(T((t.cn * n1 + t.cp * b.p - He) / den));
+            occupation[j] = value(f);
+            occupation[j + 1] = value(T((cn * n1 + cp * b.p - He) / den));
         }
-        ++j;
+        j += 2;
+    };
+    // Lo que gana la captura con el túnel. Las energías que cuentan van del borde de la banda al defecto, o
+    // al cuasi-Fermi si está más arriba: ahí es más o menos donde la banda termina de bajar.
+    const auto gain = [&](double depth, const T& below, double reach) {
+        const T e = value(below) < depth ? below : T(depth);
+        return 1.0 + tunnel_gain(e, *slope, reach);
+    };
+    const auto cn = [&](const Trap& t) { return t.cn * gain(std::log(m.Nc / t.n1), -(v + u + m.chi), m.reach_n); };
+    const auto cp = [&](const Trap& t) { return t.cp * gain(std::log(m.Nv / t.p1), u + m.chi + m.Eg + w, m.reach_p); };
+    for (const Trap& t : m.traps) {
+        if (slope) level(t, cn(t), cp(t));
+        else level(t, t.cn, t.cp);
+    }
+    for (const std::vector<Trap>& chain : m.chains) {
+        std::array<T, kMaxLevels> n, p;
+        for (size_t s = 0; s < chain.size(); ++s) {
+            n[s] = slope ? T(cn(chain[s])) : T(chain[s].cn);
+            p[s] = slope ? T(cp(chain[s])) : T(chain[s].cp);
+        }
+        const bool charged = chain[0].q0 != chain[0].q1;
+        add_chain(chain, n.data(), p.data(), excess, gn, gp, charged ? rule : TimeRule<S>(), half * slots_ + j,
+                  occupation && charged ? occupation + j : nullptr, b);
+        if (charged) j += chain.size() + 1;
     }
     b.r_rad = m.B * excess;
     b.r_aug = (m.Cn * b.n + m.Cp * b.p) * excess;
     return b;
+}
+
+// Defecto con más de dos estados de carga. El nivel s lleva del estado con s electrones al que tiene uno más:
+//   dP_s/dt = U_(s-1) - U_s,   U_s = up_s P_s - down_s P_(s+1),
+// con up = cn n + cp p1 y down = cp p + cn n1. Este sistema tridiagonal se elimina desde el último estado sin
+// restar dos números: cada P_s sale con todas sus cifras aunque sea minúsculo al lado de los demás.
+template <class T, class S>
+void Solver::add_chain(const std::vector<Trap>& chain, const T* cn, const T* cp, const T& excess, const T& gn,
+                       const T& gp, const TimeRule<S>& rule, size_t past, double* occupation, Bulk<T>& b) const {
+    const size_t H = chain.size();
+    std::array<T, kMaxLevels> up, down, ratio, extra;
+    std::array<T, kMaxLevels + 1> P, H_;
+    for (size_t s = 0; s <= H; ++s) H_[s] = rule.on() ? T(history(rule, &Stored::f, past + s)) : T(0.0);
+    // P_(s+1) = ratio_s P_s + extra_s
+    T leave(rule.a), arrive = -H_[H];
+    for (size_t s = H; s-- > 0;) {
+        up[s] = cn[s] * b.n + cp[s] * chain[s].p1 * gp;
+        down[s] = cp[s] * b.p + cn[s] * chain[s].n1 * gn;
+        const T out = leave + down[s];
+        ratio[s] = up[s] / out;
+        extra[s] = arrive / out;
+        leave = rule.a + leave * ratio[s];
+        arrive = down[s] * extra[s] - H_[s];
+    }
+    if (rule.on()) {
+        P[0] = arrive / leave;
+        for (size_t s = 0; s < H; ++s) P[s + 1] = ratio[s] * P[s] + extra[s];
+    } else {  // en estado estacionario solo se conocen las proporciones
+        P[0] = T(1.0);
+        for (size_t s = 0; s < H; ++s) {
+            P[s + 1] = ratio[s] * P[s];
+            if (const double big = value(P[s + 1]); big > 1.0)
+                for (size_t x = 0; x <= s + 1; ++x) P[x] = (1.0 / big) * P[x];
+        }
+        T total(0.0);
+        for (size_t s = 0; s <= H; ++s) total += P[s];
+        for (size_t s = 0; s <= H; ++s) P[s] = P[s] / total;
+    }
+    const double Nt = chain[0].Nt;
+    for (size_t s = 0; s < H; ++s) {
+        const T n1 = chain[s].n1 * gn, p1 = chain[s].p1 * gp, den = up[s] + down[s];
+        const T rate = Nt * cn[s] * cp[s] * (P[s] + P[s + 1]) * excess / den;
+        b.un += rate;
+        b.up += rate;
+        if (!rule.on()) continue;
+        // Defectos que pasan por este nivel: los que ganan los estados de arriba o pierden los de abajo. Se
+        // suman los que sean menos, que es donde se pierden menos cifras.
+        T above(0.0), below(0.0);
+        double weight = 0.0;
+        for (size_t x = 0; x <= H; ++x) {
+            const T change = rule.a * P[x] + H_[x];
+            if (x > s) above += change;
+            else below += change, weight += value(P[x]);
+        }
+        const T crossing = weight < 0.5 ? -below : above;
+        b.un += Nt * cn[s] * (b.n + n1) * crossing / den;
+        b.up -= Nt * cp[s] * (b.p + p1) * crossing / den;
+    }
+    for (size_t s = 0; s <= H; ++s) {
+        b.rho += Nt * (s < H ? chain[s].q0 : chain[H - 1].q1) * P[s];
+        if (occupation) occupation[s] = value(P[s]);
+    }
 }
 
 // Flujos en un intervalo. P es eps dphi/dx / q.
@@ -270,7 +358,7 @@ void Solver::assemble(Sink& out, const TimeRule<S>& rule, const TimeRule<S>& ion
         }
 
         if (iv.iface >= 0) {
-            if (iface_[iv.iface].empty()) continue;
+            if (iface_[iv.iface].empty() || (dev_.interfaces[iv.iface].trap_tunnel && !preparing_)) continue;
             const auto r = iface_rates(iv, u, v, w, rule);
             add(here + kU, r.rho, 0.5, both);
             add(next + kU, r.rho, 0.5, both);
@@ -283,18 +371,34 @@ void Solver::assemble(Sink& out, const TimeRule<S>& rule, const TimeRule<S>& ion
         for (int s = 0; s < 2; ++s) {  // media caja a cada lado del intervalo
             const int node = i + s;
             const size_t half = 2 * k + s;
-            const auto b = bulk(mat_[s ? iv.mat_r : iv.mat_l], D3::variable(u_[node], 0), D3::variable(v_[node], 1),
-                                D3::variable(w_[node], 2), rule, half);
-            const D3 pairs = b.r_rad + b.r_aug;
-            D3 net_n = b.un + pairs, net_p = b.up + pairs;
-            if (rule.on()) {
-                net_n += rule.a * b.n + history(rule, &Stored::n, half);
-                net_p += rule.a * b.p + history(rule, &Stored::p, half);
+            const Material& m = mat_[s ? iv.mat_r : iv.mat_l];
+            const auto box = [&](const auto& un, const auto& vn, const auto& wn, const auto* slope, const auto& cols) {
+                const auto b = bulk(m, un, vn, wn, rule, half, slope);
+                const auto pairs = b.r_rad + b.r_aug;
+                auto net_n = b.un + pairs, net_p = b.up + pairs;
+                if (rule.on()) {
+                    net_n += rule.a * b.n + history(rule, &Stored::n, half);
+                    net_p += rule.a * b.p + history(rule, &Stored::p, half);
+                }
+                add(nv_ * node + kU, 0.5 * iv.h * b.rho, +1.0, cols);
+                add(nv_ * node + kV, 0.5 * iv.h * net_n - G_[half], -1.0, cols);
+                add(nv_ * node + kW, 0.5 * iv.h * net_p - G_[half], +1.0, cols);
+            };
+            if (!m.trap_tunnel()) {
+                box(D3::variable(u_[node], 0), D3::variable(v_[node], 1), D3::variable(w_[node], 2), static_cast<const D3*>(nullptr), own(node));
+                continue;
             }
-            add(nv_ * node + kU, 0.5 * iv.h * b.rho, +1.0, own(node));
-            add(nv_ * node + kV, 0.5 * iv.h * net_n - G_[half], -1.0, own(node));
-            add(nv_ * node + kW, 0.5 * iv.h * net_p - G_[half], +1.0, own(node));
+            using D4 = Dual<4, S>;  // la captura depende del campo, y este del potencial en el otro extremo
+            const int other = i + 1 - s;
+            const D4 here_u = D4::variable(u_[node], 0), other_u = D4::variable(u_[other], 3);
+            const D4 slope = (1.0 / iv.h) * (s ? here_u - other_u : other_u - here_u);
+            box(here_u, D4::variable(v_[node], 1), D4::variable(w_[node], 2), &slope,
+                std::array<int, 4>{nv_ * node + kU, nv_ * node + kV, nv_ * node + kW, nv_ * other + kU});
         }
+    }
+    for (size_t l = 0; l < links_.size(); ++l) {
+        if (preparing_) out.fix_row(link_row(l));
+        else assemble_link(out, rule, l);
     }
     if (has_ions()) assemble_ions(out, ion_rule);
 
@@ -330,6 +434,65 @@ void Solver::assemble(Sink& out, const TimeRule<S>& rule, const TimeRule<S>& ion
         };
         take(c.a, c.from, 1.0);
         if (!metal) take(c.b, c.to, c.from == c.to ? -1.0 : 1.0);
+    }
+}
+
+// Densidad de portadores que el defecto ve en una fuente, dividida por exp(cuasi-Fermi) [cm^-3].
+template <class T>
+T Solver::states(const Source& s, const T& u, const T& q) const {
+    using std::exp;
+    using std::log1p;
+    if (s.states > 0.0) {  // fuente lejana: la barrera queda fija y follow_barriers() dice cómo cambia
+        const T x = (s.band == kV ? 1.0 : -1.0) * q - s.E;
+        if (!dev_.fermi_dirac || value(x) < -36.0) return T(s.states);
+        return s.states * log1p(exp(x)) * exp(-x);
+    }
+    const Material& m = at(s.node);
+    if (s.band == kV) return electrons(m, u, q) * exp(-q);
+    return holes(m, u, q) * exp(q);
+}
+
+// Lo que un defecto de interfaz con túnel le quita a una fuente. Las derivadas son respecto a las incógnitas
+// `cols`: el potencial y el cuasi-Fermi de la fuente, el potencial del nodo que fija la energía del defecto y su
+// ocupación, que está en `row`. El valor solo sirve lejos del equilibrio: captures() lo da con todas sus cifras.
+inline Dual<4> Solver::link_flow(const Link& l, const Source& s, double full, double empty, int row, std::array<int, 4>& cols) const {
+    using D = Dual<4>;
+    const IfaceTrap& t = iface_[iv_[l.interval].iface][l.trap];
+    const auto [top, Et] = link_level(l);
+    const double sign = s.band == kV ? 1.0 : -1.0;
+    const D u = D::variable(u_[s.node], 0), q = D::variable((s.band == kV ? v_ : w_)[s.node], 1);
+    D E(Et), f = D::variable(full, 3), e = D::variable(empty, 3);
+    E.d[2] = -1.0;
+    e.d[3] = -1.0;
+    if (s.band != kV) std::swap(f, e);  // para un hueco, el defecto está vacío cuando tiene el electrón
+    cols = {nv_ * s.node + kU, nv_ * s.node + s.band, nv_ * top + kU, row};
+    return (t.Nt * (s.band == kV ? t.cn : t.cp)) * states(s, u, q) * (exp(sign * q) * e - exp(sign * E) * f);
+}
+
+// Defecto de interfaz al que llegan por túnel portadores de otros nodos. Su ocupación depende de todos ellos:
+// como incógnita aparte deja la matriz casi vacía.
+template <class S, class Sink>
+void Solver::assemble_link(Sink& out, const TimeRule<S>& rule, size_t l) const {
+    const Link& link = links_[l];
+    const IfaceTrap& t = iface_[iv_[link.interval].iface][link.trap];
+    const std::vector<Source> from = sources(link);
+    const Captures now = captures(link, from, from);
+    const int row = link_row(l);
+    for (size_t s = 0; s < from.size(); ++s) {
+        const double sign = from[s].band == kV ? 1.0 : -1.0;
+        std::array<int, 4> cols;
+        const Dual<4> flow = link_flow(link, from[s], now.full, now.empty, row, cols);
+        out.residual(cols[1], -sign * now.flow[s]);
+        for (int j = 0; j < 4; ++j) {
+            out.add_far(cols[1], cols[j], -sign * flow.d[j]);
+            out.add_far(row, cols[j], sign * flow.d[j]);
+        }
+    }
+    if (link.slot < 0) return;
+    if (rule.on()) out.add_far(row, row, -t.Nt * rule.a);
+    for (int node : {link.interval, link.interval + 1}) {
+        out.residual(nv_ * node + kU, 0.5 * t.Nt * (t.q0 * now.empty + t.q1 * now.full));
+        out.add_far(nv_ * node + kU, row, 0.5 * t.Nt * (t.q1 - t.q0));
     }
 }
 
@@ -402,6 +565,17 @@ S Solver::current_response(const std::vector<S>& d, S a) const {
         const double sign = (c.to == kW && c.from == kW ? 1.0 : -1.0) * (c.b > c.a ? 1.0 : -1.0);
         J += sign * (flow.d[0] * d[nv_ * c.a + kU] + flow.d[1] * d[nv_ * c.a + c.from]);
         if (!metal) J += sign * flow.d[2] * d[nv_ * c.b + c.to];
+    }
+    for (size_t l = 0; l < links_.size(); ++l) {
+        const Link& link = links_[l];
+        const std::vector<Source> over = crossing_tails(link, cut_);
+        if (over.empty()) continue;
+        const Captures now = captures(link, sources(link), {});
+        for (const Source& s : over) {
+            std::array<int, 4> cols;
+            const Dual<4> flow = link_flow(link, s, now.full, now.empty, link_row(l), cols);
+            for (int j = 0; j < 4; ++j) J += crossing(link, s, cut_) * flow.d[j] * d[cols[j]];
+        }
     }
     return J;
 }

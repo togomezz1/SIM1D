@@ -106,7 +106,7 @@ public:
     // Suma v al elemento (r, c), que puede estar fuera de la banda, sin perder lo que ya había en él.
     void add(int r, int c, double v) {
         if (std::abs(r - c) > k_) {
-            if (v != 0.0) far_.push_back({r, c, v});
+            if (v != 0.0) far_.push_back({r, c, {v, 0.0}});
             return;
         }
         const size_t i = index(r, c);
@@ -128,7 +128,7 @@ public:
         const size_t m = left_.size();
         std::vector<DoubleDouble> y(m);
         for (size_t i = 0; i < m; ++i)
-            for (const auto& [c, v] : right_[i]) y[i] = add_product(y[i], x[c], {v, 0.0});
+            for (const auto& [c, v] : right_[i]) y[i] = add_product(y[i], x[c], v);
         small_solve(y);
         for (size_t i = 0; i < m; ++i)
             for (int r = 0; r < n_; ++r) x[r] = subtract_product(x[r], left_[i][r], y[i]);
@@ -145,7 +145,7 @@ public:
     }
 
 private:
-    struct Entry { int row, col; double v; };
+    struct Entry { int row, col; DoubleDouble v; };
 
     // Factoriza en el sitio. Antes escala cada fila por su mayor elemento, porque
     // las ecuaciones tienen magnitudes muy distintas entre sí. El factor es una
@@ -202,20 +202,45 @@ private:
     }
 
     void solve_band(std::vector<DoubleDouble>& x) const {
-        for (int r = 0; r < n_; ++r) x[r] = {x[r].hi * scale_[r], x[r].lo * scale_[r]};
+        std::vector<double> hi(n_), lo(n_);
+        for (int r = 0; r < n_; ++r) hi[r] = x[r].hi, lo[r] = x[r].lo;
+        solve_band(hi.data(), lo.data(), 1);
+        for (int r = 0; r < n_; ++r) x[r] = {hi[r], lo[r]};
+    }
+
+    // Lo mismo con `m` lados derechos a la vez, que cuestan poco más que uno. Cada fila guarda juntos los de su ecuación.
+    void solve_band(double* hi, double* lo, size_t m) const {
+        const auto subtract = [&](int r, DoubleDouble f, int from) {  // fila r menos f veces la fila `from`
+            double *__restrict sh = hi + r * m, *__restrict sl = lo + r * m;
+            const double *__restrict xh = hi + from * m, *__restrict xl = lo + from * m;
+            for (size_t i = 0; i < m; ++i) {
+                const DoubleDouble s = subtract_product({sh[i], sl[i]}, f, {xh[i], xl[i]});
+                sh[i] = s.hi;
+                sl[i] = s.lo;
+            }
+        };
+        for (int r = 0; r < n_; ++r)
+            for (size_t i = r * m; i < (r + 1) * m; ++i) hi[i] *= scale_[r], lo[i] *= scale_[r];
         for (int j = 0; j < n_; ++j) {
-            if (piv_[j] != j) std::swap(x[j], x[piv_[j]]);
-            if (x[j].hi == 0.0) continue;
+            if (piv_[j] != j) {
+                std::swap_ranges(hi + j * m, hi + (j + 1) * m, hi + piv_[j] * m);
+                std::swap_ranges(lo + j * m, lo + (j + 1) * m, lo + piv_[j] * m);
+            }
+            if (std::all_of(hi + j * m, hi + (j + 1) * m, [](double x) { return x == 0.0; })) continue;
             const int rmax = std::min(n_ - 1, j + k_);
             for (int r = j + 1; r <= rmax; ++r) {
-                const DoubleDouble& m = l_[size_t(j) * k_ + (r - j - 1)];
-                if (m.hi != 0.0) x[r] = subtract_product(x[r], m, x[j]);
+                const DoubleDouble& f = l_[size_t(j) * k_ + (r - j - 1)];
+                if (f.hi != 0.0) subtract(r, f, j);
             }
         }
         for (int j = n_ - 1; j >= 0; --j) {
-            DoubleDouble s = x[j];
-            for (int c = j + 1; c <= end_[j]; ++c) s = subtract_product(s, at(j, c), x[c]);
-            x[j] = s / at(j, j);
+            for (int c = j + 1; c <= end_[j]; ++c)
+                if (const DoubleDouble f = at(j, c); f.hi != 0.0) subtract(j, f, c);
+            for (size_t i = j * m; i < (j + 1) * m; ++i) {
+                const DoubleDouble x = DoubleDouble{hi[i], lo[i]} / at(j, j);
+                hi[i] = x.hi;
+                lo[i] = x.lo;
+            }
         }
     }
 
@@ -226,6 +251,14 @@ private:
         left_.clear();
         right_.clear();
         if (far_.empty()) return;
+        // Junta los que caen en el mismo sitio.
+        std::stable_sort(far_.begin(), far_.end(), [](const Entry& a, const Entry& b) { return std::pair(a.row, a.col) < std::pair(b.row, b.col); });
+        size_t kept = 0;
+        for (size_t i = 1; i < far_.size(); ++i) {
+            if (far_[i].row == far_[kept].row && far_[i].col == far_[kept].col) far_[kept].v = far_[kept].v + far_[i].v.hi;
+            else far_[++kept] = far_[i];
+        }
+        far_.resize(kept + 1);
         std::map<int, int> in_row, in_col;
         for (const Entry& e : far_) ++in_row[e.row], ++in_col[e.col];
         std::map<std::pair<bool, int>, size_t> term;  // cada elemento va con su fila o con su columna, la que tenga más
@@ -236,19 +269,24 @@ private:
                 left_.emplace_back(n_);
                 right_.emplace_back();
                 if (by_row) left_.back()[e.row].hi = 1.0;
-                else right_.back().push_back({e.col, 1.0});
+                else right_.back().push_back({e.col, {1.0, 0.0}});
             }
             if (by_row) right_[it->second].push_back({e.col, e.v});
-            else left_[it->second][e.row] = left_[it->second][e.row] + e.v;
+            else left_[it->second][e.row] = e.v;
         }
         const size_t m = left_.size();
-        for (auto& p : left_) solve_band(p);
+        std::vector<double> hi(n_ * m), lo(n_ * m);
+        for (size_t j = 0; j < m; ++j)
+            for (int r = 0; r < n_; ++r) hi[r * m + j] = left_[j][r].hi, lo[r * m + j] = left_[j][r].lo;
+        solve_band(hi.data(), lo.data(), m);
+        for (size_t j = 0; j < m; ++j)
+            for (int r = 0; r < n_; ++r) left_[j][r] = {hi[r * m + j], lo[r * m + j]};
         small_.assign(m * m, {});
         for (size_t i = 0; i < m; ++i)
             for (size_t j = 0; j < m; ++j) {
                 DoubleDouble& a = small_[i * m + j];
                 a.hi = i == j;
-                for (const auto& [c, v] : right_[i]) a = add_product(a, left_[j][c], {v, 0.0});
+                for (const auto& [c, v] : right_[i]) a = add_product(a, left_[j][c], v);
             }
         small_piv_.resize(m);
         for (size_t j = 0; j < m; ++j) {  // LU densa con pivoteo parcial
@@ -286,9 +324,9 @@ private:
     std::vector<double> scale_;
 
     std::vector<Entry> far_;
-    std::vector<std::vector<DoubleDouble>> left_;            // columnas de Z
-    std::vector<std::vector<std::pair<int, double>>> right_;  // columnas de Q
-    std::vector<DoubleDouble> small_;                        // I + Q^T Z, factorizada
+    std::vector<std::vector<DoubleDouble>> left_;                  // columnas de Z
+    std::vector<std::vector<std::pair<int, DoubleDouble>>> right_;  // columnas de Q
+    std::vector<DoubleDouble> small_;                              // I + Q^T Z, factorizada
     std::vector<size_t> small_piv_;
 };
 
