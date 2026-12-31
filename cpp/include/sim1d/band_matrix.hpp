@@ -10,7 +10,8 @@
 // dispositivos de muchas capas.
 //
 // El túnel une nodos que no son vecinos y pone unos pocos elementos fuera de la banda.
-// Se guardan aparte y se agregan a la solución con la fórmula de Woodbury.
+// Se guardan aparte y se agregan a la solución con la fórmula de Woodbury, también en doble-doble:
+// un canal de túnel puede ser 1e20 veces más fuerte que lo demás que llega a su nodo.
 #pragma once
 
 #include <algorithm>
@@ -60,6 +61,16 @@ inline DoubleDouble subtract_product(DoubleDouble s, DoubleDouble m, DoubleDoubl
     return quick_sum(z.hi, z.lo + y.lo);
 }
 
+// s + m*b
+inline DoubleDouble add_product(DoubleDouble s, DoubleDouble m, DoubleDouble b) {
+    return subtract_product(s, {-m.hi, -m.lo}, b);
+}
+
+inline DoubleDouble operator+(DoubleDouble s, double x) {
+    const DoubleDouble t = two_sum(s.hi, x);
+    return quick_sum(t.hi, t.lo + s.lo);
+}
+
 // a / b por división larga: dos cocientes parciales y una corrección.
 inline DoubleDouble operator/(DoubleDouble a, DoubleDouble b) {
     const double q1 = a.hi / b.hi;
@@ -81,19 +92,27 @@ public:
     int size() const { return n_; }
     void clear() {
         std::fill(a_.begin(), a_.end(), 0.0);
+        std::fill(lo_.begin(), lo_.end(), 0.0);
         far_.clear();
     }
     void clear_row(int r) {
         std::fill_n(a_.begin() + size_t(r) * w_, w_, 0.0);
+        std::fill_n(lo_.begin() + size_t(r) * w_, w_, 0.0);
         far_.erase(std::remove_if(far_.begin(), far_.end(), [r](const Entry& e) { return e.row == r; }), far_.end());
     }
     double& operator()(int r, int c) { return a_[index(r, c)]; }
     double operator()(int r, int c) const { return a_[index(r, c)]; }
 
-    // Suma v al elemento (r, c), que puede estar fuera de la banda.
+    // Suma v al elemento (r, c), que puede estar fuera de la banda, sin perder lo que ya había en él.
     void add(int r, int c, double v) {
-        if (std::abs(r - c) <= k_) a_[index(r, c)] += v;
-        else if (v != 0.0) far_.push_back({r, c, v});
+        if (std::abs(r - c) > k_) {
+            if (v != 0.0) far_.push_back({r, c, v});
+            return;
+        }
+        const size_t i = index(r, c);
+        const DoubleDouble s = DoubleDouble{a_[i], lo_[i]} + v;
+        a_[i] = s.hi;
+        lo_[i] = s.lo;
     }
 
     void factorize() {
@@ -103,15 +122,17 @@ public:
 
     // Resuelve A x = b usando la factorización; b se reemplaza por x.
     void solve(std::vector<double>& b) const {
-        solve_band(b);
+        std::vector<DoubleDouble> x(n_);
+        for (int r = 0; r < n_; ++r) x[r].hi = b[r];
+        solve_band(x);
         const size_t m = left_.size();
-        if (m == 0) return;
-        std::vector<double> y(m, 0.0);
+        std::vector<DoubleDouble> y(m);
         for (size_t i = 0; i < m; ++i)
-            for (const auto& [c, v] : right_[i]) y[i] += v * b[c];
+            for (const auto& [c, v] : right_[i]) y[i] = add_product(y[i], x[c], {v, 0.0});
         small_solve(y);
         for (size_t i = 0; i < m; ++i)
-            for (int r = 0; r < n_; ++r) b[r] -= left_[i][r] * y[i];
+            for (int r = 0; r < n_; ++r) x[r] = subtract_product(x[r], left_[i][r], y[i]);
+        for (int r = 0; r < n_; ++r) b[r] = x[r].hi;
     }
 
     // Signo del determinante de la matriz ya factorizada.
@@ -119,7 +140,7 @@ public:
         int s = 1;
         for (int j = 0; j < n_; ++j) s *= (piv_[j] != j ? -1 : 1) * (a_[index(j, j)] < 0.0 ? -1 : 1);
         const size_t m = left_.size();
-        for (size_t j = 0; j < m; ++j) s *= (small_piv_[j] != j ? -1 : 1) * (small_[j * m + j] < 0.0 ? -1 : 1);
+        for (size_t j = 0; j < m; ++j) s *= (small_piv_[j] != j ? -1 : 1) * (small_[j * m + j].hi < 0.0 ? -1 : 1);
         return s;
     }
 
@@ -140,10 +161,10 @@ private:
             for (int c = c0; c <= c1; ++c) {
                 double& x = a_[index(r, c)];
                 x *= scale_[r];
+                lo_[index(r, c)] *= scale_[r];
                 if (x != 0.0) end_[r] = c;  // última columna ocupada de la fila
             }
         }
-        std::fill(lo_.begin(), lo_.end(), 0.0);
         for (int j = 0; j < n_; ++j) {
             const int rmax = std::min(n_ - 1, j + k_);
             int p = j;
@@ -180,9 +201,8 @@ private:
         }
     }
 
-    void solve_band(std::vector<double>& b) const {
-        std::vector<DoubleDouble> x(n_);
-        for (int r = 0; r < n_; ++r) x[r] = {b[r] * scale_[r], 0.0};
+    void solve_band(std::vector<DoubleDouble>& x) const {
+        for (int r = 0; r < n_; ++r) x[r] = {x[r].hi * scale_[r], x[r].lo * scale_[r]};
         for (int j = 0; j < n_; ++j) {
             if (piv_[j] != j) std::swap(x[j], x[piv_[j]]);
             if (x[j].hi == 0.0) continue;
@@ -196,7 +216,6 @@ private:
             DoubleDouble s = x[j];
             for (int c = j + 1; c <= end_[j]; ++c) s = subtract_product(s, at(j, c), x[c]);
             x[j] = s / at(j, j);
-            b[j] = x[j].hi;
         }
     }
 
@@ -214,45 +233,46 @@ private:
             const bool by_row = in_row[e.row] > in_col[e.col];
             const auto [it, fresh] = term.try_emplace({by_row, by_row ? e.row : e.col}, left_.size());
             if (fresh) {
-                left_.emplace_back(n_, 0.0);
+                left_.emplace_back(n_);
                 right_.emplace_back();
-                if (by_row) left_.back()[e.row] = 1.0;
+                if (by_row) left_.back()[e.row].hi = 1.0;
                 else right_.back().push_back({e.col, 1.0});
             }
             if (by_row) right_[it->second].push_back({e.col, e.v});
-            else left_[it->second][e.row] += e.v;
+            else left_[it->second][e.row] = left_[it->second][e.row] + e.v;
         }
         const size_t m = left_.size();
         for (auto& p : left_) solve_band(p);
-        small_.assign(m * m, 0.0);
+        small_.assign(m * m, {});
         for (size_t i = 0; i < m; ++i)
             for (size_t j = 0; j < m; ++j) {
-                small_[i * m + j] = i == j;
-                for (const auto& [c, v] : right_[i]) small_[i * m + j] += v * left_[j][c];
+                DoubleDouble& a = small_[i * m + j];
+                a.hi = i == j;
+                for (const auto& [c, v] : right_[i]) a = add_product(a, left_[j][c], {v, 0.0});
             }
         small_piv_.resize(m);
         for (size_t j = 0; j < m; ++j) {  // LU densa con pivoteo parcial
             size_t p = j;
             for (size_t r = j + 1; r < m; ++r)
-                if (std::abs(small_[r * m + j]) > std::abs(small_[p * m + j])) p = r;
+                if (std::abs(small_[r * m + j].hi) > std::abs(small_[p * m + j].hi)) p = r;
             small_piv_[j] = p;
             if (p != j) std::swap_ranges(&small_[j * m], &small_[j * m] + m, &small_[p * m]);
-            if (small_[j * m + j] == 0.0 || !std::isfinite(small_[j * m + j])) throw std::runtime_error("matriz singular");
+            if (small_[j * m + j].hi == 0.0 || !std::isfinite(small_[j * m + j].hi)) throw std::runtime_error("matriz singular");
             for (size_t r = j + 1; r < m; ++r) {
-                const double f = small_[r * m + j] /= small_[j * m + j];
-                for (size_t c = j + 1; c < m; ++c) small_[r * m + c] -= f * small_[j * m + c];
+                const DoubleDouble f = small_[r * m + j] = small_[r * m + j] / small_[j * m + j];
+                for (size_t c = j + 1; c < m; ++c) small_[r * m + c] = subtract_product(small_[r * m + c], f, small_[j * m + c]);
             }
         }
     }
 
-    void small_solve(std::vector<double>& y) const {
+    void small_solve(std::vector<DoubleDouble>& y) const {
         const size_t m = y.size();
         for (size_t j = 0; j < m; ++j) std::swap(y[j], y[small_piv_[j]]);
         for (size_t r = 1; r < m; ++r)
-            for (size_t c = 0; c < r; ++c) y[r] -= small_[r * m + c] * y[c];
+            for (size_t c = 0; c < r; ++c) y[r] = subtract_product(y[r], small_[r * m + c], y[c]);
         for (size_t r = m; r-- > 0;) {
-            for (size_t c = r + 1; c < m; ++c) y[r] -= small_[r * m + c] * y[c];
-            y[r] /= small_[r * m + r];
+            for (size_t c = r + 1; c < m; ++c) y[r] = subtract_product(y[r], small_[r * m + c], y[c]);
+            y[r] = y[r] / small_[r * m + r];
         }
     }
 
@@ -266,9 +286,9 @@ private:
     std::vector<double> scale_;
 
     std::vector<Entry> far_;
-    std::vector<std::vector<double>> left_;                  // columnas de Z
+    std::vector<std::vector<DoubleDouble>> left_;            // columnas de Z
     std::vector<std::vector<std::pair<int, double>>> right_;  // columnas de Q
-    std::vector<double> small_;                              // I + Q^T Z, factorizada
+    std::vector<DoubleDouble> small_;                        // I + Q^T Z, factorizada
     std::vector<size_t> small_piv_;
 };
 

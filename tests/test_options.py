@@ -178,3 +178,16 @@ def test_wrong_options_are_explained(change, message):
     change(device, cond)
     with pytest.raises(ValueError, match=message):
         run(device, cond)
+
+
+def test_strong_tunnelling_does_not_drown_a_blocked_layer():
+    """Los huecos de una capa n de gap ancho son del orden de 1e-26 por cm3 y el túnel los mueve muchísimo más rápido de lo
+    que se recombinan. Si esa parte del sistema se resuelve con 16 cifras, queda ruido: Newton gastaba 46 iteraciones."""
+    common = dict(eps=10.0, mu_n=100.0, mu_p=20.0, B_rad=1e-11, tau_n=1e-8, tau_p=1e-8)
+    layers = [Layer("a", 0.014, Eg=2.9, chi=4.3, Nc=3e19, Nv=2e19, Nd=2e15, **common), Layer("b", 0.033, Eg=2.7, chi=4.4, Nc=5e17, Nv=2e19, Nd=1e18, **common),
+              Layer("c", 1.9, Eg=2.3, chi=4.4, Nc=1.4e19, Nv=2.7e19, Na=1e14, **common), Layer("d", 0.1, Eg=1.9, chi=4.45, Nc=7e18, Nv=1.2e19, Na=1e16, **common)]
+    faces = [Interface([], tunnel, False, 0.2, 0.2) for tunnel in (True, True, False)]
+    s = _core.Solver(Device("gap ancho", layers, faces).to_core(300.0))
+    s.solve_equilibrium()
+    s.solve(0.05)
+    assert s.newton_iterations <= 8
