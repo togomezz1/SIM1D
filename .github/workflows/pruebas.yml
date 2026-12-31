@@ -1,0 +1,72 @@
+# Con cada cambio, GitHub compila SIM1D, corre las pruebas y abre la ventana en Linux, Windows y macOS,
+# y repite las instrucciones de instalación del README en varias distribuciones de Linux.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    name: ${{ matrix.sistema }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bibliotecas que un Linux con escritorio ya trae
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libegl1 libgl1 libdbus-1-3 libfontconfig1 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+      - name: Instalar
+        run: python -m pip install ".[dev]"
+      - name: Pruebas
+        run: python -m pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+      - name: Abrir la ventana
+        shell: python
+        run: |
+          import subprocess, sys, time
+          pantalla = ["xvfb-run", "-a"] if sys.platform == "linux" else []
+          ventana = subprocess.Popen([*pantalla, "sim1d"])
+          time.sleep(20)
+          if ventana.poll() is not None:
+              sys.exit(f"La ventana se cerró sola, con código {ventana.returncode}")
+          ventana.terminate()
+
+  linux:
+    name: README en ${{ matrix.imagen }}
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    container: ${{ matrix.imagen }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        imagen: ["ubuntu:22.04", "ubuntu:24.04", "debian:stable", "fedora:latest"]
+    steps:
+      - name: Paquetes del sistema
+        run: |
+          if command -v dnf; then dnf install -y python3-devel gcc-c++ xcb-util-cursor
+          else apt-get update && apt-get install -y python3-venv python3-dev g++ libxcb-cursor0; fi
+      - name: Instalar
+        run: |
+          python3 -m venv ~/sim1d-env
+          ~/sim1d-env/bin/pip install https://github.com/${{ github.repository }}/archive/${{ github.sha }}.zip
+      - name: Simular
+        run: ~/sim1d-env/bin/python -c "import sim1d; print(sim1d.run(*sim1d.load_example('silicio_homounion')).metrics)"
