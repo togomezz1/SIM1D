@@ -69,7 +69,7 @@ class Capacitance:
         if slope >= 0 or np.sum((y - slope * x - start) ** 2) > 2e-3 * spread:
             return None
         intercept = -start / slope
-        return Junction(slope, intercept, -2.0 / (optics.Q * eps * EPS0 * slope), intercept + KB * T)
+        return Junction(float(slope), float(intercept), float(-2.0 / (optics.Q * eps * EPS0 * slope)), float(intercept + KB * T))
 
     def step(self) -> np.ndarray:
         """-f dC/df [nF/cm^2]: tiene un máximo en la frecuencia a la que deja de responder cada defecto."""

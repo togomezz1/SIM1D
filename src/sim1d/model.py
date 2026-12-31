@@ -441,5 +441,9 @@ def load(path: str | Path) -> tuple[Device, Conditions]:
 
 
 def load_example(name: str) -> tuple[Device, Conditions]:
-    """Uno de los dispositivos incluidos: silicio_homounion, cds_cdte, perovskita_nip o union_pn_didactica."""
+    """Uno de los dispositivos incluidos, por el nombre de su archivo en la carpeta `examples`.
+
+    silicio_homounion, cds_cdte, perovskita_nip, cigs_gradual, perovskita_iones, tandem_perovskita_silicio,
+    union_pn_didactica o diodo_schottky.
+    """
     return load(EXAMPLES / f"{name}.json")

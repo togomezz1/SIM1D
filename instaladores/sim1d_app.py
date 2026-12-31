@@ -47,15 +47,17 @@ def check(out: Path) -> None:
             assert time.time() - start < 120, f"{example.stem}: la simulación no terminó"
         assert window._result, f"{example.stem}: no hubo resultado"
         lines.append(f"{example.stem}: {window._result.metrics}")
-        if example.stem == "perovskita_nip":
-            for i in range(window.tabs.count()):
-                window.tabs.setCurrentIndex(i)
-                wait(100)
+        for i in filter(window.tabs.isTabVisible, range(window.tabs.count())):
+            window.tabs.setCurrentIndex(i)
+            wait(50)
+            data = out / f"{example.stem}_{i + 1}.csv"
+            QFileDialog.getSaveFileName = lambda *a, **k: (str(data), "")
+            window.export()
+            assert data.stat().st_size > 100, f"{example.stem}: la pestaña {window.tabs.tabText(i)} no exportó"
+            if example.stem == "perovskita_nip":
                 for kind in ("png", "pdf", "svg"):
                     window.tabs.currentWidget().figure.savefig(out / f"grafica_{i + 1}.{kind}")
-                QFileDialog.getSaveFileName = lambda *a, **k: (str(out / f"datos_{i + 1}.csv"), "")
-                window.export()
-                assert (out / f"datos_{i + 1}.csv").stat().st_size > 100, f"la pestaña {i + 1} no exportó"
+        if example.stem == "perovskita_nip":
             window.tabs.setCurrentIndex(1)
             wait(100)
             window.grab().save(str(out / "ventana.png"))

@@ -1,0 +1,108 @@
+{
+  "sim1d": 2,
+  "device": {
+    "name": "Diodo Schottky con un defecto profundo",
+    "layers": [
+      {
+        "name": "Silicio n",
+        "thickness_um": 3.0,
+        "Eg": 1.12,
+        "chi": 4.05,
+        "eps": 11.7,
+        "Nc": 2.8e+19,
+        "Nv": 2.65e+19,
+        "mu_n": 1200.0,
+        "mu_p": 450.0,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 1e+16,
+        "Na": 0.0,
+        "tau_n": 0.0,
+        "tau_p": 0.0,
+        "B_rad": 0.0,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "silicon"
+        },
+        "refractive_index": 3.0,
+        "defects": [
+          {
+            "type": "acceptor",
+            "Nt": 2000000000000000.0,
+            "Et": 0.77,
+            "sigma_n": 1e-15,
+            "sigma_p": 1e-19,
+            "distribution": "single",
+            "width": 0.1,
+            "Nt_end": null
+          }
+        ],
+        "grading": null,
+        "varshni_a": 0.0,
+        "varshni_b": 0.0,
+        "bgn_energy": 0.0,
+        "bgn_density": 1.3e+17,
+        "ions": 0.0,
+        "D_ion": 1e-12
+      }
+    ],
+    "interfaces": [],
+    "left": {
+      "flat_band": false,
+      "work_function": 4.85,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0,
+      "tunnel": false,
+      "mass_n": 1.0,
+      "mass_p": 1.0
+    },
+    "right": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0,
+      "tunnel": false,
+      "mass_n": 1.0,
+      "mass_p": 1.0
+    },
+    "left_optics": [],
+    "right_optics": []
+  },
+  "conditions": {
+    "T": 300.0,
+    "illuminated": false,
+    "suns": 1.0,
+    "light_side": "left",
+    "reflectance": 0.0,
+    "v_start": -1.0,
+    "v_stop": 0.5,
+    "v_step": 0.02,
+    "compute_dark": true,
+    "compute_qe": false,
+    "wl_start": 300.0,
+    "wl_stop": 1200.0,
+    "wl_step": 10.0,
+    "fermi_dirac": false,
+    "interference": false,
+    "Rs": 0.0,
+    "Rsh": 0.0,
+    "capacitance_light": false,
+    "compute_cv": true,
+    "cv_start": -4.0,
+    "cv_stop": 0.2,
+    "cv_step": 0.1,
+    "cv_frequency": 1000000.0,
+    "compute_cf": true,
+    "cf_voltage": 0.0,
+    "cf_start": 100.0,
+    "cf_stop": 100000000.0,
+    "ions_follow": true,
+    "compute_scan": false,
+    "scan_rate": 0.1,
+    "scan_from": 1.2,
+    "compute_decay": false,
+    "decay_open": true,
+    "decay_time": 0.001
+  }
+}
