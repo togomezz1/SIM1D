@@ -83,6 +83,16 @@ def form(w, key, name):
     shoot(w, name, w.panel._editor_area.viewport(), trim=True)
 
 
+def reveal(first, last):
+    """En una pantalla baja, lo que se va a capturar puede haber quedado fuera de la vista."""
+    area = first
+    while not isinstance(area, QScrollArea):
+        area = area.parentWidget()
+    area.ensureWidgetVisible(last)
+    area.ensureWidgetVisible(first)
+    wait(100)
+
+
 def fold(w, titles, name):
     """Las secciones plegables con esos títulos, abiertas."""
     parts = []
@@ -92,12 +102,7 @@ def fold(w, titles, name):
         grid = head.parentWidget()._grid
         parts += [head, grid.itemAt(grid.indexOf(head) + 1).widget()]
     wait(200)
-    area = parts[0]  # en una pantalla baja, la sección puede haber quedado fuera de la vista
-    while not isinstance(area, QScrollArea):
-        area = area.parentWidget()
-    area.ensureWidgetVisible(parts[-1])
-    area.ensureWidgetVisible(parts[0])
-    wait(100)
+    reveal(parts[0], parts[-1])
     shoot(w, name, parts[0], to=parts[-1])
 
 
@@ -155,7 +160,9 @@ if __name__ == "__main__":
     w = window("cigs_gradual", 1360, 3400, change=trapped, simulate=False)
     w.panel._select(("layer", 2))
     wait(200)
-    shoot(w, "panel_multivalente", next(t for t in w.panel.findChildren(DefectTable) if t.isVisible()))
+    table = next(t for t in w.panel.findChildren(DefectTable) if t.isVisible())
+    reveal(table, table)
+    shoot(w, "panel_multivalente", table)
     fold(w, ["Túnel hacia los defectos"], "panel_tunel_defectos")
     w = window("tandem_perovskita_silicio", 1360, 1900, simulate=False)
     form(w, ("iface", 3), "panel_tunel")
