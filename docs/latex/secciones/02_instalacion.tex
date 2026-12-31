@@ -1,15 +1,72 @@
 % !TEX root = ../main.tex
 \section{Instalación y primera simulación}\label{sec:instalacion}
 
+Hay dos maneras de instalar SIM1D, y se pueden tener las dos:
+\begin{itemize}
+\item \textbf{Con el instalador} (sección~\ref{sec:instaladores}). Es lo más sencillo: trae adentro todo lo que necesita.
+\item \textbf{Con Python} (sección~\ref{sec:conpython}). Hace falta para usar SIM1D en programas propios, para modificarlo y en los sistemas que no
+tienen instalador.
+\end{itemize}
+
+\subsection{Con el instalador}\label{sec:instaladores}
+
+\newcommand{\descarga}[1]{\href{https://github.com/togomezz1/SIM1D/releases/latest/download/#1}{\nolinkurl{#1}}}
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Sistema} & \textbf{Archivo} \\
+\midrule
+Windows 10 y 11 & \descarga{SIM1D-Windows.exe} \\
+macOS 15 o superior, procesador Apple (M1 en adelante) & \descarga{SIM1D-macOS-AppleSilicon.dmg} \\
+macOS 15 o superior, procesador Intel & \descarga{SIM1D-macOS-Intel.dmg} \\
+Linux, procesador Intel o AMD & \descarga{SIM1D-Linux.tar.xz} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Los enlaces llevan siempre a la última versión. La primera vez, Windows y macOS muestran un aviso, porque SIM1D no tiene la firma digital, que es
+paga, con la que Microsoft y Apple reconocen a quien hizo un programa. Por eso, descárguelo solo de estos enlaces.
+
+\paragraph{Windows} No pide permisos de administrador.
+\begin{enumerate}
+\item Abra \archivo{SIM1D-Windows.exe}. En el aviso, pulse \menu{Más información} y luego \menu{Ejecutar de todas formas}.
+\item Siga el asistente. SIM1D queda en el menú Inicio y, si lo deja marcado, en el escritorio.
+\end{enumerate}
+
+\paragraph{macOS} El tercer paso solo se hace la primera vez.
+\begin{enumerate}
+\item Abra el archivo \archivo{.dmg} y arrastre SIM1D a la carpeta \menu{Aplicaciones}.
+\item Ábralo desde allí. macOS avisa que no pudo verificarlo; cierre el aviso.
+\item En \menu{Configuración del Sistema}, \menu{Privacidad y seguridad}, baje hasta \menu{Seguridad} y pulse \menu{Abrir de todos modos}. El
+botón aparece durante cerca de una hora después del intento. macOS le pedirá su contraseña.
+\end{enumerate}
+
+\paragraph{Linux} En una terminal, en la carpeta donde quedó el archivo:
+\begin{terminal}
+tar xf SIM1D-Linux.tar.xz
+sh SIM1D/instalar.sh
+\end{terminal}
+SIM1D queda en el menú de aplicaciones, solo para su usuario.
+
+\paragraph{Actualizar y desinstalar} Para actualizar, instale la versión nueva encima. Para desinstalar, en Windows use \menu{Configuración},
+\menu{Aplicaciones}; en macOS, mueva SIM1D a la Papelera; en Linux, ejecute \code{sh \textasciitilde/.local/share/SIM1D/instalar.sh -{}-quitar}.
+Los dispositivos guardados están donde usted los haya puesto y no se borran.
+
+Los avisos y la forma de seguir están explicados por Microsoft en
+\url{https://learn.microsoft.com/es-es/windows/apps/package-and-deploy/smartscreen-reputation} y por Apple en
+\url{https://support.apple.com/es-lamr/guide/mac-help/mh40616/mac}.
+
+\subsection{Con Python}\label{sec:conpython}
+
 Hacen falta dos cosas: Python 3.10 o superior y un compilador de C++. El compilador se usa una sola vez, durante la instalación, para
 construir el núcleo de cálculo en su propio computador. Todo lo demás (NumPy, Matplotlib, la biblioteca de ventanas y las herramientas de
 compilación) lo descarga \code{pip} automáticamente.
 
 En los tres sistemas se crea un \emph{entorno virtual}: una carpeta, aquí llamada \archivo{sim1d-env}, donde queda SIM1D con sus bibliotecas sin
-tocar el resto del sistema. Para desinstalar basta borrar esa carpeta.
+tocar el resto del sistema.
 
-\subsection{Windows 10 y 11}\label{sec:windows}
-
+\paragraph{Windows 10 y 11} Los dos primeros pasos se hacen una sola vez.
 \begin{enumerate}
 \item \textbf{Python.} En \url{https://www.python.org/downloads/} descargue el \menu{Python install manager}, ábralo y pulse \menu{Install}. Si
 ya tiene Python 3.10 o superior, sáltese este paso.
@@ -33,9 +90,7 @@ winget install Microsoft.VisualStudio.2022.BuildTools --override `
   "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 \end{terminal}
 
-\subsection{Linux}\label{sec:linux}
-
-Primero se instalan Python, el compilador y una biblioteca que necesita la ventana. En Ubuntu, Debian y derivados:
+\paragraph{Linux} Primero se instalan Python, el compilador y una biblioteca que necesita la ventana. En Ubuntu, Debian y derivados:
 \begin{terminal}
 sudo apt install python3-venv python3-dev g++ libxcb-cursor0
 \end{terminal}
@@ -51,9 +106,7 @@ python3 -m venv ~/sim1d-env
 \end{terminal}
 La última línea abre la ventana.
 
-\subsection{macOS}\label{sec:macos}
-
-El compilador viene en las herramientas de línea de comandos de Apple. En la aplicación Terminal:
+\paragraph{macOS} El compilador viene en las herramientas de línea de comandos de Apple. En la aplicación Terminal:
 \begin{terminal}
 xcode-select --install
 \end{terminal}
@@ -63,6 +116,9 @@ python3 -m venv ~/sim1d-env
 ~/sim1d-env/bin/pip install https://github.com/togomezz1/SIM1D/archive/main.zip
 ~/sim1d-env/bin/sim1d
 \end{terminal}
+
+\paragraph{Actualizar y desinstalar} Actualizar es repetir la orden de instalación con dos opciones más después de \code{install}:
+\code{-{}-force-reinstall -{}-no-deps}. Desinstalar es borrar la carpeta \archivo{sim1d-env}.
 
 \subsection{La primera simulación}\label{sec:primera}
 
@@ -77,7 +133,7 @@ absorbe toda la luz roja e infrarroja.
 \item Abra \menu{Ejemplos} para probar los otros tres dispositivos incluidos.
 \end{enumerate}
 
-La misma comprobación se puede hacer sin ventana, por ejemplo en un servidor. En Linux y macOS (en Windows,
+Con la instalación de Python, la misma comprobación se puede hacer sin ventana, por ejemplo en un servidor. En Linux y macOS (en Windows,
 \code{.\textbackslash sim1d-env\textbackslash Scripts\textbackslash python}):
 \begin{terminal}
 ~/sim1d-env/bin/python -c "
@@ -85,13 +141,9 @@ import sim1d
 print(sim1d.run(*sim1d.load_example('silicio_homounion')).metrics)"
 \end{terminal}
 
-\subsection{Actualizar, desinstalar y desarrollar}
+\subsection{Modificar el programa}
 
-\textbf{Actualizar} es repetir la orden de instalación con dos opciones más después de \code{install}: \code{-{}-force-reinstall -{}-no-deps}.
-
-\textbf{Desinstalar} es borrar la carpeta \archivo{sim1d-env}. Los dispositivos guardados están donde usted los haya puesto y no se borran.
-
-\textbf{Para modificar el programa} conviene tener el código en una carpeta propia:
+Conviene tener el código en una carpeta propia:
 \begin{terminal}
 git clone https://github.com/togomezz1/SIM1D
 cd SIM1D
@@ -114,6 +166,10 @@ corre las pruebas automáticas, que tardan cerca de un minuto. En Windows, \code
 \endhead
 \bottomrule
 \endfoot
+Windows bloquea el instalador y no ofrece ejecutarlo & Es el \emph{Control inteligente de aplicaciones} de Windows 11, que no deja abrir
+programas sin firma ni admite excepciones. Microsoft lo explica en
+\url{https://support.microsoft.com/es-es/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions}. \\
+macOS dice que no pudo verificar SIM1D & Falta el paso 3 de la sección~\ref{sec:instaladores}. \\
 Windows no reconoce \code{py} & Cierre PowerShell y ábralo de nuevo. Si sigue igual, repita el paso 1. \\
 \code{No CMAKE\_CXX\_COMPILER could be found} & Falta el compilador: paso 2 en Windows, \code{g++} en Linux o \code{xcode-select -{}-install} en macOS. \\
 \code{requires a different Python} & El Python instalado es anterior al 3.10. Instale uno más nuevo y cree otra vez el entorno. \\
@@ -125,8 +181,13 @@ En un servidor sin pantalla la ventana no abre & Use SIM1D desde Python (secció
 }
 
 \begin{purplebox}[title=Dónde se ha probado]
-Con cada cambio, los servidores de GitHub instalan SIM1D, corren las pruebas y abren la ventana en Windows Server 2025, Ubuntu y macOS, con Python 3.10 y
-3.14. También siguen las instrucciones de arriba en Ubuntu 22.04 y 24.04, Debian, Fedora y Windows; allí desde el paso 3, porque Python y el
-compilador ya están instalados. En el resto de equipos no se ha probado: si algo falla, puede avisar en
-\url{https://github.com/togomezz1/SIM1D/issues}.
+\textbf{Los instaladores} se arman, se instalan y se prueban en los servidores de GitHub antes de publicarlos: en Windows Server 2025; en macOS 15,
+con procesador Apple y con Intel; y en Ubuntu 22.04 y 26.04, Debian y Fedora. La prueba simula los cuatro ejemplos, recorre todas las gráficas,
+las guarda y exporta los datos.
+
+\textbf{La instalación con Python} se repite allí mismo con cada cambio: las pruebas corren en Windows, Ubuntu y macOS con Python 3.10 y 3.14, y las
+instrucciones de la sección~\ref{sec:conpython} se siguen en Ubuntu 22.04 y 24.04, Debian, Fedora y Windows (allí desde el paso 3, porque Python y
+el compilador ya están instalados).
+
+En el resto de equipos no se ha probado. Si algo falla, puede avisar en \url{https://github.com/togomezz1/SIM1D/issues}.
 \end{purplebox}

@@ -37,14 +37,37 @@ The interface and the documentation are in Spanish.*
 
 ## Instalar
 
-Se necesitan Python 3.10 o superior y un compilador de C++, que se usa una sola vez. Lo demás se descarga solo.
+| Sistema | Descarga |
+|---|---|
+| Windows 10 y 11 | [**SIM1D-Windows.exe**](https://github.com/togomezz1/SIM1D/releases/latest/download/SIM1D-Windows.exe) |
+| macOS 15 o superior, Apple Silicon (M1 en adelante) | [**SIM1D-macOS-AppleSilicon.dmg**](https://github.com/togomezz1/SIM1D/releases/latest/download/SIM1D-macOS-AppleSilicon.dmg) |
+| macOS 15 o superior, Intel | [**SIM1D-macOS-Intel.dmg**](https://github.com/togomezz1/SIM1D/releases/latest/download/SIM1D-macOS-Intel.dmg) |
+| Linux, procesador Intel o AMD | [**SIM1D-Linux.tar.xz**](https://github.com/togomezz1/SIM1D/releases/latest/download/SIM1D-Linux.tar.xz) |
 
-### Windows
+No hay que instalar nada más: Python y las bibliotecas van adentro.
 
-1. Instale Python con el **Python install manager** de [python.org/downloads](https://www.python.org/downloads/).
-2. Instale las [Build Tools de Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/) y marque
-   **Desarrollo para el escritorio con C++**.
-3. En PowerShell, línea por línea:
+La primera vez, Windows y macOS muestran un aviso, porque SIM1D no tiene la firma digital, que es paga, con la que Microsoft y Apple reconocen a quien
+hizo un programa. Por eso, descárguelo solo de estos enlaces.
+
+- **Windows:** abra el instalador. En el aviso, pulse *Más información* y luego *Ejecutar de todas formas*
+  ([qué significa](https://learn.microsoft.com/es-es/windows/apps/package-and-deploy/smartscreen-reputation)). SIM1D queda en el menú Inicio.
+- **macOS:** abra el `.dmg` y arrastre SIM1D a *Aplicaciones*. Ábralo, cierre el aviso y, en *Configuración del Sistema → Privacidad y seguridad*, pulse
+  *Abrir de todos modos* ([instrucciones de Apple](https://support.apple.com/es-lamr/guide/mac-help/mh40616/mac)).
+- **Linux:** en una terminal, en la carpeta donde quedó el archivo, ejecute estas dos líneas. SIM1D queda en el menú de aplicaciones.
+
+```bash
+tar xf SIM1D-Linux.tar.xz
+sh SIM1D/instalar.sh
+```
+
+### Con Python
+
+Hace falta para usar SIM1D en sus propios programas, para modificarlo y en los sistemas que no están en la tabla. Se necesitan Python 3.10 o superior y
+un compilador de C++, que se usa una sola vez.
+
+**Windows.** Instale el *Python install manager* de [python.org/downloads](https://www.python.org/downloads/) y las
+[Build Tools de Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/), con la opción *Desarrollo para el escritorio con C++*.
+Luego, en PowerShell, línea por línea:
 
 ```powershell
 py -m venv sim1d-env
@@ -52,9 +75,7 @@ py -m venv sim1d-env
 .\sim1d-env\Scripts\sim1d
 ```
 
-### Linux
-
-En Ubuntu y Debian (en Fedora: `sudo dnf install python3-devel gcc-c++ xcb-util-cursor`):
+**Linux.** En Ubuntu y Debian (en Fedora, la primera línea es `sudo dnf install python3-devel gcc-c++ xcb-util-cursor`):
 
 ```bash
 sudo apt install python3-venv python3-dev g++ libxcb-cursor0
@@ -63,9 +84,7 @@ python3 -m venv ~/sim1d-env
 ~/sim1d-env/bin/sim1d
 ```
 
-### macOS
-
-Instale Python desde [python.org/downloads](https://www.python.org/downloads/) (el que trae macOS es muy viejo) y luego:
+**macOS.** Instale Python desde [python.org/downloads](https://www.python.org/downloads/) (el que trae macOS es muy viejo) y luego:
 
 ```bash
 xcode-select --install
@@ -74,18 +93,19 @@ python3 -m venv ~/sim1d-env
 ~/sim1d-env/bin/sim1d
 ```
 
-En los tres sistemas, la última línea abre la ventana y es la única que hace falta de ahí en adelante. Para desinstalar, borre la carpeta `sim1d-env`.
-Los errores más comunes y su solución están en la sección 2.6 de la [documentación](docs/SIM1D_documentacion.pdf).
+La última línea abre la ventana y es la única que hace falta de ahí en adelante.
 
-> Con cada cambio, GitHub instala SIM1D, corre las pruebas y abre la ventana en Windows, Linux y macOS, y sigue estas instrucciones en
-> Ubuntu, Debian, Fedora y Windows (allí, desde el paso 3). [Ver los resultados](https://github.com/togomezz1/SIM1D/actions).
+La sección 2 de la [documentación](docs/SIM1D_documentacion.pdf) explica cómo actualizar, cómo desinstalar y qué hacer si algo falla.
+
+> GitHub instala y prueba SIM1D en Windows, Linux y macOS: el código con cada cambio y los instaladores antes de publicarlos.
+> [Ver los resultados](https://github.com/togomezz1/SIM1D/actions).
 
 ## Usar
 
 La ventana abre con una celda de silicio cargada: pulse **Simular** y debe obtener 19.86 % de eficiencia. En **Ejemplos** hay otros tres
 dispositivos: CdS/CdTe, perovskita y una unión p-n.
 
-También se puede usar desde Python, por ejemplo para barrer un parámetro:
+También se puede usar [desde Python](#con-python), por ejemplo para barrer un parámetro:
 
 ```python
 from sim1d import load_example, run
@@ -137,6 +157,7 @@ se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.
 | [`tests/`](tests) | 120 pruebas automáticas |
 | [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros métodos, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
+| [`instaladores/`](instaladores) | Cómo se arma el programa para Windows, Linux y macOS |
 
 Para modificar el programa:
 

@@ -149,6 +149,7 @@
 \graphicspath{{figuras/}{capturas/}{diagramas/}}
 \widowpenalty=10000 % sin líneas sueltas al empezar o terminar una página
 \clubpenalty=10000
+\makeatletter\@beginparpenalty=10000 \makeatother % ni frases separadas de la lista que anuncian
 \renewcommand{\topfraction}{0.9}
 \renewcommand{\bottomfraction}{0.7}
 \renewcommand{\textfraction}{0.08}
@@ -175,7 +176,7 @@
 \lstdefinestyle{py}{language=Python, morekeywords={True,False,None,as,with}}
 \lstdefinestyle{cpp}{language=C++, morekeywords={T}}
 % Cada bloque va en una minipágina para que no se parta entre dos hojas
-\newcommand{\bloque}[1]{\par\addvspace{0.7em}\noindent\minipage{\linewidth}\lstset{aboveskip=0pt,belowskip=0pt,#1}}
+\newcommand{\bloque}[1]{\par\addpenalty{10000}\addvspace{0.7em}\noindent\minipage{\linewidth}\lstset{aboveskip=0pt,belowskip=0pt,#1}}
 \newcommand{\finbloque}{\endminipage\par\addvspace{0.7em}}
 \lstnewenvironment{python}[1][]{\bloque{style=py,#1}}{\finbloque}
 \lstnewenvironment{cpp}[1][]{\bloque{style=cpp,#1}}{\finbloque}
