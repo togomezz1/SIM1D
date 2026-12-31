@@ -87,6 +87,8 @@ class Result:
     wavelength: np.ndarray | None = None
     eqe: np.ndarray | None = None
     absorbed: np.ndarray | None = None  # fotones absorbidos en el dispositivo [%]
+    reflected: np.ndarray | None = None  # [%]
+    light_budget: dict[str, np.ndarray] | None = None  # [%] absorbido en cada capa, reflejado y transmitido
     cv: Capacitance | None = None
     cf: Capacitance | None = None
     scan: Scan | None = None
@@ -174,6 +176,23 @@ def _sweep(solver: _core.Solver, V: np.ndarray, tick: Callable[[str], None], lab
         if stop_after_voc and J[-1] > 2 * abs(J[0]) and len(J) > 2:
             break
     return np.array(J), None
+
+
+def _light_budget(device: Device, solver: _core.Solver, light: optics.Light) -> dict[str, np.ndarray]:
+    """Dónde queda la luz [%], en el orden en que están las capas; al final, lo transmitido y lo reflejado."""
+    layer = solver.half_boxes()[0]
+    names = [o.name for o in device.left_optics] + [L.name for L in device.layers] + [o.name for o in device.right_optics]
+    parts = list(light.parasitic.T[: len(device.left_optics)])
+    parts += [light.absorbed[:, layer == k].sum(axis=1) for k in range(len(device.layers))]
+    parts += list(light.parasitic.T[len(device.left_optics):])
+    if not light.parasitic.shape[1]:  # sin interferencia, las capas ópticas no cuentan
+        names = [L.name for L in device.layers]
+    out: dict[str, np.ndarray] = {}
+    for name, part in [*zip(names, parts), ("Transmitida", light.transmitted), ("Reflejada", light.reflected)]:
+        while name in out:
+            name += " "  # dos capas con el mismo nombre
+        out[name] = 100 * part
+    return out
 
 
 def _admittance(solver: _core.Solver, frequency: float) -> tuple[float, float]:
@@ -289,10 +308,12 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         if cond.compute_qe:
             tick("Eficiencia cuántica")
             wl = np.arange(cond.wl_start, cond.wl_stop + 0.5 * cond.wl_step, cond.wl_step)
-            absorbed = optics.absorbed_fraction(device, cond, solver, wl)
+            light = optics.spread_light(device, cond, solver, wl)
             res.wavelength = wl
-            res.eqe = 100 * solver.quantum_efficiency(absorbed.ravel())
-            res.absorbed = 100 * absorbed.sum(axis=1)
+            res.eqe = 100 * solver.quantum_efficiency(light.absorbed.ravel())
+            res.absorbed = 100 * light.absorbed.sum(axis=1)
+            res.reflected = 100 * light.reflected
+            res.light_budget = _light_budget(device, solver, light)
         solver.set_external(*external)
     if light_on:
         res.J_light, warn = _sweep(solver, V, tick, "Con luz", True, res.profiles)

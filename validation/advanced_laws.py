@@ -1,4 +1,4 @@
-"""Leyes exactas para las funciones avanzadas: capacitancia, transitorios e iones móviles.
+"""Leyes exactas para las funciones avanzadas: gap, interferencia, capacitancia, transitorios e iones móviles.
 
     python validation/advanced_laws.py
 
@@ -12,8 +12,8 @@ import numpy as np
 
 from exact_laws import EPS0, KB, NI2, Q, SI, VT, integral, solver
 from light import Light
-from sim1d import Contact, Defect, Device, Layer, _core
-from sim1d.model import Grading, Interface
+from sim1d import Conditions, Contact, Defect, Device, Layer, _core, optics
+from sim1d.model import OpticalLayer
 
 CASES = []  # (nombre, función, tolerancia relativa)
 
@@ -35,6 +35,90 @@ def root(f, a, b, tol=1e-14):
             break
         a, b, fa = (c, b, fc) if fc * fa > 0 else (a, c, fa)
     return c
+
+
+# ------------------------------------------------------------------ gap según la temperatura y el dopaje
+
+SI_GAP = dict(varshni_a=4.73e-4, varshni_b=636.0)       # silicio: Eg(T) = 1.17 - 4.73e-4 T^2 / (T + 636)
+SI_NARROWING = dict(bgn_energy=6.92e-3, bgn_density=1.3e17)
+
+
+def intrinsic_growth():
+    """Cuánto crece ni del silicio de 250 a 340 K, frente a la medida de Misiakos y Tsamakis (1993):
+    ni = 5.29e19 (T/300)^2.54 exp(-6726/T)."""
+    def ni(T):
+        p = solver(Device("Si", [Layer("i", 10.0, **{**SI, "Eg": 1.1245}, **SI_GAP)]), T).profile()
+        k = len(p["x"]) // 2
+        return np.sqrt(p["n"][k] * p["p"][k])
+    measured = lambda T: 5.29e19 * (T / 300) ** 2.54 * np.exp(-6726 / T)
+    return measured(340) / measured(250), ni(340.0) / ni(250.0)
+
+
+case("Crecimiento de ni del silicio de 250 a 340 K, según medidas", 0.05)(intrinsic_growth)
+
+
+def narrowed_minority(T, N):
+    """Minoritarios de un semiconductor dopado: n p = Nc Nv exp(-Eg/kT) con el gap ya corregido."""
+    p = solver(Device("Si p", [Layer("p", 10.0, Na=N, **SI, **SI_GAP, **SI_NARROWING)]), T).profile()
+    k, x = len(p["x"]) // 2, np.log(N / 1.3e17)
+    Eg = SI["Eg"] + 4.73e-4 * (300**2 / 936 - T**2 / (T + 636)) - 6.92e-3 * (x + np.sqrt(x * x + 0.5))
+    return SI["Nc"] * SI["Nv"] * (T / 300) ** 3 * np.exp(-Eg / (KB * T)) / N, p["n"][k]
+
+
+for T, N in ((250.0, 1e16), (400.0, 1e19)):
+    case(f"Minoritarios con el gap corregido, T = {T:g} K y Na = {N:.0e} cm-3", 1e-6, T, N)(narrowed_minority)
+
+
+# ------------------------------------------------------------------ interferencia de la luz
+
+def glass(n):
+    """Reflectancia de una sola cara de vidrio, y de una placa gruesa con los rebotes entre sus dos caras."""
+    face = ((n - 1) / (n + 1)) ** 2
+    return face, 2 * face / (1 + face)
+
+
+def optical(layers, wl, outside=(), side="left", **cond):
+    """Reparto de la luz en un dispositivo de silicio transparente u opaco, sin resolver sus portadores."""
+    d = Device("óptica", layers, left_optics=list(outside))
+    s = _core.Solver(d.to_core(300.0))
+    return optics.spread_light(d, Conditions(interference=True, light_side=side, **cond), s, np.asarray(wl, dtype=float))
+
+
+CLEAR = dict(absorption={"model": "none"}, **SI)
+
+
+def thick_plate():
+    """Una placa gruesa y transparente refleja 2 r / (1 + r), con r la reflectancia de una cara."""
+    return glass(1.5)[1], optical([Layer("placa", 500.0, refractive_index=1.5, **CLEAR)], [600.0]).reflected[0]
+
+
+def thin_film(d_nm):
+    """Lámina delgada en el aire (Airy): R = F sin^2(d) / (1 + F sin^2(d)), con F = 4 r / (1 - r)^2."""
+    n, wl = 2.4, 600.0
+    r = glass(n)[0]
+    F, phase = 4 * r / (1 - r) ** 2, 2 * np.pi * n * d_nm / wl
+    return F * np.sin(phase) ** 2 / (1 + F * np.sin(phase) ** 2), optical([Layer("lámina", 1e-3 * d_nm, refractive_index=n, **CLEAR)], [wl]).reflected[0]
+
+
+def antireflection():
+    """Un cuarto de onda sobre un material opaco: R = ((ns - n^2) / (ns + n^2))^2."""
+    n, ns, wl = 2.0, 3.5, 700.0
+    absorber = Layer("opaco", 300.0, refractive_index=ns, absorption={"model": "table", "wavelength_nm": [100, 5000], "alpha": [300, 300]}, **SI)
+    coat = OpticalLayer("antirreflejo", 1e-3 * wl / (4 * n), "", n, 0.0)
+    return ((ns - n * n) / (ns + n * n)) ** 2, optical([absorber], [wl], [coat]).reflected[0]
+
+
+def no_contrast():
+    """Con el mismo índice del aire no hay reflexiones, y queda la ley de Beer-Lambert."""
+    a = {"model": "table", "wavelength_nm": [100, 5000], "alpha": [1e3, 1e3]}
+    return 1 - np.exp(-0.9), optical([Layer("película", 9.0, refractive_index=1.0, absorption=a, **SI)], [550.0]).absorbed.sum()
+
+
+case("Placa gruesa de vidrio: rebotes entre sus dos caras", 1e-12)(thick_plate)
+for d in (60.0, 175.0):
+    case(f"Interferencia en una lámina de {d:g} nm (Airy)", 1e-12, d)(thin_film)
+case("Antirreflejo de un cuarto de onda", 2e-3)(antireflection)
+case("Interferencia sin cambio de índice: Beer-Lambert", 1e-4)(no_contrast)
 
 
 # ------------------------------------------------------------------ capacitancia
