@@ -225,6 +225,7 @@ def test_fits_a_laptop_screen(window):
         spin(20)
         assert window.width() <= 1240 and window.height() <= 660
     assert window.panel._stack_area.widget().width() <= window.panel._stack_area.viewport().width()
+    assert window.panel.stack.selected_button().toolTip() == device.layers[0].name
 
     window.tabs.setCurrentIndex(1)
     figure = window.tabs.currentWidget().figure

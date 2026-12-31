@@ -33,6 +33,7 @@ class LayerRow(QPushButton):
         self.setFixedHeight(46)
         kind, net = doping_type(L)
         self.setAccessibleName(f"Capa {L.name}, tipo {kind}, {thickness_text(L.thickness_um)}")
+        self.setToolTip(L.name)  # el nombre puede salir recortado
         row = QHBoxLayout(self)
         row.setContentsMargins(6, 6, 12, 6)
         row.setSpacing(10)
