@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.name == "nt":  # sin pantalla, Qt no encuentra por su cuenta las letras de Windows
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ["SystemRoot"], "Fonts"))
 os.environ.setdefault("QT_SCALE_FACTOR", "2")
 
 from PIL import Image, ImageChops, ImageOps  # noqa: E402
@@ -70,7 +72,7 @@ if __name__ == "__main__":
     wait(200)
     shoot(w, "ventana_bandas")
 
-    w = window("perovskita_nip", 1120, 720)
+    w = window("perovskita_nip", 1372, 720)
     for i, name in enumerate(TABS):
         w.tabs.setCurrentIndex(i)
         wait(200)

@@ -7,12 +7,13 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, Signal
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel,
+                               QLineEdit, QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout,
+                               QWidget)
 
 from ..model import Conditions, Contact, Defect, Device, Layer
 from . import theme
-from .widgets import DefectTable, Form, NumberEdit, fmt
+from .widgets import DefectTable, Elided, Form, NumberEdit, fmt
 
 
 def doping_type(L: Layer) -> tuple[str, float]:
@@ -40,7 +41,7 @@ class LayerRow(QPushButton):
         chip.setAlignment(Qt.AlignmentFlag.AlignCenter)
         color = {"n": t.electrons, "p": t.holes, "i": t.muted}[kind]
         chip.setStyleSheet(f"background: {theme.tint(color, 0.22)}; border-radius: 4px; font-weight: 600; font-size: 14px;")
-        name = QLabel(L.name)
+        name = Elided(L.name)
         name.setStyleSheet("font-weight: 600;")
         detail = QLabel(thickness_text(L.thickness_um) + (f"  ·  {fmt(net)} cm⁻³" if net else ""))
         detail.setObjectName("badge")
@@ -120,6 +121,7 @@ class DevicePanel(QWidget):
         self._editor_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         stack_area = self._stack_area = QScrollArea()
         stack_area.setWidgetResizable(True)
+        stack_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         holder = QWidget()
         hb = QVBoxLayout(holder)
         hb.setContentsMargins(0, 0, 6, 0)
@@ -183,7 +185,13 @@ class DevicePanel(QWidget):
         self._cond_area.setWidget(self._conditions_form())
 
     def _rebuild_stack(self) -> None:
+        # Al borrar un botón que tiene el foco, Qt lo pasa a otro control y desplaza la lista: se deja todo donde estaba.
+        bar, focus = self._stack_area.verticalScrollBar(), QApplication.focusWidget()
+        position, focused = bar.value(), focus is not None and self.stack.isAncestorOf(focus)
         self.stack.rebuild(self.device, self.conditions, self._selection)
+        bar.setValue(position)
+        if focused and (button := self.stack.selected_button()):
+            button.setFocus()
         is_layer = self._selection[0] == "layer"
         i = self._selection[1] if is_layer else -1
         n = len(self.device.layers)

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QPushButton, QSizePolicy, QTableWidget, QVBoxLayout, QWidget)
 
@@ -16,6 +17,26 @@ def fmt(value: float) -> str:
         mantissa, exp = s.split("e")
         s = f"{mantissa.rstrip('0').rstrip('.') if '.' in mantissa else mantissa}e{int(exp)}"
     return s
+
+
+class Elided(QLabel):
+    """Etiqueta que recorta con «…» el texto que no cabe, en vez de ensanchar la ventana. El texto completo queda en la ayuda."""
+
+    def __init__(self, text: str, mode: Qt.TextElideMode = Qt.TextElideMode.ElideRight):
+        super().__init__(text)
+        self._mode = mode
+        self.setToolTip(text)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+    def paintEvent(self, _event) -> None:
+        text = self.fontMetrics().elidedText(self.text(), self._mode, self.width())
+        if text != self.text() and len(text) < 5:
+            return  # «P…» no dice nada: mejor el espacio en blanco
+        painter = QPainter(self)
+        painter.setPen(self.palette().color(self.foregroundRole()))
+        painter.drawText(self.contentsRect(), self.alignment(), text)
 
 
 class NumberEdit(QLineEdit):

@@ -5,6 +5,8 @@ from __future__ import annotations
 import numpy as np
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
+from matplotlib.text import Text
+from matplotlib.transforms import IdentityTransform
 from PySide6.QtCore import QSize
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -172,6 +174,33 @@ class DarkTab(PlotTab):
         return JVTab.table(self)
 
 
+class LayerName(Text):
+    """Nombre de una capa encima de su franja. Se recorta con «…» si no cabe y, al ampliar, sigue a la parte visible."""
+
+    def __init__(self, ax, start: float, end: float, name: str, color):
+        super().__init__(0, 0, name, ha="center", va="bottom", fontsize=9, color=color, parse_math=False)
+        self._band, self._name = (start, end), name
+        self.set_in_layout(False)  # un nombre largo no debe encoger la gráfica
+        ax.add_artist(self)
+        self.set_transform(IdentityTransform())
+        self.set_clip_on(False)
+
+    def draw(self, renderer) -> None:
+        box, x_axis = self.axes.bbox, self.axes.get_xaxis_transform()
+        left, right = (min(max(x_axis.transform((x, 0))[0], box.x0), box.x1) for x in self._band)
+        room, text = right - left - renderer.points_to_pixels(4), self._name
+
+        def width(s: str) -> float:
+            return renderer.get_text_width_height_descent(s, self.get_fontproperties(), ismath=False)[0]
+
+        while width(text) > room and len(text) > 1:
+            text = text.rstrip("…")[:-1].rstrip() + "…"
+        fits = text == self._name or len(text) > 3
+        self.set_text(text if fits and width(text) <= room else "")
+        self.set_position(((left + right) / 2, box.y1 + renderer.points_to_pixels(3)))
+        super().draw(renderer)
+
+
 class ProfileTab(PlotTab):
     """Magnitudes en función de la posición, con las capas marcadas al fondo."""
 
@@ -212,13 +241,11 @@ class ProfileTab(PlotTab):
             ax.set_xlabel("Posición (µm)")
         self._x_um = x
         t = theme.current()
-        total = shown[-1] - shown[0]
+        ax.set_title(" ", fontsize=9)  # reserva el renglón de los nombres
         for k, L in enumerate(r.device.layers):
             if k % 2:
                 ax.axvspan(shown[k], shown[k + 1], color=t.band, lw=0, zorder=0)
-            if (shown[k + 1] - shown[k]) / total > 0.05:
-                ax.text((shown[k] + shown[k + 1]) / 2, 1.01, L.name, transform=ax.get_xaxis_transform(), ha="center",
-                        va="bottom", fontsize=9, color=t.muted)
+            LayerName(ax, shown[k], shown[k + 1], L.name, t.muted)
         ax.set_xlim(shown[0], shown[-1])
         ax.grid(axis="x", visible=False)
         return self.curves(ax, X, p, t)

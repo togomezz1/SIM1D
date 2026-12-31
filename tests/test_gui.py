@@ -4,6 +4,8 @@ import os
 import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.name == "nt":  # sin pantalla, Qt no encuentra por su cuenta las letras de Windows
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ["SystemRoot"], "Fonts"))
 
 import numpy as np
 import pytest
@@ -194,3 +196,38 @@ def test_many_layers_stay_usable(window):
     boxes = [t.get_window_extent() for t in labels]
     assert all(a.x1 < b.x0 for a, b in zip(boxes, boxes[1:])), "los números del eje se enciman"
     assert float(labels[-1].get_text()) == pytest.approx(4.1)
+
+
+def test_keyboard_walks_the_stack(window):
+    """El foco sigue en la lista después de elegir una capa, y las flechas pasan a la siguiente."""
+    window.activateWindow()
+    spin(50)
+    window.panel.stack.selected_button().setFocus()
+    QTest.mouseClick(window.panel.stack.selected_button(), Qt.MouseButton.LeftButton)
+    assert QApplication.focusWidget() is window.panel.stack.selected_button()
+    QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_Down)
+    assert window.panel._selection == ("iface", 0)
+    QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_Down)
+    assert window.panel._selection == ("layer", 1)
+
+
+def test_fits_a_laptop_screen(window):
+    """La ventana cabe en un portátil de 1280 x 720, aunque las capas tengan nombres largos."""
+    device, conditions = load(gui.EXAMPLES / "perovskita_nip.json")
+    for L in device.layers:
+        L.name = "Spiro-OMeTAD dopado con Li-TFSI y tBP, recocido al aire"
+    window._load(device, conditions, None)
+    window.simulate()
+    wait(window)
+    window.resize(1240, 660)
+    for i in range(window.tabs.count()):
+        window.tabs.setCurrentIndex(i)
+        spin(20)
+        assert window.width() <= 1240 and window.height() <= 660
+    assert window.panel._stack_area.widget().width() <= window.panel._stack_area.viewport().width()
+
+    window.tabs.setCurrentIndex(1)
+    figure = window.tabs.currentWidget().figure
+    window.tabs.currentWidget().canvas.draw()
+    names = [t.get_window_extent() for t in figure.axes[0].texts if t.get_text()]
+    assert len(names) == 3 and all(a.x1 < b.x0 for a, b in zip(names, names[1:])), "los nombres de las capas se enciman"

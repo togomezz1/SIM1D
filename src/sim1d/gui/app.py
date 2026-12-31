@@ -18,7 +18,7 @@ from ..simulation import Cancelled, Result, run
 from . import theme
 from .editor import DevicePanel
 from .plots import ALL_TABS
-from .widgets import card
+from .widgets import Elided, card
 
 
 class Worker(QObject):
@@ -57,7 +57,7 @@ class Metric(QWidget):
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
-        label = QLabel(name)
+        label = Elided(name, Qt.TextElideMode.ElideMiddle)
         label.setObjectName("muted")
         self._value = QLabel("–")
         self._value.setObjectName("metric")
@@ -72,7 +72,8 @@ class Metric(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.resize(1360, 860)
+        screen = self.screen().availableGeometry()
+        self.resize(min(1360, screen.width() - 20), min(860, screen.height() - 40))  # deja lugar a la barra de título
         self._path: Path | None = None
         self._result: Result | None = None
         self._thread: QThread | None = None
@@ -188,21 +189,23 @@ class MainWindow(QMainWindow):
         self._bias = QWidget()
         bias = QHBoxLayout(self._bias)
         bias.setContentsMargins(0, 0, 0, 0)
-        bias.addWidget(QLabel("Punto de operación"))
+        bias.addWidget(Elided("Punto de operación"))
         self._slider = QSlider(Qt.Orientation.Horizontal)
-        self._slider.setFixedWidth(220)
+        self._slider.setMinimumWidth(80)
+        self._slider.setMaximumWidth(220)
         self._slider.setAccessibleName("Voltaje del perfil mostrado")
         self._slider.valueChanged.connect(lambda _: self._redraw())
         self._bias_label = QLabel()
-        self._bias_label.setMinimumWidth(190)
         self._expanded = QCheckBox("Expandir capas delgadas")
         self._expanded.setToolTip("Da el mismo ancho a cada capa, para ver a la vez capas de nanómetros y de micras")
         self._expanded.setChecked(True)
         self._expanded.toggled.connect(lambda _: self._redraw())
-        for w in (self._slider, self._bias_label, self._expanded):
-            bias.addWidget(w)
-        controls.addWidget(self._bias)
-        controls.addStretch()
+        bias.addWidget(self._slider, 100)  # se encoge antes que lo demás si la ventana es angosta
+        bias.addWidget(self._bias_label)
+        bias.addStretch(1)
+        bias.addWidget(self._expanded)
+        controls.addWidget(self._bias, 100)
+        controls.addStretch(1)
         self._export = QPushButton("Exportar datos…")
         self._export.setToolTip("Guardar en CSV los datos de la gráfica visible")
         self._export.clicked.connect(self.export)
