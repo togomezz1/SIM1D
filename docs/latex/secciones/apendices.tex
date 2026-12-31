@@ -1,0 +1,203 @@
+% !TEX root = ../main.tex
+\section{Símbolos y constantes}\label{sec:simbolos}
+
+{\small
+\begin{longtable}{@{}P{0.17\linewidth}P{0.57\linewidth}P{0.18\linewidth}@{}}
+\caption{Símbolos.}\label{tab:simbolos}\\
+\toprule
+\textbf{Símbolo} & \textbf{Significado} & \textbf{Unidad} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Símbolo} & \textbf{Significado} & \textbf{Unidad} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+$x$, $d$, $h$ & Posición, espesor de una capa y paso de la malla & cm \\
+$\phi$, $\mathcal{E}$ & Potencial electrostático y campo eléctrico & V, V/cm \\
+$\EC$, $\EV$ & Borde de la banda de conducción y de la de valencia & eV \\
+$\EFn$, $\EFp$ & Niveles de cuasi-Fermi de electrones y huecos & eV \\
+$\Eg$, $\chi$ & Banda prohibida y afinidad electrónica & eV \\
+$\Delta\EC$, $\Delta\EV$ & Escalones de las bandas en una interfaz & eV \\
+$n$, $p$, $n_i$ & Densidad de electrones, de huecos e intrínseca & $\cmcub$ \\
+$N_C$, $N_V$ & Densidades efectivas de estados & $\cmcub$ \\
+$N_D$, $N_A$ & Donores y aceptores & $\cmcub$ \\
+$\varepsilon$, $\varepsilon_r$ & Permitividad, $\varepsilon=\varepsilon_r\varepsilon_0$, y permitividad relativa & F/cm, sin unidad \\
+$\mu_n$, $\mu_p$ & Movilidades & $\mathrm{cm^2/(V\,s)}$ \\
+$D_n$, $D_p$ & Coeficientes de difusión, $D=\mu\kT/q$ & $\mathrm{cm^2/s}$ \\
+$v_n$, $v_p$ & Velocidades térmicas & cm/s \\
+$J_n$, $J_p$, $J$ & Corriente de electrones, de huecos y total & $\mathrm{A/cm^2}$ \\
+$G$, $R$ & Generación y recombinación & $\mathrm{cm^{-3}\,s^{-1}}$ \\
+$\tau_n$, $\tau_p$ & Tiempos de vida & s \\
+$L$ & Longitud de difusión, $L=\sqrt{D\tau}$ & cm \\
+$B_{rad}$; $C_n$, $C_p$ & Coeficientes de recombinación radiativa y Auger & $\mathrm{cm^3/s}$; $\mathrm{cm^6/s}$ \\
+$N_t$, $E_t$ & Densidad y energía de un defecto & $\cmcub$ o $\cmsq$, eV \\
+$\sigma_n$, $\sigma_p$ & Secciones eficaces de captura & $\mathrm{cm^2}$ \\
+$c_n$, $c_p$ & Coeficientes de captura, $c=\sigma v$ & $\mathrm{cm^3/s}$ \\
+$n_t$, $p_t$ & Densidades si el nivel de Fermi estuviera en $E_t$ & $\cmcub$ \\
+$f$, $\rho_t$ & Ocupación de un defecto; carga de los defectos entre $q$ & sin unidad, $\cmcub$ \\
+$U$ & Captura neta: por área en una interfaz, por caja en la malla & $\mathrm{cm^{-2}\,s^{-1}}$ \\
+$\Phi$ & Función de trabajo del metal & eV \\
+$S_n$, $S_p$ & Velocidades de recombinación en un contacto & cm/s \\
+$V_{bi}$ & Potencial interno & V \\
+$\Gamma$, $\alpha$, $\mathcal{R}$ & Flujo de fotones, absorción y reflectancia & $\mathrm{cm^{-2}\,s^{-1}}$, $\mathrm{cm^{-1}}$, sin unidad \\
+$\Voc$, $\Jsc$ & Voltaje de circuito abierto y corriente de cortocircuito & V, $\mAcm$ \\
+$V_{mp}$, $J_{mp}$ & Voltaje y corriente de máxima potencia & V, $\mAcm$ \\
+$\FF$, $\eta$ & Factor de forma y eficiencia & \% \\
+$u$, $v$, $w$ & $\phi/\Vt$, $\EFn/\kT$ y $\EFp/\kT$ & sin unidad \\
+$\Bern(x)$ & Función de Bernoulli, $x/(\ee^x-1)$ & sin unidad \\
+\end{longtable}
+}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Constantes, de CODATA 2018 \cite{codata2018}. Se definen en \archivo{constants.hpp} y \archivo{optics.py}.}\label{tab:constantes}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Constante} & \textbf{Símbolo} & \textbf{Valor} \\
+\midrule
+Carga elemental & $q$ & $1.602176634\times10^{-19}$ C \\
+Constante de Boltzmann & $k_B$ & $8.617333262\times10^{-5}$ eV/K \\
+Permitividad del vacío & $\varepsilon_0$ & $8.8541878128\times10^{-14}$ F/cm \\
+Constante de Planck por velocidad de la luz & $hc$ & 1239.841984 eV\,nm \\
+Voltaje térmico a 300~K & $\Vt=\kT/q$ & 0.0258520 V \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Para quien viene de SCAPS-1D}\label{sec:scaps}
+
+Los parámetros significan lo mismo en los dos programas, así que una tabla publicada para SCAPS se puede escribir tal cual. Lo que cambia:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.21\linewidth}LL@{}}
+\toprule
+ & \textbf{SCAPS-1D} & \textbf{SIM1D} \\
+\midrule
+Contactos & \emph{Left contact (back)} y \emph{right contact (front)} & Izquierdo y derecho. No hay frente ni respaldo: la cara iluminada se elige aparte \\
+Voltaje & Se aplica al contacto izquierdo, salvo que se cambie & Positivo siempre es directa \\
+Energía de un defecto & Sobre $\EV$, bajo $\EC$ o respecto a $E_i$ & Siempre sobre $\EV$ \\
+Defecto de interfaz & Varias referencias posibles & Sobre la más alta de las dos bandas de valencia; una sola sección de captura para los dos lados \\
+Absorción por defecto & $A=10^5~\mathrm{cm^{-1}\,eV^{-1/2}}$ con $\sqrt{h\nu-\Eg}$ & La misma \\
+Opción \emph{Eg-sqrt} & $\alpha_0=1.095\times10^{5}~\cm^{-1}$, con $\sqrt{h\nu/\Eg-1}$ & Es \code{sqrt} con $A=\alpha_0/\sqrt{\Eg}$ \\
+$\kT$ a 300~K & 0.0259~eV & 0.025852~eV \\
+Espectro & AM1.5G antiguo, 120 puntos & ASTM G173 \\
+Resistencias externas & En la ventana principal & Se agregan después (sección~\ref{sec:resistencias}) \\
+Capas & Hasta 7 & Sin máximo fijo \\
+Archivo & \archivo{.def}, en unidades del SI & \archivo{.json}, en las unidades de la tabla~\ref{tab:capa} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Convertir una definición}
+El lector de la carpeta \archivo{validation/} traduce un archivo \archivo{.def}. Este programa se ejecuta desde esa carpeta, con la celda y sus archivos de absorción al lado:
+\begin{python}
+from scaps_files import alpha_from_file, read_definition
+from sim1d import Conditions, save
+
+caso = read_definition("CELDA.def")
+onda = list(range(280, 1201, 2))    # nm
+for capa, archivo in zip(caso.device.layers, caso.absorption_files):
+    if archivo:    # la absorción de esta capa viene de un archivo .abs
+        capa.absorption = {"model": "table", "wavelength_nm": onda,
+                           "alpha": alpha_from_file(archivo, onda).tolist()}
+condiciones = Conditions(v_stop=1.3, light_side=caso.light_side,
+                         reflectance=1 - caso.transmission)
+save("celda.json", caso.device, condiciones)
+\end{python}
+Si la celda usa algo que SIM1D no modela, \code{read\_definition} se detiene y dice qué es. El túnel intrabanda viene activado en muchas celdas donde no influye; con
+\code{read\_definition("CELDA.def", ignore\_intraband=True)} se acepta la celda sin él. Las resistencias externas no se guardan en el \archivo{.json}: quedan en \code{caso.Rs} y \code{caso.Gsh}.
+
+\section{Parámetros de los ejemplos}\label{sec:parametros_ejemplos}
+
+Son valores representativos de cada tecnología, no los de una celda medida. Los archivos están en \archivo{src/sim1d/examples/}. En todos, las velocidades térmicas son $10^7$~cm/s.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Los dos dispositivos de silicio.}\label{tab:ej_silicio}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\code{silicio\_homounion}} & \multicolumn{2}{c}{\code{union\_pn\_didactica}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+ & \textbf{Emisor n+} & \textbf{Base p} & \textbf{BSF p+} & \textbf{p} & \textbf{n} \\
+\midrule
+Espesor (\um) & 0.3 & 180 & 1 & 2 & 2 \\
+$N_D$ ($\cmcub$) & $10^{19}$ & -- & -- & -- & $10^{16}$ \\
+$N_A$ ($\cmcub$) & -- & $10^{16}$ & $5\times10^{18}$ & $10^{17}$ & -- \\
+$\mu_n$, $\mu_p$ ($\mathrm{cm^2/(V\,s)}$) & 110, 70 & 1200, 420 & 180, 90 & 1000, 400 & 1000, 400 \\
+$\tau_n=\tau_p$ (s) & $10^{-6}$ & $10^{-4}$ & $10^{-6}$ & $10^{-7}$ & $10^{-7}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las cinco capas comparten las propiedades del silicio: $\Eg=1.12$~eV, $\chi=4.05$~eV, $\varepsilon_r=11.7$, $N_C=2.8\times10^{19}$ y $N_V=2.65\times10^{19}\,\cmcub$,
+$B_{rad}=4.7\times10^{-15}~\mathrm{cm^3/s}$, $C_n=2.8\times10^{-31}$ y $C_p=9.9\times10^{-32}~\mathrm{cm^6/s}$, y la absorción medida \cite{green1995}. Los contactos son de banda plana, con $S=10^4$~cm/s
+a la izquierda y $10^5$ a la derecha en la celda, y $10^7$ en la unión. La celda recibe la luz por la izquierda, con 5~\% de reflexión.
+
+\begin{table}[!htb]
+\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Las celdas de CdS/CdTe y de perovskita.}\label{tab:ej_pelicula}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\code{cds\_cdte}} & \multicolumn{3}{c}{\code{perovskita\_nip}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & \textbf{SnO\textsubscript{2}} & \textbf{CdS} & \textbf{CdTe} & \textbf{TiO\textsubscript{2}} & \textbf{MAPbI\textsubscript{3}} & \textbf{Spiro-OMeTAD} \\
+\midrule
+Espesor (\um) & 0.5 & 0.025 & 4 & 0.05 & 0.45 & 0.2 \\
+$\Eg$ (eV) & 3.6 & 2.4 & 1.5 & 3.2 & 1.55 & 3 \\
+$\chi$ (eV) & 4 & 4 & 3.9 & 4 & 3.9 & 2.45 \\
+$\varepsilon_r$ & 9 & 10 & 9.4 & 9 & 6.5 & 3 \\
+$N_C$ ($\cmcub$) & $2.2\times10^{18}$ & $2.2\times10^{18}$ & $8\times10^{17}$ & $2\times10^{18}$ & $2.2\times10^{18}$ & $2.2\times10^{18}$ \\
+$N_V$ ($\cmcub$) & $1.8\times10^{19}$ & $1.8\times10^{19}$ & $1.8\times10^{19}$ & $1.8\times10^{19}$ & $1.8\times10^{19}$ & $1.8\times10^{19}$ \\
+$\mu_n$, $\mu_p$ ($\mathrm{cm^2/(V\,s)}$) & 100, 25 & 100, 25 & 320, 40 & 20, 10 & 2, 2 & $2\times10^{-4}$ \\
+$N_D$ ($\cmcub$) & $10^{17}$ & $1.1\times10^{18}$ & -- & $10^{17}$ & -- & -- \\
+$N_A$ ($\cmcub$) & -- & -- & $2\times10^{14}$ & -- & $10^{13}$ & $2\times10^{18}$ \\
+$B_{rad}$ ($\mathrm{cm^3/s}$) & -- & -- & -- & -- & $10^{-10}$ & -- \\
+Defecto & neutro & aceptor & donor & neutro & neutro & neutro \\
+$N_t$ ($\cmcub$) & $10^{15}$ & $10^{18}$ & $2\times10^{14}$ & $10^{15}$ & $2.5\times10^{13}$ & $10^{15}$ \\
+$E_t$ (eV) & 1.8 & 1.2 & 0.75 & 1.6 & 0.775 & 1.5 \\
+$\sigma_n$ ($\mathrm{cm^2}$) & $10^{-12}$ & $10^{-17}$ & $10^{-11}$ & $10^{-15}$ & $2\times10^{-14}$ & $10^{-15}$ \\
+$\sigma_p$ ($\mathrm{cm^2}$) & $10^{-15}$ & $10^{-12}$ & $10^{-14}$ & $10^{-15}$ & $2\times10^{-14}$ & $10^{-15}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las seis capas usan la absorción de borde directo con $A=10^5~\mathrm{cm^{-1}\,eV^{-1/2}}$. Cada interfaz con defectos tiene $N_t=10^{10}\,\cmsq$, neutros, con secciones de $10^{-15}~\mathrm{cm^2}$: la de CdS/CdTe a 0.75~eV y las dos de la
+perovskita a 0.6~eV. Entre SnO\textsubscript{2} y CdS no hay. Los contactos son de banda plana con $S=10^7$~cm/s, salvo el derecho del CdTe, que es un metal con $\Phi=5.0$~eV. La luz entra por la izquierda; en CdS/CdTe se refleja el 10~\%.
+
+\section{Rehacer las gráficas y este documento}\label{sec:regenerar}
+
+Todas las gráficas salen de programas incluidos en \archivo{docs/}, así que cualquiera puede comprobarlas o cambiarlas:
+\begin{terminal}
+python docs/graficas.py                  # todas, en docs/latex/figuras
+python docs/graficas.py silicio sq       # solo las que se nombren
+python docs/capturas.py                  # las imágenes de la ventana
+python docs/validacion_datos.py          # repite la comparación con SCAPS-1D
+\end{terminal}
+
+El documento está en \archivo{docs/latex/}. Si tiene LaTeX instalado, lo compila
+\begin{terminal}
+python docs/documento.py                 # deja el PDF y el ZIP para Overleaf en docs/
+\end{terminal}
+
+En \textbf{Overleaf}, cree un proyecto con \menu{New Project}, \menu{Upload Project} y suba \archivo{docs/SIM1D_overleaf.zip}. El archivo principal es \archivo{main.tex} y el compilador, pdfLaTeX.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.24\linewidth}L@{}}
+\toprule
+\textbf{Archivo} & \textbf{Contenido} \\
+\midrule
+\archivo{main.tex} & Portada, resumen e índice; reúne las secciones \\
+\archivo{preambulo.tex} & Estilo: colores, encabezados, cajas y bloques de código \\
+\archivo{secciones/} & Un archivo por sección \\
+\archivo{referencias.bib} & Bibliografía \\
+\archivo{figuras/}, \archivo{capturas/} & Gráficas e imágenes de la ventana \\
+\archivo{diagramas/} & Dibujos en TikZ, cada uno con su PDF. Se compilan aparte para que el documento tarde menos \\
+\archivo{latexmkrc}, \archivo{previo/} & En el ZIP: ahorran pasadas en Overleaf, cuyo plan gratuito detiene las compilaciones a los 10~s \\
+\bottomrule
+\end{tabularx}
+\end{center}

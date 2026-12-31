@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "Si usa SIM1D en un trabajo, cítelo así."
+type: software
+title: "SIM1D: simulador de celdas solares en una dimensión"
+authors:
+  - family-names: "Gómez Zuleta"
+    given-names: "Tomás"
+    affiliation: "Instituto de Física, Universidad de Antioquia"
+version: 0.1.0
+date-released: 2026-12-30
+license: MIT
+repository-code: "https://github.com/togomezz1/SIM1D"
+keywords:
+  - celdas solares
+  - semiconductores
+  - deriva-difusión
+  - SCAPS-1D
+abstract: >-
+  Programa libre que resuelve en una dimensión la ecuación de Poisson y las de continuidad de electrones y huecos en una celda solar
+  descrita capa por capa. Calcula la curva J-V, la eficiencia, la eficiencia cuántica y los perfiles internos.

@@ -1,0 +1,31 @@
+\documentclass[border=2pt]{standalone}
+\input{comun}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % caja del nodo i
+  \fill[bgpurple] (3.0,-0.55) rectangle (6.4,0.55);
+  \draw[draw=mainpurple, dashed] (3.0,-0.55) rectangle (6.4,0.55);
+  \draw[draw=gris] (-0.6,0) -- (13.4,0);
+  \foreach \x/\n in {1.6/i-1, 4.4/i, 8.4/i+1} {
+    \fill[mainpurple] (\x,0) circle (2.4pt);
+    \node[below=6mm] at (\x,0) {$x_{\n}$};
+    \node[above=6mm] at (\x,0) {$u_{\n},\,v_{\n},\,w_{\n}$};
+  }
+  \draw[cota] (1.6,-1.45) -- node[below] {$h_{i-1/2}$} (4.4,-1.45);
+  \draw[cota] (4.4,-1.45) -- node[below] {$h_{i+1/2}$} (8.4,-1.45);
+  \draw[flecha, draw=naranja] (2.55,0) -- (3.45,0);
+  \draw[flecha, draw=naranja] (5.95,0) -- (6.85,0);
+  \node[naranja, align=center] at (3.0,1.55) {$P,\,J_n,\,J_p$\\[-1pt]\footnotesize en $i-\frac12$};
+  \node[naranja, align=center] at (6.4,1.55) {$P,\,J_n,\,J_p$\\[-1pt]\footnotesize en $i+\frac12$};
+  \draw[draw=naranja, dotted] (3.0,0.6) -- (3.0,1.1) (6.4,0.6) -- (6.4,1.1);
+  \node[nota] at (4.4,2.35) {caja del nodo $i$};
+  % interfaz: dos nodos en la misma posición
+  \draw[draw=gris, dashed] (11.2,-1.0) -- (11.2,1.15);
+  \fill[mainpurple] (11.05,0) circle (2.4pt);
+  \fill[mainpurple] (11.35,0) circle (2.4pt);
+  \draw[flecha, draw=naranja, line width=0.6pt] (11.0,0.32) .. controls (11.1,0.62) and (11.3,0.62) .. (11.4,0.32);
+  \node[nota] at (11.2,1.75) {interfaz: dos nodos\\en la misma posición};
+  \node[nota] at (10.2,-0.9) {capa $k$};
+  \node[nota] at (12.4,-0.9) {capa $k+1$};
+\end{tikzpicture}
+\end{document}

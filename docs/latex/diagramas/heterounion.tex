@@ -1,0 +1,39 @@
+\documentclass[border=2pt]{standalone}
+\input{comun}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % (a) materiales separados
+  \node[anchor=west] at (-0.2,4.75) {(a)\enspace Antes de unirse};
+  \draw[draw=gris, dashed] (0,4.0) -- (6.4,4.0);
+  \node[nota, anchor=south east] at (6.4,4.0) {nivel de vacío};
+  \draw[electron, line width=1.2pt] (0,2.2) -- (3.0,2.2) node[pos=0.0, left, text=darktext] {$E_{C}$};
+  \draw[naranja, line width=1.2pt] (0,0.2) -- (3.0,0.2) node[pos=0.0, left, text=darktext] {$E_{V}$};
+  \draw[electron, line width=1.2pt] (3.4,2.75) -- (6.4,2.75);
+  \draw[naranja, line width=1.2pt] (3.4,1.35) -- (6.4,1.35);
+  \draw[cota] (0.8,2.2) -- node[right] {$\chi_1$} (0.8,4.0);
+  \draw[cota] (5.6,2.75) -- node[left] {$\chi_2$} (5.6,4.0);
+  \draw[cota] (0.8,0.2) -- node[right] {$E_{g1}$} (0.8,2.2);
+  \draw[cota] (5.6,1.35) -- node[left] {$E_{g2}$} (5.6,2.75);
+  \draw[draw=gris, dotted] (3.0,2.2) -- (4.2,2.2) (3.0,0.2) -- (4.2,0.2);
+  \draw[cota] (3.9,2.2) -- node[right] {$\Delta E_C$} (3.9,2.75);
+  \draw[cota] (3.9,0.2) -- node[right] {$\Delta E_V$} (3.9,1.35);
+  \node[nota] at (1.7,-0.35) {capa 1};
+  \node[nota] at (4.9,-0.35) {capa 2};
+  % (b) unidos, en equilibrio
+  \begin{scope}[xshift=8.4cm]
+    \node[anchor=west] at (-0.2,4.75) {(b)\enspace Unidas y en equilibrio};
+    \draw[draw=gris, dotted] (3.2,-0.4) -- (3.2,4.1);
+    \draw[draw=gris, dashed] (0,3.55) .. controls (1.8,3.55) and (2.6,3.6) .. (3.2,3.80) .. controls (3.8,4.0) and (4.6,4.1) .. (6.4,4.10);
+    \draw[electron, line width=1.2pt] (0,1.75) .. controls (1.8,1.75) and (2.6,1.80) .. (3.2,2.00) -- (3.2,2.55) .. controls (3.8,2.75) and (4.6,2.85) .. (6.4,2.85);
+    \draw[naranja, line width=1.2pt] (0,-0.25) .. controls (1.8,-0.25) and (2.6,-0.20) .. (3.2,0) -- (3.2,1.15) .. controls (3.8,1.35) and (4.6,1.45) .. (6.4,1.45);
+    \draw[draw=darktext, line width=0.8pt, dash pattern=on 4pt off 2pt] (0,1.62) -- (6.4,1.62);
+    \node[anchor=west] at (6.4,1.70) {$E_F$};
+    \node[anchor=west] at (6.4,2.85) {$E_C$};
+    \node[anchor=west] at (6.4,1.32) {$E_V$};
+    \node[nota, anchor=south west] at (0,3.6) {nivel de vacío};
+    \draw[cota] (3.5,2.00) -- node[right] {$\Delta E_C$} (3.5,2.55);
+    \draw[draw=gris, dotted] (3.2,2.00) -- (3.7,2.00) (2.7,1.15) -- (3.2,1.15);
+    \draw[cota] (2.9,0.0) -- node[left] {$\Delta E_V$} (2.9,1.15);
+  \end{scope}
+\end{tikzpicture}
+\end{document}

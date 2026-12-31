@@ -1,0 +1,252 @@
+% !TEX root = ../main.tex
+\section{Validación}\label{sec:validacion}
+
+Un simulador puede fallar de tres maneras: que las ecuaciones estén mal resueltas, que no sean las ecuaciones correctas o que los datos de entrada no
+sean los que uno cree. Cada comparación de esta sección ataca una de ellas.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Resumen de la validación.}\label{tab:validacion}
+\begin{tabularx}{\linewidth}{@{}P{0.27\linewidth}P{0.24\linewidth}L@{}}
+\toprule
+\textbf{Contra qué} & \textbf{Casos} & \textbf{Mayor diferencia} \\
+\midrule
+Fórmulas con solución exacta & 34 & 0.9~\% \\
+Otra solución numérica de las mismas ecuaciones & 48 dispositivos al azar y 56 celdas de artículos & $0.005\,\mAcm$ en régimen fotovoltaico; 0.17~\% en
+directa fuerte \\
+SCAPS-1D, archivos originales & 226 resultados de 214 celdas distintas & 1.3~mV en $\Voc$, 1.4~\% en $\Jsc$, 0.2 puntos en FF \\
+SCAPS-1D, artículos de revista & 65 resultados de 60 celdas distintas & 41 dentro de 4~\% en eficiencia; los demás se discuten en la
+sección~\ref{sec:val_articulos} \\
+Sesame & 2 heterouniones & 0.3~\% en corriente, 1~mV en $\Voc$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Todo se puede repetir con la carpeta \archivo{validation/} (sección~\ref{sec:repetir}). La ventana y estas comparaciones usan el mismo núcleo y dan los
+mismos números.
+
+\subsection{Fórmulas exactas}\label{sec:val_exactas}
+
+Hay situaciones en las que las ecuaciones sí tienen solución conocida. Se eligieron nueve leyes que, entre todas, tocan cada parte del modelo.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Leyes exactas. Las fórmulas se evalúan aparte, sin usar el núcleo de SIM1D.}\label{tab:exactas}
+\begin{tabularx}{\linewidth}{@{}LP{0.47\linewidth}cc@{}}
+\toprule
+\textbf{Ley} & \textbf{Fórmula} & \textbf{Casos} & \textbf{Diferencia} \\
+\midrule
+Resistencia de una barra y sus contactos & $\dfrac{V}{J}=\dfrac{d}{q\mu N}+\dfrac{2\Vt}{qSN}$ & 2 & $<0.0001$~\% \\[2.2ex]
+Corriente limitada por carga espacial, con difusión \cite{mott1940} & Ecuación diferencial exacta; sin difusión sería $J=\frac98\,\varepsilon\mu V^2/d^3$ & 3 & 0.81~\% \\[2.6ex]
+Diodo Schottky: emisión y difusión en serie \cite{crowell1966} & $J=\dfrac{qSN_C\,\ee^{-\phi_b/\Vt}}{1+S/v_d}\left(\ee^{V/\Vt}-1\right)$ & 2 & 0.92~\% \\[2.2ex]
+Campo en la superficie, Poisson-Boltzmann \cite{sze2006} & $\mathcal{E}_s^2=\dfrac{2q\Vt}{\varepsilon}\left[N(\ee^y-1-y)+p_0(\ee^{-y}-1+y)\right]$ & 4 & 0.11~\% \\[2.2ex]
+Recombinación por defectos en una unión \cite{sah1957} & $q\int R_{SRH}\,\dd x$ con el potencial de agotamiento, más la difusión & 2 & 0.15~\% \\[1ex]
+$\Voc$ radiativo, de 250 a 400~K & $\Voc=\Vt\ln\!\left(1+\dfrac{G}{B_{rad}\,n_i^2}\right)$ & 6 & $<0.0001$~\% \\[2.2ex]
+Límite de Shockley-Queisser \cite{sq1961} & Ecuación~\eqref{eq:sq}: $\Voc$, FF y $\eta$ para tres gaps & 9 & 0.0008~\% \\
+Eficiencia cuántica de una unión p-n \cite{hovel1975} & Suma de emisor, unión y base & 4 & 0.03~\% \\
+Reciprocidad de Donolato \cite{donolato1985} & Probabilidad de colectar $=(\EFn-\EFp)/qV$, a oscuras y $V\to0$ & 2 & 0.0001~\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_exactas}
+\caption{Tres de las comparaciones con teoría (líneas): carga espacial, eficiencia cuántica de una unión p-n y $\Voc$ radiativo.}
+\label{fig:val_exactas}
+\end{figure}
+
+El límite de Shockley-Queisser coincide además con las tablas publicadas \cite{ruhle2016}: máximo de 33.7~\% para un gap de 1.34~eV.
+
+La reciprocidad es una prueba exigente, porque vale para cualquier dispositivo cerca del equilibrio. Se usó una heterounión con defectos cargados en el
+volumen y en las dos interfaces. Relaciona dos cálculos que no comparten nada, la EQE con luz y los cuasi-Fermi a oscuras, y coinciden en seis cifras.
+
+En la carga espacial la diferencia crece con el voltaje y llega a 1.5~\% a 10~V, más allá de los tres casos de la tabla. Es error de malla: con pasos cuatro veces más
+finos baja a 0.1~\%.
+
+\subsection{Otra solución de las mismas ecuaciones}\label{sec:val_independiente}
+
+Las leyes exactas solo cubren dispositivos sencillos. Para los demás, las ecuaciones se programaron por segunda vez sin reutilizar el núcleo, y se resolvieron con un método
+que no tiene nada en común con el de SIM1D: \code{solve\_bvp} de SciPy \cite{scipy2020}, colocación de cuarto orden con malla adaptativa \cite{kierzenka2001}.
+
+Se probaron 48 dispositivos al azar de 2 a 5 capas, entre 250 y 400~K, con recombinación radiativa, Auger y por defectos, y con defectos cargados en volumen
+e interfaces, a 0 y 0.5~V.
+\begin{itemize}
+\item En régimen fotovoltaico (87 puntos) la diferencia mediana es $0.0002\,\mAcm$ y la mayor, $0.005\,\mAcm$.
+\item En directa fuerte (7 puntos) la mediana es 0.07~\% y la mayor, 0.17~\%.
+\item En 2 de los 96 puntos \code{solve\_bvp} no convergió y no hay comparación.
+\item En los 12 casos con mayor diferencia, una malla 10 veces más fina en SIM1D la reduce entre 60 y 100 veces. Lo que queda con la malla normal es error de malla.
+\end{itemize}
+
+Esto muestra que las ecuaciones están bien resueltas. Que sean las mismas de SCAPS-1D lo muestra lo que sigue.
+
+\subsection{SCAPS-1D, con los archivos originales}\label{sec:val_scaps}
+
+Es la comparación más limpia. El programa \archivo{validation/scaps_files.py} lee la definición que guardó SCAPS, SIM1D la calcula y el resultado se compara con el que SCAPS
+imprimió. Nadie copia parámetros a mano ni supone nada.
+
+\begin{table}[!htb]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\caption{Mayores diferencias frente a SCAPS-1D. «Tal como se instala» usa las constantes y el espectro de SIM1D.}\label{tab:scaps}
+\begin{tabular}{@{}llc*{3}{>{\centering\arraybackslash}p{1.2cm}}c*{3}{>{\centering\arraybackslash}p{1.2cm}}@{}}
+\toprule
+ & & & \multicolumn{3}{c}{\textbf{Tal como}} & & \multicolumn{3}{c}{\textbf{Con $\kT$ y}} \\
+ & & & \multicolumn{3}{c}{\textbf{se instala}} & & \multicolumn{3}{c}{\textbf{espectro de SCAPS}} \\
+\cmidrule{4-6}\cmidrule{8-10}
+\textbf{Conjunto} & \textbf{Versión} & \textbf{Celdas} & $\Voc$ & $\Jsc$ & FF & & $\Voc$ & $\Jsc$ & FF \\
+ & & & mV & \% & puntos & & mV & \% & puntos \\
+\midrule
+Hamrouni y otros \cite{hamrouni2026} & 3.3.12 & 176 & 1.32 & 0.48 & 0.17 & & 0.17* & 0.19 & 0.21 \\
+Grupo de Le Corre \cite{pvlc} & 3.3.07 & 37 & 1.02 & 0.11 & 0.06 & & 0.13 & 0.02 & 0.04 \\
+Patel \cite{patel} & 3.3.09 & 1 & 1.33 & 1.37 & 0.01 & & 0.38 & 0.02 & 0.03 \\
+\bottomrule
+\end{tabular}
+
+\vspace{1mm}
+{\footnotesize * Salvo una celda con PEDOT:PSS, que da 1.51~mV: tiene activado el túnel intrabanda, que SIM1D no incluye.}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_scaps_curvas}
+\caption{Curvas J-V y EQE de cuatro celdas de perovskita de Hamrouni y otros \cite{hamrouni2026}. Puntos: SCAPS-1D. Líneas: SIM1D.}
+\label{fig:scaps_curvas}
+\end{figure}
+
+Casi toda la diferencia viene de dos constantes:
+\begin{itemize}
+\item \textbf{$\kT$.} SCAPS usa 0.0259~eV a 300~K. Con las constantes de CODATA \cite{codata2018} el valor es 0.025852~eV. Eso mueve $\Voc$ cerca de 1~mV.
+\item \textbf{Espectro.} El AM1.5G que trae SCAPS es más antiguo y tiene 120 puntos; SIM1D usa el de la norma ASTM G173 \cite{astmg173}. Según el gap, la corriente cambia entre $-2.8$ y
+$+2.0$~\%.
+\end{itemize}
+Al poner en SIM1D esas dos constantes queda la diferencia numérica entre los programas: décimas de milivoltio y centésimas de punto en casi todas las celdas
+(figura~\ref{fig:scaps_dif}). En las cuatro celdas de la figura~\ref{fig:scaps_curvas}, las curvas J-V completas coinciden dentro de $0.022\,\mAcm$ y las de EQE, dentro de 0.5 puntos.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_scaps_dif}
+\caption{Diferencia entre SIM1D y SCAPS-1D en todas las celdas, tal como se instala y con las dos constantes de SCAPS.}
+\label{fig:scaps_dif}
+\end{figure}
+
+En la celda de Patel el $\Voc$ impreso por SCAPS está interpolado entre puntos separados 20~mV. Al interpolar mejor esos mismos puntos se obtiene 1.235731~V, y SIM1D da 1.235724~V.
+
+\subsection{SCAPS-1D, a partir de artículos}\label{sec:val_articulos}
+
+Aquí se hizo lo que haría cualquier lector: tomar la tabla de parámetros de un artículo y repetir el cálculo. Son 65 resultados de diez artículos, elegidos por traer la tabla y no por
+coincidir, y están todos los que se probaron.
+
+Un artículo nunca lo dice todo. Lo que falta se llenó con reglas fijadas \emph{antes} de simular: sección de captura de $10^{-15}~\mathrm{cm^2}$ y defectos neutros a 0.6~eV; contactos de banda plana
+con $S=10^{7}$~cm/s para mayoritarios y $10^{5}$ para minoritarios; sin recombinación radiativa, Auger ni resistencias; la absorción por defecto de SCAPS.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Error en la eficiencia frente a la publicada.}\label{tab:articulos}
+\begin{tabularx}{\linewidth}{@{}LP{0.30\linewidth}cP{0.27\linewidth}@{}}
+\toprule
+\textbf{Absorbedor} & \textbf{Fuente} & \textbf{Resultados} & \textbf{Error en la eficiencia} \\
+\midrule
+InPbI\textsubscript{3} & Fasanmi y otros \cite{fasanmi2026} & 1 & $-0.4$~\% \\
+CsSnI\textsubscript{3} con rGO & Karna y otros \cite{karna2023} & 6 & $+2.7$ a $+3.1$~\% \\
+MASnI\textsubscript{3} & Islam y otros \cite{islam2026} & 5 & $-0.5$ a $+3.4$~\%; $+8.5$~\% con CdS \\
+CsCdI\textsubscript{3} & Mujahid y otros \cite{mujahid2025} & 6 & $+2.9$ a $+3.2$~\%; $-17.6$~\% con LBSO \\
+FAPbI\textsubscript{3} con C\textsubscript{60} & Kareem y otros \cite{kareem2026} & 1 & $+3.0$~\% \\
+CdTe y FeSi\textsubscript{2} & Tonmoy y otros \cite{tonmoy2024} & 2 & $+3.4$~\%; $-27.7$~\% con FeSi\textsubscript{2} \\
+MAPbI\textsubscript{3} 3D/2D & Abdulzahraa y otros \cite{abdulzahraa2026} & 37 & $-14.1$ a $+1.5$~\% \\
+C\textsubscript{2}N & Taseen y otros \cite{taseen2024} & 2 & $-21.0$ y $-12.7$~\% \\
+Sb\textsubscript{2}Se\textsubscript{3} & Chowdhury \cite{chowdhury2026} & 4 & $+8.1$ a $+57.6$~\% \\
+Cs\textsubscript{2}AgBiBr\textsubscript{6} & Raj y otros \cite{raj2025} & 1 & $+166$~\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_articulos}
+\caption{Error de la eficiencia en los 65 resultados. La banda marca $\pm4$~\%.}
+\label{fig:articulos}
+\end{figure}
+
+De los 65, 41 quedan dentro de 4~\%, 47 dentro de 6~\% y 13 pasan de 10~\%. En 56 de las 60 celdas distintas el segundo método (sección~\ref{sec:val_independiente}) dio lo
+mismo que SIM1D, con diferencias de hasta $0.004\,\mAcm$. Ahí el desacuerdo está en los datos de entrada, no en el cálculo. En las otras cuatro \code{solve\_bvp} no convergió: CsSnI\textsubscript{3} con
+TiO\textsubscript{2}, Sb\textsubscript{2}Se\textsubscript{3} con CdS y con SnS\textsubscript{2}, y Cs\textsubscript{2}AgBiBr\textsubscript{6}. En ellas, una malla mucho más fina cambia la eficiencia 0.05~\% o menos.
+
+\paragraph{Lo que coincide al cambiar un dato}
+En tres artículos basta un cambio. Se buscó después de ver la diferencia, y con lo publicado no se puede confirmar:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.13\linewidth}LP{0.33\linewidth}@{}}
+\toprule
+\textbf{Celda} & \textbf{Cambio} & \textbf{Error con el cambio} \\
+\midrule
+MAPbI\textsubscript{3} 3D/2D & Subir la movilidad de los electrones junto con la de los huecos. El artículo solo menciona la segunda & $+2.9$ a $+4.2$~\% en los 25 resultados de su
+tabla~4; los demás siguen entre $-14.1$ y $+2.9$~\% \\
+C\textsubscript{2}N & Contacto trasero que no recombina electrones. El artículo declara $10^{5}$~cm/s & $-1.1$ y $+0.8$~\% \\
+Sb\textsubscript{2}Se\textsubscript{3} & Absorción 0.32 veces la que SCAPS da por defecto. El factor sale de un solo dato, ajeno a las cuatro celdas & $-7.2$ a $-1.6$~\% \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Lo que no cuadra dentro del propio artículo}
+\begin{itemize}
+\item \textbf{FeSi\textsubscript{2}.} La eficiencia publicada, 35.25~\%, supera el límite de Shockley-Queisser para ese gap, 28.0~\%.
+\item \textbf{MAPbI\textsubscript{3} 3D/2D.} Con los mismos datos de entrada publica 19.22 y 20.13~\% en un caso, y 22.45 y 21.09~\% en otro.
+\item \textbf{Cs\textsubscript{2}AgBiBr\textsubscript{6}.} Los autores ajustaron la celda para que se pareciera a un experimento y no dicen con qué valores.
+\item \textbf{MASnI\textsubscript{3} con CdS.} No da los defectos de esa interfaz. $\Voc$ y FF coinciden; la corriente, no.
+\end{itemize}
+
+\paragraph{Lo que queda sin explicar}
+La celda de CsCdI\textsubscript{3} con LBSO: $\Voc$ y FF coinciden y la corriente no. Y un exceso de corriente de 0.6 a 2.5~\% en cinco artículos (CsSnI\textsubscript{3}, MASnI\textsubscript{3}, CsCdI\textsubscript{3},
+FAPbI\textsubscript{3} y MAPbI\textsubscript{3} 3D/2D), que sigue ahí con el espectro de SCAPS. No viene de la ley de absorción: con ella SIM1D reproduce la generación de un archivo original de SCAPS con 0.02~\% de
+diferencia.
+
+\begin{purplebox}[title=Qué enseña esta comparación]
+La tabla de parámetros de un artículo no siempre alcanza para repetirlo. Si publica un cálculo, adjunte el archivo completo del dispositivo: en SIM1D es un \archivo{.json} de texto que cualquiera puede
+abrir.
+\end{purplebox}
+
+\subsection{Sesame}
+
+Sesame \cite{gaury2019} es un simulador de código abierto del NIST. No incluye emisión termoiónica en las interfaces, así que en SIM1D se puso una velocidad térmica muy grande para que esa barrera desapareciera.
+En dos heterouniones, una con escalón hacia arriba y otra hacia abajo, las curvas a oscuras y con luz coinciden dentro de 0.3~\%, y $\Voc$, dentro de 1~mV.
+
+\subsection{Robustez y portabilidad}
+
+\begin{itemize}
+\item \textbf{Convergencia.} Ningún fallo en 83 dispositivos al azar hechos con materiales creíbles, de 7 a 60 capas. Con parámetros deliberadamente extremos falló en 0 de 65 con 5 capas, en 3 de 23
+con 10 y en 4 de 11 con 20. Cuando falla, el programa lo dice.
+\item \textbf{Procesador y compilador.} El núcleo da los mismos resultados compilado para Apple Silicon y para Intel/AMD (diferencia relativa menor que $10^{-13}$), y con Clang y GCC.
+\item \textbf{Errores de memoria.} Ninguno con los detectores de Clang (\emph{AddressSanitizer} y \emph{UndefinedBehaviorSanitizer}).
+\end{itemize}
+
+\subsection{Errores que encontró la validación}
+
+Validar sirvió: estos errores existían y ya están corregidos.
+\begin{itemize}
+\item La malla por defecto era demasiado gruesa para algunos dispositivos.
+\item En dispositivos con un solo tipo de portador la corriente tenía hasta 1.5~\% de error de redondeo.
+\item Las gráficas de corriente mostraban un pico falso en las interfaces con defectos.
+\item La emisión termoiónica usaba un cuarto de la velocidad térmica. No es un error físico, pero hacía que los resultados no fueran comparables con los de SCAPS.
+\end{itemize}
+
+\subsection{Cómo repetirlo}\label{sec:repetir}
+
+Con el código descargado e instalado para desarrollar (sección~\ref{sec:instalacion}):
+\begin{terminal}
+python validation/exact_laws.py                  # fórmulas exactas
+python validation/independent_solver.py          # dispositivos al azar
+python validation/independent_solver.py articulos
+python validation/scaps_hamrouni.py              # SCAPS, con los datos incluidos
+python validation/articles.py                    # artículos
+git clone https://github.com/VMLC-PV/PVLC
+python validation/scaps_lecorre.py PVLC          # SCAPS, datos del grupo de Le Corre
+\end{terminal}
+
+Para comparar una celda propia de SCAPS-1D, guarde la definición y la curva J-V desde ese programa y ejecute
+\begin{terminal}
+python validation/scaps_compare.py CELDA.def CURVA.iv
+\end{terminal}
+Si la celda usa algo que SIM1D no modela, lo dice en vez de ignorarlo. Los datos de Hamrouni y otros se incluyen con su licencia, CC~BY~4.0. Los de Le Corre y Patel no declaran licencia, así que hay que
+descargarlos de su sitio.

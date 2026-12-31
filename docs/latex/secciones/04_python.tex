@@ -1,0 +1,182 @@
+% !TEX root = ../main.tex
+\section{Uso desde Python}\label{sec:python}
+
+Todo lo que hace la ventana se puede hacer con unas líneas de Python. Es la forma cómoda de barrer parámetros, repetir un cálculo o combinarlo
+con datos propios. Los programas se corren con el Python del entorno donde se instaló SIM1D (por ejemplo,
+\code{\textasciitilde/sim1d-env/bin/python mi\_programa.py}).
+
+\subsection{Un ejemplo mínimo}
+
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+resultado = run(celda, condiciones)
+
+m = resultado.metrics
+print(f"Voc = {m.Voc:.3f} V, Jsc = {m.Jsc:.2f} mA/cm2, "
+      f"FF = {m.FF:.1f} %, eficiencia = {m.eta:.2f} %")
+\end{python}
+El resultado es
+\begin{consola}
+Voc = 0.653 V, Jsc = 36.51 mA/cm2, FF = 83.3 %, eficiencia = 19.86 %
+\end{consola}
+Los ejemplos se llaman \code{silicio\_homounion}, \code{cds\_cdte}, \code{perovskita\_nip} y \code{union\_pn\_didactica}. Un dispositivo propio, guardado
+desde la ventana, se abre con \code{load("mi\_celda.json")}.
+
+La curva se dibuja con cualquier biblioteca; con Matplotlib, que ya queda instalada:
+\begin{python}
+import matplotlib.pyplot as plt
+
+V = resultado.V[:len(resultado.J_light)]    # con luz, el barrido para tras Voc
+plt.plot(V, resultado.J_light, label="con luz")
+plt.plot(resultado.V, resultado.J_dark, "--", label="a oscuras")
+plt.xlabel("Voltaje (V)")
+plt.ylabel("Corriente (mA/cm²)")
+plt.ylim(-40, 20)
+plt.legend()
+plt.show()
+\end{python}
+
+\subsection{Construir un dispositivo desde cero}
+
+\begin{python}
+from sim1d import Conditions, Contact, Defect, Device, Layer, run, save
+
+trampa = Defect("neutral", Nt=1e14, Et=0.75, sigma_n=1e-14, sigma_p=1e-14)
+ventana = Layer("CdS", thickness_um=0.05, Eg=2.4, chi=4.0, eps=10,
+                Nc=2.2e18, Nv=1.8e19, mu_n=100, mu_p=25, Nd=1e18)
+absorbedor = Layer("CdTe", thickness_um=3.0, Eg=1.5, chi=3.9, eps=9.4,
+                   Nc=8e17, Nv=1.8e19, mu_n=320, mu_p=40, Na=1e15, defects=[trampa])
+celda = Device("Mi celda", layers=[ventana, absorbedor],
+               interfaces=[[Defect("neutral", Nt=1e11, Et=0.75)]],
+               left=Contact(flat_band=True), right=Contact(flat_band=True))
+condiciones = Conditions(v_stop=1.2, v_step=0.02, reflectance=0.05, wl_stop=900)
+
+resultado = run(celda, condiciones)
+print(resultado.metrics)
+save("mi_celda.json", celda, condiciones)    # también se puede abrir en la ventana
+\end{python}
+Los parámetros que no se escriben toman el valor por defecto de las tablas de la sección~\ref{sec:parametros}. \code{interfaces} es una lista con una
+lista de defectos por cada par de capas vecinas.
+
+\subsection{Barrer un parámetro}
+
+Los dispositivos son objetos comunes de Python: se cambia un valor y se vuelve a simular.
+\begin{python}
+celda, condiciones = load_example("perovskita_nip")
+condiciones.compute_dark = condiciones.compute_qe = False    # aquí no hacen falta
+
+for espesor in (0.2, 0.4, 0.6, 0.8, 1.0):
+    celda.layers[1].thickness_um = espesor
+    m = run(celda, condiciones).metrics
+    print(f"{espesor:.1f} µm   {m.Voc:.3f} V   {m.Jsc:.2f} mA/cm2   {m.eta:.2f} %")
+\end{python}
+
+Para barridos grandes conviene repartir el trabajo entre los núcleos del procesador:
+\begin{python}
+from concurrent.futures import ProcessPoolExecutor
+from sim1d import load_example, run
+
+def eficiencia(Nt):
+    celda, condiciones = load_example("perovskita_nip")
+    celda.layers[1].defects[0].Nt = Nt
+    return run(celda, condiciones).metrics.eta
+
+if __name__ == "__main__":    # indispensable en Windows y macOS
+    densidades = [1e12, 1e13, 1e14, 1e15, 1e16]
+    with ProcessPoolExecutor() as procesos:
+        for Nt, eta in zip(densidades, procesos.map(eficiencia, densidades)):
+            print(f"{Nt:.0e} cm-3: {eta:.2f} %")
+\end{python}
+
+\subsection{Qué devuelve una simulación}
+
+\code{run} devuelve un objeto \code{Result}. Las corrientes van en $\mathrm{mA/cm^2}$.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Campo} & \textbf{Contenido} \\
+\midrule
+\code{metrics} & \code{Voc}, \code{Jsc}, \code{FF}, \code{eta}, \code{Vmp} y \code{Jmp}. Es \code{None} si la curva no cruza $J=0$. \\
+\code{V} & Voltajes del barrido. \\
+\code{J\_light}, \code{J\_dark} & Curva con luz y a oscuras; \code{None} si no se pidió. Con luz puede ser más corta que \code{V}. \\
+\code{profiles} & Diccionario: a cada voltaje le corresponde el interior de la celda. \\
+\code{equilibrium} & El interior en equilibrio, a 0 V y a oscuras. \\
+\code{wavelength}, \code{eqe}, \code{absorbed} & Longitudes de onda en nm; EQE y luz absorbida, en \%. \\
+\code{built\_in} & Diferencia entre las funciones de trabajo de los contactos, en V. \\
+\code{J\_generated} & Corriente que daría toda la luz absorbida. \\
+\code{warnings} & Avisos: qué no se pudo calcular y por qué. Conviene revisarlos siempre. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Cada perfil es un diccionario de arreglos con un valor por nodo de la malla:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Clave} & \textbf{Magnitud} \\
+\midrule
+\code{x} & Posición, en cm. En una interfaz se repite: un valor por cada lado. \\
+\code{Ec}, \code{Ev}, \code{EFn}, \code{EFp} & Bandas y niveles de cuasi-Fermi, en eV. \\
+\code{n}, \code{p}, \code{rho} & Electrones, huecos y carga neta dividida por $q$, en $\cmcub$. \\
+\code{field} & Campo eléctrico, en V/cm. \\
+\code{Jn}, \code{Jp} & Corrientes hacia $+x$, en $\mathrm{A/cm^2}$. \\
+\code{G}, \code{R\_srh}, \code{R\_rad}, \code{R\_aug} & Generación y recombinación por mecanismo, en $\mathrm{cm^{-3}\,s^{-1}}$. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Por ejemplo, la separación de los cuasi-Fermi en el centro de la perovskita a 0.9~V:
+\begin{python}
+celda, condiciones = load_example("perovskita_nip")
+resultado = run(celda, condiciones)
+
+p = resultado.profiles[0.9]
+centro = (0.05 + 0.45 / 2) * 1e-4    # cm
+i = abs(p["x"] - centro).argmin()
+print(f"EFn - EFp = {p['EFn'][i] - p['EFp'][i]:.3f} eV")
+\end{python}
+
+\subsection{Resistencias serie y paralelo}\label{sec:resistencias}
+
+SIM1D calcula la celda sin resistencias externas. Se agregan después, sin volver a simular. Si $V_{int}$ es el voltaje de la celda y $J$ la
+corriente total,
+\begin{equation}
+J = J_{celda}(V_{int}) + \frac{V_{int}}{R_{sh}}, \qquad V = V_{int} + R_s\,J .
+\label{eq:resistencias}
+\end{equation}
+\begin{python}
+def con_resistencias(r, Rs, Rsh):
+    """Curva J-V medida desde afuera. Rs y Rsh en ohm cm2; corriente en mA/cm2."""
+    V_int = r.V[:len(r.J_light)]
+    J = r.J_light + 1e3 * V_int / Rsh
+    return V_int + Rs * J / 1e3, J
+
+V, J = con_resistencias(resultado, Rs=2.0, Rsh=1000.0)
+print(f"sin resistencias: {resultado.metrics.eta:.1f} %")
+print(f"con resistencias: {(-V * J).max():.1f} %")
+\end{python}
+La eficiencia sale directa porque a 1 sol la potencia incidente es $100~\mathrm{mW/cm^2}$. Con un barrido de 20~mV el máximo queda dentro de
+unas centésimas; un paso menor lo afina.
+
+\subsection{Control directo del núcleo}\label{sec:nucleo}
+
+\code{run} hace los barridos usuales. Para otros recorridos se puede manejar el objeto \code{Solver} de C++, que recuerda el último estado y parte de él:
+\begin{python}
+from sim1d import _core
+from sim1d.simulation import solar_illumination
+
+s = _core.Solver(celda.to_core(T=300.0))
+s.solve_equilibrium()
+s.set_illumination(solar_illumination(celda, condiciones))
+for V in (0.0, 0.5, 1.0):
+    s.solve(V)
+    J = 1e3 * s.current()
+    print(f"{V} V: {J:+.3f} mA/cm2, {s.newton_iterations} iteraciones de Newton")
+\end{python}
+La tabla~\ref{tab:solver} lista todos sus métodos.

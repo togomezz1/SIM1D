@@ -1,0 +1,27 @@
+\documentclass[border=2pt]{standalone}
+\input{comun}
+\begin{document}
+\begin{tikzpicture}[node distance=7mm and 11mm]
+  \node[suave, text width=33mm] (gui) {\textbf{Interfaz gráfica}\\[1pt]\footnotesize\texttt{gui/}};
+  \node[suave, text width=33mm, right=of gui] (py) {\textbf{Programa propio}\\[1pt]\footnotesize\texttt{import sim1d}};
+  \node[caja, text width=33mm, below=of $(gui.south)!0.5!(py.south)$] (model) {\textbf{Dispositivo y condiciones}\\[1pt]\footnotesize\texttt{model.py}};
+  \node[suave, text width=24mm, left=17mm of model] (json) {\textbf{Archivo}\\[1pt]\footnotesize\texttt{.json}};
+  \node[caja, text width=33mm, below=of model] (sim) {\textbf{Barridos y parámetros}\\[1pt]\footnotesize\texttt{simulation.py}};
+  \node[caja, text width=24mm, left=17mm of sim] (opt) {\textbf{Óptica}\\[1pt]\footnotesize\texttt{optics.py}};
+  \node[fuerte, text width=33mm, below=11mm of sim] (core) {\textbf{Núcleo numérico}\\[1pt]\footnotesize\texttt{solver.cpp}};
+  \node[caja, text width=33mm, right=17mm of sim] (res) {\textbf{Resultados}\\[1pt]\footnotesize\texttt{Result}};
+  \node[suave, text width=33mm, right=17mm of model] (out) {\textbf{Gráficas y CSV}\\[1pt]\footnotesize\texttt{gui/plots.py}};
+  \draw[flecha] (gui) -- (model);
+  \draw[flecha] (py) -- (model);
+  \draw[flecha, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (json) -- (model);
+  \draw[flecha] (model) -- (sim);
+  \draw[flecha] (opt) -- node[above, nota] {$\Gamma,\ \alpha$} (sim);
+  \draw[flecha, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (sim) -- (core);
+  \draw[flecha] (sim) -- (res);
+  \draw[flecha] (res) -- (out);
+  \coordinate (a) at ($(sim.south)!0.5!(core.north)$);
+  \draw[draw=borderpurple, dashed] ($(a)+(-66mm,0)$) -- ($(a)+(68mm,0)$);
+  \node[nota, anchor=south east] at ($(a)+(68mm,0.3mm)$) {Python};
+  \node[nota, anchor=north east] at ($(a)+(68mm,-0.3mm)$) {C++, conectado con pybind11 (\texttt{module.cpp})};
+\end{tikzpicture}
+\end{document}

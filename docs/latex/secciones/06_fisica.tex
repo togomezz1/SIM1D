@@ -1,0 +1,281 @@
+% !TEX root = ../main.tex
+\section{Modelo físico}\label{sec:fisica}
+
+Esta sección presenta las ecuaciones que resuelve SIM1D y de dónde salen. La teoría general está en los libros de Sze y Ng \cite{sze2006},
+Nelson \cite{nelson2003} y Smets y otros \cite{smets2016}; el punto de vista de la simulación, en Selberherr \cite{selberherr1984} y
+Vasileska y Goodnick \cite{vasileska2006,vasileska2017}.
+
+\subsection{Hipótesis}
+
+\begin{itemize}
+\item La celda es uniforme en el plano de las capas: todo depende solo de $x$.
+\item El estado es estacionario y la temperatura, uniforme.
+\item Los electrones están en equilibrio entre ellos en la banda de conducción, y los huecos en la de valencia, aunque las dos bandas no estén
+en equilibrio entre sí. Cada población tiene su propio \emph{nivel de cuasi-Fermi}, $\EFn$ y $\EFp$.
+\item Los semiconductores no son degenerados: vale la estadística de Boltzmann.
+\item Los dopantes están completamente ionizados y las movilidades son constantes en cada capa.
+\item Las interfaces son abruptas.
+\item Cada fotón absorbido crea un par electrón-hueco, y la luz no se refleja dentro de la celda.
+\end{itemize}
+
+\subsection{Las ecuaciones}
+
+El sistema fue planteado por Van Roosbroeck en 1950 \cite{vanroosbroeck1950}. Son tres balances. El primero es la ecuación de Poisson: la carga
+curva el potencial electrostático $\phi$. Los otros dos dicen que la corriente de cada portador cambia donde se crean o se pierden portadores.
+
+\begin{equationbox}{Lo que resuelve SIM1D}
+\vspace{-2mm}
+\begin{align}
+\frac{\dd}{\dd x}\!\left(\varepsilon\,\frac{\dd\phi}{\dd x}\right) &= -q\left(p-n+N_D-N_A+\rho_t\right) \label{eq:poisson}\\[2pt]
+\frac{1}{q}\frac{\dd J_n}{\dd x} &= R-G, \qquad\qquad \frac{1}{q}\frac{\dd J_p}{\dd x} = -(R-G) \label{eq:continuidad}\\[2pt]
+J_n &= \mu_n\,n\,\frac{\dd \EFn}{\dd x}, \qquad\quad\;\; J_p = \mu_p\,p\,\frac{\dd \EFp}{\dd x} \label{eq:corrientes}
+\end{align}
+\end{equationbox}
+
+Las incógnitas son $\phi(x)$, $\EFn(x)$ y $\EFp(x)$. $G$ es la generación por la luz, $R$ la recombinación neta y $\rho_t$ la carga de los
+defectos dividida por~$q$. Al sumar las dos ecuaciones~\eqref{eq:continuidad} se obtiene que $J=J_n+J_p$ es la misma en todo~$x$: es la corriente
+que se mide por fuera.
+
+La ecuación~\eqref{eq:corrientes} dice que lo que mueve a los portadores es la pendiente de su cuasi-Fermi. Es otra forma de escribir la suma de
+deriva y difusión. Con $n=N_C\,\ee^{(\EFn-\EC)/\kT}$ y $\EC=-q\phi-\chi$ dentro de una capa uniforme,
+\[
+\frac{\dd\EFn}{\dd x}=\frac{\dd\EC}{\dd x}+\frac{\kT}{n}\frac{\dd n}{\dd x}
+\qquad\Longrightarrow\qquad
+J_n=q\,\mu_n\,n\,\mathcal{E}+q\,D_n\,\frac{\dd n}{\dd x},
+\]
+con $\mathcal{E}=-\dd\phi/\dd x$ y $D_n=\mu_n\kT/q$, la relación de Einstein. Para los huecos es igual, con el signo de la difusión contrario.
+
+\subsection{Bandas y densidades de portadores}
+
+\begin{equationbox}{Bandas y portadores}
+\vspace{-2mm}
+\begin{align}
+\EC &= -q\phi-\chi, & \EV &= \EC-\Eg \label{eq:bandas}\\
+n &= N_C\,\exp\!\left(-\frac{\EC-\EFn}{\kT}\right), & p &= N_V\,\exp\!\left(-\frac{\EFp-\EV}{\kT}\right) \label{eq:densidades}
+\end{align}
+\end{equationbox}
+
+El producto de las dos densidades depende solo de la separación entre los cuasi-Fermi:
+\begin{equation}
+np=n_i^2\,\ee^{(\EFn-\EFp)/\kT}, \qquad n_i^2=N_CN_V\,\ee^{-\Eg/\kT}.
+\label{eq:np}
+\end{equation}
+En equilibrio $\EFn=\EFp$ y $np=n_i^2$. La luz o un voltaje directo los separan, y esa separación es la energía que la celda puede entregar por
+cada par. El voltaje externo es la diferencia entre $\EFn$ en el contacto n y $\EFp$ en el contacto p (figura~\ref{fig:bandas}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{bandas_perovskita}
+\caption{Bandas de la celda de perovskita incluida, calculadas con SIM1D. (a)~En equilibrio hay un solo nivel de Fermi y todo el potencial
+interno cae en la perovskita. (b)~En el punto de máxima potencia los cuasi-Fermi están separados por cerca de 1~eV y son casi planos: los
+portadores salen sin gastar mucha energía.}
+\label{fig:bandas}
+\end{figure}
+
+La estadística de Boltzmann vale mientras el nivel de Fermi esté a más de unos $3\kT$ de la banda; ahí se equivoca en 2~\%. Cuando la densidad
+iguala a $N_C$, el nivel de Fermi verdadero está 9~meV más arriba. Por eso los dopajes por encima de $\sim10^{19}\,\cmcub$ son aproximados.
+
+\subsection{Recombinación en el volumen}\label{sec:recombinacion}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{recombinacion}
+\caption{Mecanismos de recombinación. En (b), un defecto con energía $E_t$ captura (1) y emite (2) electrones, y captura (3) y emite (4) huecos.
+En (d), un defecto de interfaz hace lo mismo con las bandas de los dos lados.}
+\label{fig:recombinacion}
+\end{figure}
+
+\paragraph{Por defectos: Shockley, Read y Hall}
+Un defecto con un nivel $E_t$ dentro del gap atrapa un electrón y luego un hueco \cite{shockleyread1952,hall1952}. Sea $f$ la probabilidad de que el nivel
+esté ocupado por un electrón. Por unidad de volumen, los cuatro procesos de la figura~\ref{fig:recombinacion}(b) ocurren con tasas
+\[
+\text{(1)}\;\; N_tc_n\,n\,(1-f),\qquad \text{(2)}\;\; N_tc_n\,n_t\,f,\qquad \text{(3)}\;\; N_tc_p\,p\,f,\qquad \text{(4)}\;\; N_tc_p\,p_t\,(1-f).
+\]
+Los coeficientes de captura son $c_n=\sigma_nv_n$ y $c_p=\sigma_pv_p$: sección eficaz por velocidad térmica. Las emisiones se fijan con el
+balance detallado: en equilibrio cada captura se compensa con su emisión, y eso obliga a que
+\[
+n_t=N_C\,\ee^{-(\EC-E_t)/\kT}, \qquad p_t=N_V\,\ee^{-(E_t-\EV)/\kT}
+\]
+(en los libros se llaman $n_1$ y $p_1$). En estado estacionario entran tantos electrones como huecos: (1)$-$(2)$\,=\,$(3)$-$(4). De ahí salen la
+ocupación y la recombinación:
+
+\begin{equationbox}{Recombinación por defectos}
+\vspace{-2mm}
+\begin{equation}
+f=\frac{c_n\,n+c_p\,p_t}{c_n(n+n_t)+c_p(p+p_t)}, \qquad\qquad
+R_{SRH}=\frac{N_t\,c_nc_p\,\left(np-n_i^2\right)}{c_n(n+n_t)+c_p(p+p_t)}
+\label{eq:srh}
+\end{equation}
+\end{equationbox}
+
+Si en vez de un defecto se dan tiempos de vida, SIM1D usa la misma expresión con $\tau_n=1/(N_tc_n)$, $\tau_p=1/(N_tc_p)$ y el nivel a mitad del gap, donde
+$n_t=p_t=n_i$. La recombinación es mayor cuando el nivel está cerca de la mitad del gap y cuando $c_nn\approx c_pp$.
+
+\paragraph{Radiativa}
+Es el proceso inverso de la absorción y no se puede evitar:
+\begin{equation}
+R_{rad}=B_{rad}\left(np-n_i^2\right).
+\end{equation}
+El coeficiente está ligado a la absorción del material por balance detallado \cite{vanroosbroeck1954}. En el silicio, de gap indirecto, es muy
+pequeño: $4.7\times10^{-15}~\mathrm{cm^3/s}$ \cite{trupke2003}.
+
+\paragraph{Auger}
+La energía del par se la lleva un tercer portador. Domina con dopajes o iluminación muy altos:
+\begin{equation}
+R_{Aug}=\left(C_n\,n+C_p\,p\right)\left(np-n_i^2\right).
+\end{equation}
+Los ejemplos de silicio usan $C_n=2.8\times10^{-31}$ y $C_p=9.9\times10^{-32}~\mathrm{cm^6/s}$ \cite{dziewior1977}.
+
+Los tres mecanismos comparten el factor $np-n_i^2=n_i^2\left[\ee^{(\EFn-\EFp)/\kT}-1\right]$: hay recombinación neta solo donde los
+cuasi-Fermi están separados. Cada uno deja una huella distinta en la curva a oscuras, el factor de idealidad $m$ de $J\propto\ee^{qV/m\kT}$. Es
+cercano a 2 si domina la recombinación por defectos donde $n\approx p$, como en el interior de una unión \cite{sah1957}, y cercano a 1 si
+los portadores recombinan donde uno de los dos es minoritario.
+
+\subsection{Carga de los defectos}
+
+Un defecto puede tener carga según esté ocupado o vacío, y esa carga entra en la ecuación de Poisson:
+\begin{equation}
+\rho_t=\sum_{\text{donores}}N_t\,(1-f)\;-\sum_{\text{aceptores}}N_t\,f .
+\end{equation}
+Un donor es positivo cuando está vacío y neutro cuando tiene su electrón. Un aceptor es negativo cuando está ocupado y neutro cuando no. Con
+densidades parecidas a las del dopaje esta carga cambia las bandas. Los defectos neutros recombinan igual, pero no aportan carga.
+
+\subsection{Heterouniones}\label{sec:heterouniones}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{heterounion}
+\caption{Regla de Anderson. Las afinidades y los gaps fijan los escalones, que se conservan cuando las bandas se doblan.}
+\label{fig:heterounion}
+\end{figure}
+
+Al unir dos materiales el nivel de vacío es continuo, así que los escalones de las bandas salen de las propiedades de cada uno (regla de Anderson
+\cite{anderson1962}, figura~\ref{fig:heterounion}):
+\begin{equation}
+\Delta\EC=\chi_1-\chi_2, \qquad \Delta\EV=(\chi_1+E_{g1})-(\chi_2+E_{g2}).
+\label{eq:anderson}
+\end{equation}
+El potencial también es continuo, y $\varepsilon\,\mathcal{E}$ solo cambia si hay carga en la interfaz.
+
+Una vez en la interfaz, un portador pasa si tiene energía suficiente para superar la barrera. Es la \emph{emisión termoiónica}
+\cite{horio1990,yang1993}: el flujo neto es la diferencia entre los que van en un sentido y en el otro.
+
+\begin{equationbox}{Paso por una interfaz}
+\vspace{-2mm}
+\begin{align}
+J_n &= -q\,A_n\left[\ee^{(E_{Fn1}-\EC^{\max})/\kT}-\ee^{(E_{Fn2}-\EC^{\max})/\kT}\right], & A_n&=\min\left(v_{n1}N_{C1},\,v_{n2}N_{C2}\right)
+\label{eq:termo_n}\\
+J_p &= +q\,A_p\left[\ee^{(\EV^{\min}-E_{Fp1})/\kT}-\ee^{(\EV^{\min}-E_{Fp2})/\kT}\right], & A_p&=\min\left(v_{p1}N_{V1},\,v_{p2}N_{V2}\right)
+\label{eq:termo_p}
+\end{align}
+\end{equationbox}
+
+$\EC^{\max}$ es la más alta de las dos bandas de conducción y $\EV^{\min}$, la más baja de las dos de valencia. El cuasi-Fermi puede
+tener un escalón en la interfaz: es la energía que cuesta cruzar.
+
+La teoría cinética da una velocidad efectiva $v/4$, no $v$. SIM1D usa la velocidad térmica completa porque así lo hace SCAPS-1D
+\cite{verschraegen2007,scapsmanual}, y de ese modo los parámetros publicados para ese programa significan lo mismo aquí. La diferencia solo se nota cuando
+una barrera frena la corriente. Quien prefiera la otra convención puede dividir entre 4 las velocidades térmicas y multiplicar por 4 las secciones
+eficaces.
+
+\subsection{Defectos de interfaz}\label{sec:interfazdefectos}
+
+Un defecto en la frontera intercambia portadores con las cuatro bandas que lo rodean (figura~\ref{fig:recombinacion}(d)). SIM1D usa el modelo de Pauwels y
+Vanhoutte \cite{pauwels1978}. Con el lado $s=1,2$ y las mismas definiciones de antes para cada lado,
+
+\begin{equationbox}{Recombinación en una interfaz}
+\vspace{-2mm}
+\begin{gather}
+f=\frac{c_n\,(n^{(1)}+n^{(2)})+c_p\,(p_t^{(1)}+p_t^{(2)})}{c_n\sum_s\left(n^{(s)}+n_t^{(s)}\right)+c_p\sum_s\left(p^{(s)}+p_t^{(s)}\right)} \label{eq:pv_f}\\
+U_n^{(s)}=N_t\,c_n\left[n^{(s)}(1-f)-n_t^{(s)}f\right], \qquad U_p^{(s)}=N_t\,c_p\left[p^{(s)}f-p_t^{(s)}(1-f)\right] \label{eq:pv_u}
+\end{gather}
+\end{equationbox}
+
+$N_t$ va en $\cmsq$ y $U$ en $\mathrm{cm^{-2}\,s^{-1}}$. En total se capturan tantos electrones como huecos, pero no por lado: un electrón de una capa puede
+recombinar con un hueco de la otra. Por eso lo que limita el voltaje no es el gap de cada material sino el \emph{gap de la interfaz}, la distancia entre
+la banda de conducción más baja y la de valencia más alta. La sección~\ref{sec:ej_alineacion} muestra su efecto.
+
+La energía $E_t$ se mide desde la más alta de las dos bandas de valencia, y la velocidad térmica es la menor de las dos capas. Si el defecto es donor o
+aceptor, su carga se reparte por igual entre los dos lados.
+
+\subsection{Contactos}\label{sec:contactos}
+
+El metal fija el nivel de vacío: queda una función de trabajo $\Phi$ por encima de su nivel de Fermi. Con la opción de banda plana, SIM1D
+calcula la $\Phi$ que hace neutro al semiconductor vecino, y no hay barrera. La diferencia entre las dos funciones de trabajo es el
+potencial interno, $V_{bi}=|\Phi_{izq}-\Phi_{der}|/q$.
+
+El contacto con mayor $\Phi$ es el lado~p. Un voltaje $V$ baja su nivel de Fermi una cantidad $qV$ respecto al otro, así que $V>0$ siempre
+es polarización directa, sin importar de qué lado se haya puesto cada capa.
+
+Los portadores salen hacia el metal a una velocidad finita $S$. En el contacto derecho,
+\begin{equation}
+J_n=-q\,S_n\,(n-n_0), \qquad J_p=q\,S_p\,(p-p_0),
+\label{eq:contacto}
+\end{equation}
+y en el izquierdo, con los signos contrarios. $n_0$ y $p_0$ son las densidades que habría en equilibrio con el metal. Con una barrera, esta condición es
+la emisión termoiónica de un diodo Schottky \cite{crowell1966}. El valor por defecto, $10^7~\mathrm{cm/s}$, es del orden de la velocidad
+térmica: el contacto recoge todo lo que le llega. Un contacto que deje pasar un solo tipo de portador se describe con una $S$ pequeña para el
+otro.
+
+\subsection{Luz}\label{sec:luz}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{optica}
+\caption{(a)~Fotones que llegan con el espectro AM1.5G. Las zonas de color son los que puede usar un material con el gap indicado, y el número
+es la corriente que darían si todos se aprovecharan. (b)~Absorción de los dos modelos principales. (c)~Fracción de los fotones con energía suficiente
+que se absorbe según la profundidad: la perovskita necesita menos de una micra; el silicio, cientos.}
+\label{fig:optica}
+\end{figure}
+
+El espectro es el AM1.5G de la norma ASTM G173 \cite{astmg173}, de $1000~\mathrm{W/m^2}$. SIM1D convierte la irradiancia en flujo de fotones $\Gamma(\lambda)$ y
+usa las longitudes de onda entre 280 y 2000~nm, de a 2~nm. Dentro de la celda la luz decae según la ley de Beer-Lambert:
+\begin{equation}
+G(x)=\int \left(1-\mathcal{R}\right)\Gamma(\lambda)\;\alpha(\lambda,x)\,\exp\!\left(-\int_0^x\alpha(\lambda,x')\,\dd x'\right)\dd\lambda ,
+\label{eq:beer}
+\end{equation}
+donde $\mathcal{R}$ es la reflectancia de la cara iluminada y $x$ se mide desde ella. Los modelos de $\alpha$ están en la tabla~\ref{tab:absorcion}. El borde directo,
+$\alpha\propto\sqrt{h\nu-\Eg}$, es la forma que se espera de una transición directa entre bandas parabólicas. Para el silicio se usan los datos de
+Green y Keevers \cite{green1995}. No se consideran la interferencia ni las reflexiones internas.
+
+\subsection{Temperatura}\label{sec:temperatura}
+
+Los parámetros se dan a 300~K. A otra temperatura SIM1D ajusta
+\begin{equation}
+N_C,\,N_V\propto\left(\frac{T}{300}\right)^{3/2}, \qquad v_n,\,v_p\propto\left(\frac{T}{300}\right)^{1/2}, \qquad D=\frac{\kT}{q}\,\mu,
+\end{equation}
+además de $\kT$ en todas las exponenciales. El gap, la afinidad, las movilidades, los tiempos de vida y la absorción \textbf{no} cambian: si se conoce su
+dependencia hay que escribir el valor correspondiente. La mayor parte del efecto viene de $n_i^2\propto T^3\,\ee^{-\Eg/\kT}$, que crece muy rápido con $T$ y baja el
+voltaje.
+
+\subsection{De la curva a los parámetros de la celda}\label{sec:parametros_celda}
+
+Con la curva iluminada $J(V)$,
+\begin{equation}
+\Jsc=-J(0), \qquad J(\Voc)=0, \qquad \FF=\frac{P_{\max}}{\Jsc\,\Voc}, \qquad \eta=\frac{P_{\max}}{P_{sol}},
+\end{equation}
+donde $P_{\max}$ es el máximo de $-VJ$ y $P_{sol}=100~\mathrm{mW/cm^2}$ por cada sol. La eficiencia cuántica externa es la fracción de fotones que
+termina en corriente:
+\begin{equation}
+\mathrm{EQE}(\lambda)=\frac{1}{q}\,\frac{\delta\Jsc}{\delta\Gamma(\lambda)}, \qquad \Jsc=q\int\mathrm{EQE}(\lambda)\,\Gamma(\lambda)\,\dd\lambda ,
+\label{eq:eqe}
+\end{equation}
+donde la segunda igualdad vale si la celda responde en proporción a la luz.
+
+\paragraph{El máximo posible}
+Aun sin defectos, la celda emite luz porque está caliente. Shockley y Queisser \cite{sq1961} calcularon lo que implica: una corriente de
+recombinación mínima
+\begin{equation}
+J_0=\frac{2\pi q}{h^3c^2}\int_{\Eg}^{\infty}\frac{E^2\,\dd E}{\ee^{E/\kT}-1}, \qquad J(V)=J_0\left(\ee^{qV/\kT}-1\right)-J_{\Gamma},
+\label{eq:sq}
+\end{equation}
+con $J_\Gamma$ la corriente de todos los fotones con energía mayor que $\Eg$. De ahí sale la eficiencia máxima de una celda de una sola unión según su
+gap (figura~\ref{fig:sq}). Un resultado por encima de esa curva señala un error en los parámetros.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{sq}
+\caption{Límite de Shockley-Queisser con AM1.5G a 300~K. El máximo es 33.7~\%, con un gap de 1.34~eV. Los círculos son simulaciones de una celda sin
+más pérdidas que las radiativas; coinciden con la teoría dentro de 0.002~\%. Los cuadrados son los ejemplos incluidos.}
+\label{fig:sq}
+\end{figure}

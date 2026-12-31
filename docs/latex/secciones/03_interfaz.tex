@@ -1,0 +1,177 @@
+% !TEX root = ../main.tex
+\section{La interfaz gráfica}\label{sec:interfaz}
+
+La ventana tiene dos mitades. A la izquierda se describe el dispositivo y las condiciones; a la derecha aparecen los resultados. Los
+números de la figura~\ref{fig:ventana} se explican en la tabla~\ref{tab:ventana}.
+
+\newcommand{\marca}[3]{\node[circle, fill=mainpurple, draw=white, line width=0.7pt, text=white, font=\bfseries\scriptsize, inner sep=1.6pt,
+  minimum size=4.2mm] at (#1,#2) {#3};}
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}
+\node[anchor=south west, inner sep=0, draw=borderpurple, line width=0.5pt] (v) at (0,0) {\includegraphics[width=0.985\linewidth]{ventana_bandas}};
+\begin{scope}[x={(v.south east)}, y={(v.north west)}]
+\marca{0.373}{0.968}{1}
+\marca{0.817}{0.968}{2}
+\marca{0.149}{0.917}{3}
+\marca{0.300}{0.822}{4}
+\marca{0.302}{0.507}{5}
+\marca{0.302}{0.341}{6}
+\marca{0.970}{0.881}{7}
+\marca{0.938}{0.788}{8}
+\marca{0.871}{0.744}{9}
+\marca{0.672}{0.072}{10}
+\end{scope}
+\end{tikzpicture}
+\caption{Ventana principal, con la celda de perovskita que viene en los ejemplos y la pestaña de bandas a la vista.}
+\label{fig:ventana}
+\end{figure}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Partes de la ventana.}\label{tab:ventana}
+\begin{tabularx}{\linewidth}{@{}clL@{}}
+\toprule
+ & \textbf{Parte} & \textbf{Para qué sirve} \\
+\midrule
+1 & Archivos & Empezar un dispositivo nuevo, abrir, guardar y cargar los ejemplos incluidos. \\
+2 & Simular & Calcula el dispositivo. Mientras corre, el botón dice \menu{Detener}. Con \menu{Simular al editar} se recalcula solo, un cuarto de
+segundo después de cada cambio. \\
+3 & Dispositivo y Condiciones & Dos pestañas: de qué está hecha la celda y cómo se la prueba. \\
+4 & Pila de capas & De arriba hacia abajo es de izquierda a derecha en el dispositivo. La letra indica si la capa es tipo \textbf{n},
+\textbf{p} o intrínseca (\textbf{i}). Los contactos y las interfaces también se pueden elegir. \\
+5 & Acciones & Agregar, duplicar, mover o eliminar la capa elegida. \\
+6 & Propiedades & Los parámetros del elemento elegido: capa, interfaz o contacto. \\
+7 & Resultados & $\Voc$, $\Jsc$, factor de forma y eficiencia. \\
+8 & Gráficas & Ocho pestañas (figura~\ref{fig:pestanas}). \\
+9 & Herramientas de la gráfica & Vista completa, desplazar, ampliar y guardar la imagen. Al mover el cursor sobre la gráfica se leen los
+valores. \\
+10 & Punto de operación & Voltaje al que se dibuja el interior de la celda, desde el equilibrio hasta el último punto calculado.
+\menu{Expandir capas delgadas} da el mismo ancho a todas las capas. \menu{Exportar datos} guarda en CSV lo que se está viendo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Describir el dispositivo}
+
+\menu{Agregar capa} pone una capa después de la elegida, y las flechas la mueven. Las interfaces se crean solas entre cada par de capas. Al
+mover una capa, los defectos de las interfaces se quedan donde estaban, así que conviene revisarlos. No hay un número máximo de capas (ver la
+sección~\ref{sec:limites}).
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[t]{0.37\linewidth}
+\vspace{0pt}
+\includegraphics[width=\linewidth]{panel_capa}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.59\linewidth}
+\vspace{0pt}\small
+\textbf{Dopaje.} Densidades de donores y de aceptores. Puede haber de los dos; cuenta la diferencia.
+
+\textbf{Bandas.} El gap y la afinidad fijan dónde quedan las bandas. $N_C$ y $N_V$ se dan a 300~K.
+
+\textbf{Transporte.} Movilidades y velocidades térmicas. Las segundas intervienen en la captura por defectos y en el paso por las interfaces.
+
+\textbf{Recombinación.} Un cero apaga el mecanismo. Los dos tiempos de vida se dan juntos o ninguno.
+
+\textbf{Defectos.} Una fila por nivel. $E_t$ se mide desde la banda de valencia. Un donor es positivo cuando está vacío; un aceptor es negativo
+cuando está ocupado; uno neutro no tiene carga.
+
+\textbf{Absorción de luz.} Cuatro opciones: \menu{Transparente}; \menu{Borde directo}, con la ley $(A+B/h\nu)\sqrt{h\nu-\Eg}$;
+\menu{Silicio cristalino}, con datos medidos; y \menu{Tabla propia}, que lee un archivo de texto con dos columnas, longitud de onda en nm y
+absorción en $\mathrm{cm^{-1}}$. El archivo puede usar espacios, comas o punto y coma, y los encabezados se ignoran.
+
+\vspace{0.5em}
+Los campos aceptan notación científica (\code{1e17}). Si se escribe algo que no es un número, o un valor no permitido, el campo se marca en
+rojo y al salir recupera el último valor bueno.
+
+La sección~\ref{sec:parametros} define cada parámetro con su símbolo, su unidad y su valor por defecto.
+\end{minipage}
+\caption{Propiedades de una capa: el CdTe del ejemplo CdS/CdTe.}
+\label{fig:capa}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}
+\includegraphics[width=\linewidth]{panel_interfaz}
+\caption{Interfaz}\label{fig:interfaz}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}
+\includegraphics[width=\linewidth]{panel_contacto}
+\caption{Contacto}\label{fig:contacto}
+\end{subfigure}
+\caption{Propiedades de una interfaz y de un contacto.}
+\end{figure}
+
+\textbf{Interfaces} (figura~\ref{fig:interfaz}). Se muestran los escalones de las bandas que resultan de las afinidades y los gaps, y se
+pueden agregar defectos. Su densidad va en $\cmsq$ y su energía se mide desde la banda de valencia más alta de los dos lados.
+
+\textbf{Contactos} (figura~\ref{fig:contacto}). Con \menu{Banda plana} el metal no dobla las bandas, que es el contacto óhmico ideal.
+Sin esa opción se escribe la función de trabajo del metal, y si no coincide con la del semiconductor aparece una barrera. $S_n$ y $S_p$ son las
+velocidades de recombinación superficial de electrones y huecos.
+
+\subsection{Condiciones de trabajo}
+
+La pestaña \menu{Condiciones} (figura~\ref{fig:condiciones}) fija la temperatura, la luz y los barridos.
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[c]{0.40\linewidth}
+\includegraphics[width=\linewidth]{panel_condiciones}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.56\linewidth}\small
+\textbf{Iluminación.} El espectro es AM1.5G, de $100~\mathrm{mW/cm^2}$, multiplicado por la concentración. La reflectancia es la fracción de
+luz que se pierde en la cara iluminada, igual para todas las longitudes de onda.
+
+\textbf{Curva J-V.} El barrido a oscuras llega hasta el voltaje final. Con luz se detiene un poco después de $\Voc$, cuando la corriente
+directa pasa del doble de la fotocorriente. El paso solo afecta el dibujo: $\Voc$ y la potencia máxima se buscan aparte, con mucha más
+precisión.
+
+\textbf{Eficiencia cuántica.} Se calcula en cortocircuito, con la celda ya iluminada.
+
+\vspace{0.5em}
+Si el voltaje final no alcanza a $\Voc$, el programa lo avisa y no informa la eficiencia: basta ampliar el barrido.
+\end{minipage}
+\caption{Pestaña \menu{Condiciones}.}
+\label{fig:condiciones}
+\end{figure}
+
+\subsection{Leer los resultados}
+
+\begin{figure}[p]
+\centering
+\newcommand{\pestana}[2]{\begin{subfigure}[t]{0.485\linewidth}\centering\includegraphics[width=\linewidth]{grafica_#1}\caption{#2}\end{subfigure}}
+\pestana{jv}{Curva J-V}\hfill\pestana{bandas}{Bandas}\\[2mm]
+\pestana{portadores}{Portadores}\hfill\pestana{campo}{Campo eléctrico}\\[2mm]
+\pestana{corrientes}{Corrientes}\hfill\pestana{recombinacion}{Generación y recombinación}\\[2mm]
+\pestana{eqe}{EQE}\hfill\pestana{oscuridad}{J oscura (log)}
+\caption{Las ocho pestañas de resultados, con la celda de perovskita. Los perfiles internos están en cortocircuito y con luz.}
+\label{fig:pestanas}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Curva J-V.} Con luz y a oscuras. El punto marca la máxima potencia.
+\item \textbf{Bandas.} $\EC$ y $\EV$ con los dos niveles de cuasi-Fermi. La separación entre los dos niveles es el voltaje que hay disponible en
+cada punto, y su pendiente es la fuerza que mueve la corriente.
+\item \textbf{Portadores.} Densidades de electrones y de huecos.
+\item \textbf{Campo eléctrico.} Muestra dónde cae el voltaje.
+\item \textbf{Corrientes.} La de electrones, la de huecos y la suma, que debe ser plana: es una comprobación visual de que el cálculo quedó bien
+resuelto.
+\item \textbf{Generación y recombinación.} Por mecanismo. Si la recombinación se acerca a la generación en alguna zona, ahí se está perdiendo la
+corriente.
+\item \textbf{EQE.} La curva punteada es la luz absorbida en todo el dispositivo; la distancia entre las dos curvas son las pérdidas.
+\item \textbf{J oscura (log).} En esta escala la pendiente da el factor de idealidad.
+\end{itemize}
+
+Los perfiles usan el eje expandido, en el que todas las capas ocupan el mismo ancho aunque unas midan nanómetros y otras micras. Los números
+del eje son las posiciones reales de los bordes.
+
+\subsection{Guardar y exportar}
+
+Los dispositivos se guardan en archivos \archivo{.json}, que son texto y se pueden leer y editar (sección~\ref{sec:formato}).
+Incluyen las condiciones de simulación. \menu{Exportar datos} escribe un CSV con los datos de la pestaña visible, y el disquete de la gráfica
+guarda la imagen en PNG, PDF o SVG.
+
+Los atajos son \code{Ctrl+N}, \code{Ctrl+O}, \code{Ctrl+S} y \code{Ctrl+R} (simular). En Mac se usa la tecla Comando. La ventana adopta el modo claro u oscuro
+del sistema.

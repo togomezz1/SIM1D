@@ -1,0 +1,141 @@
+% !TEX root = ../main.tex
+\section{Parámetros, unidades y formato de archivo}\label{sec:parametros}
+
+La columna \emph{Campo} es el nombre en Python y en los archivos. Todos los valores se dan a 300~K.
+
+\subsection{Capas}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Parámetros de una capa.}\label{tab:capa}
+\begin{tabularx}{\linewidth}{@{}P{0.155\linewidth}P{0.10\linewidth}P{0.115\linewidth}P{0.115\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{name} & & & Capa & Nombre, solo para identificarla \\
+\code{thickness\_um} & $d$ & \um & 1 & Espesor \\
+\code{Eg} & $\Eg$ & eV & 1.12 & Banda prohibida \\
+\code{chi} & $\chi$ & eV & 4.05 & Afinidad electrónica: del nivel de vacío a la banda de conducción \\
+\code{eps} & $\varepsilon_r$ & & 11.7 & Permitividad relativa \\
+\code{Nc}, \code{Nv} & $N_C$, $N_V$ & $\cmcub$ & 2.8e19, 2.65e19 & Densidades efectivas de estados \\
+\code{mu\_n}, \code{mu\_p} & $\mu_n$, $\mu_p$ & $\mathrm{cm^2/(V\,s)}$ & 1000, 400 & Movilidades \\
+\code{vth\_n}, \code{vth\_p} & $v_n$, $v_p$ & cm/s & 1e7 & Velocidades térmicas: captura por defectos y paso por interfaces \\
+\code{Nd}, \code{Na} & $N_D$, $N_A$ & $\cmcub$ & 0 & Donores y aceptores, completamente ionizados \\
+\code{tau\_n}, \code{tau\_p} & $\tau_n$, $\tau_p$ & s & 0 (apagado) & Tiempos de vida, con el nivel a mitad del gap \\
+\code{B\_rad} & $B_{rad}$ & $\mathrm{cm^3/s}$ & 0 & Coeficiente de recombinación radiativa \\
+\code{Cn\_auger}, \code{Cp\_auger} & $C_n$, $C_p$ & $\mathrm{cm^6/s}$ & 0 & Coeficientes Auger \\
+\code{absorption} & $\alpha(\lambda)$ & & borde directo & Modelo de absorción (tabla~\ref{tab:absorcion}) \\
+\code{defects} & & & ninguno & Lista de defectos (tabla~\ref{tab:defecto}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Modelos de absorción. $h\nu$ es la energía del fotón.}\label{tab:absorcion}
+\begin{tabularx}{\linewidth}{@{}P{0.13\linewidth}P{0.27\linewidth}L@{}}
+\toprule
+\textbf{\code{model}} & \textbf{Otros campos} & \textbf{Absorción} \\
+\midrule
+\code{none} & & Transparente \\
+\code{sqrt} & \code{A} (defecto 1e5), \code{B} (defecto 0) & $\alpha=(A+B/h\nu)\sqrt{h\nu-\Eg}$, y cero por debajo del gap. $A$ va en
+$\mathrm{cm^{-1}\,eV^{-1/2}}$ y $B$ en $\mathrm{cm^{-1}\,eV^{1/2}}$ \\
+\code{silicon} & & Silicio cristalino a 300~K, medido \cite{green1995} \\
+\code{table} & \code{wavelength\_nm}, \code{alpha} & Interpolación lineal de los datos. Más allá de la mayor longitud de onda es cero; antes de la
+menor, constante \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Defectos, contactos y condiciones}
+
+Están en las tablas~\ref{tab:defecto}, \ref{tab:contacto} y~\ref{tab:condiciones}.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Parámetros de un defecto.}\label{tab:defecto}
+\begin{tabularx}{\linewidth}{@{}P{0.16\linewidth}P{0.09\linewidth}P{0.14\linewidth}P{0.11\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{type} & & & \code{neutral} & \code{donor}, \code{acceptor} o \code{neutral} \\
+\code{Nt} & $N_t$ & $\cmcub$; $\cmsq$ en una interfaz & 1e14 & Densidad \\
+\code{Et} & $E_t$ & eV & 0.6 & Energía sobre la banda de valencia. En una interfaz, sobre la más alta de las dos \\
+\code{sigma\_n}, \code{sigma\_p} & $\sigma_n$, $\sigma_p$ & $\mathrm{cm^2}$ & 1e-15 & Secciones eficaces de captura \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Parámetros de un contacto (\code{left} o \code{right}).}\label{tab:contacto}
+\begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.09\linewidth}P{0.10\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{flat\_band} & & & \code{true} & La función de trabajo se iguala a la del semiconductor neutro \\
+\code{work\_function} & $\Phi$ & eV & 4.5 & Función de trabajo del metal; solo cuenta sin banda plana \\
+\code{Sn}, \code{Sp} & $S_n$, $S_p$ & cm/s & 1e7 & Velocidades de recombinación superficial \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Condiciones de simulación.}\label{tab:condiciones}
+\begin{tabularx}{\linewidth}{@{}P{0.27\linewidth}P{0.085\linewidth}P{0.16\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{T} & K & 300 & Temperatura \\
+\code{illuminated}, \code{suns} & & \code{true}, 1 & Iluminar con AM1.5G, y cuántos soles \\
+\code{light\_side} & & \code{left} & Cara iluminada: \code{left} o \code{right} \\
+\code{reflectance} & & 0 & Fracción de la luz que se refleja, de 0 a 1 \\
+\code{v\_start}, \code{v\_stop}, \code{v\_step} & V & 0, 0.8, 0.02 & Barrido de voltaje \\
+\code{compute\_dark} & & \code{true} & Calcular también a oscuras \\
+\code{compute\_qe} & & \code{true} & Calcular la EQE \\
+\code{wl\_start}, \code{wl\_stop}, \code{wl\_step} & nm & 300, 1200, 10 & Barrido de longitud de onda \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Formato de archivo}\label{sec:formato}
+
+Un dispositivo guardado es un archivo JSON con tres partes: la versión del formato, el dispositivo y las condiciones. Los campos son los de las
+tablas anteriores. Los que falten toman su valor por defecto; uno desconocido produce un error, para que un nombre mal escrito no pase
+inadvertido. Este archivo está completo y se puede simular:
+\begin{consola}
+{
+  "sim1d": 1,
+  "device": {
+    "name": "Celda de silicio sencilla",
+    "layers": [
+      {"name": "Emisor", "thickness_um": 0.5, "Nd": 1e19,
+       "tau_n": 1e-7, "tau_p": 1e-7, "absorption": {"model": "silicon"}},
+      {"name": "Base", "thickness_um": 200, "Na": 1e16,
+       "tau_n": 5e-5, "tau_p": 5e-5, "absorption": {"model": "silicon"}}
+    ],
+    "interfaces": [[]],
+    "left": {"flat_band": true, "Sn": 1e4, "Sp": 1e4},
+    "right": {"flat_band": true}
+  },
+  "conditions": {"reflectance": 0.05, "v_stop": 0.75, "v_step": 0.01}
+}
+\end{consola}
+
+\subsection{Errores frecuentes al llenar los parámetros}\label{sec:errores}
+
+\begin{itemize}
+\item \textbf{Espesor en nm.} Va en \um: 50~nm se escribe \code{0.05}.
+\item \textbf{Densidades en $\mathrm{m^{-3}}$.} Los artículos de cálculo de primeros principios suelen usar el SI. Se dividen por $10^{6}$.
+\item \textbf{Energía del defecto.} Aquí se mide desde la banda de valencia. Un nivel «0.3~eV por debajo de la banda de conducción» se escribe
+como $\Eg-0.3$.
+\item \textbf{Capas que absorben sin querer.} El modelo por defecto es \menu{Borde directo}: una capa de contacto con gap menor que 4~eV absorbe
+parte del ultravioleta y del azul. Para que no lo haga, elija \menu{Transparente}.
+\item \textbf{Defectos y tiempos de vida a la vez.} Se suman. Si la tabla de un artículo da los dos, casi siempre describen lo mismo y hay que
+usar uno solo.
+\item \textbf{Función de trabajo.} Va medida desde el vacío, como la afinidad. Para un contacto óhmico con una capa tipo~p debe estar cerca de $\chi+\Eg$; con una
+tipo~n, cerca de $\chi$.
+\item \textbf{Los dos contactos iguales.} El lado p de la celda es el del contacto con mayor función de trabajo. Si las dos son iguales no hay campo
+interno que separe los portadores.
+\end{itemize}

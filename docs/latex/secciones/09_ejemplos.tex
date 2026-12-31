@@ -1,0 +1,253 @@
+% !TEX root = ../main.tex
+\section{Ejemplos de aplicación}\label{sec:ejemplos}
+
+Cada ejemplo parte de uno de los dispositivos incluidos y responde una pregunta concreta. Los parámetros de esos dispositivos son
+representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}.
+
+\subsection{Una unión p-n: teoría y simulación}\label{sec:ej_pn}
+
+\textbf{Pregunta.} ¿Qué tan buenas son las fórmulas de los cursos de semiconductores?
+
+El dispositivo \code{union\_pn\_didactica} es silicio con $N_A=10^{17}\,\cmcub$ a la izquierda y $N_D=10^{16}\,\cmcub$ a la derecha, 2~\um{} por lado.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{pn_bandas}
+\caption{Bandas de la unión p-n en inversa, en equilibrio y en directa. El voltaje cambia la altura de la barrera y separa los cuasi-Fermi.}
+\label{fig:pn_bandas}
+\end{figure}
+
+El potencial interno es exacto, porque sale de las densidades de los extremos:
+\begin{equation}
+V_{bi}=\frac{\kT}{q}\ln\frac{N_AN_D}{n_i^2}=0.7706~\mathrm{V}.
+\end{equation}
+El campo, en cambio, se suele calcular con la \emph{aproximación de agotamiento}: una zona sin portadores y con bordes bien definidos. Con la
+corrección habitual de $2\kT/q$,
+\begin{equation}
+W=\sqrt{\frac{2\varepsilon}{q}\left(V_{bi}-V-\frac{2\kT}{q}\right)\left(\frac1{N_A}+\frac1{N_D}\right)}, \qquad
+\mathcal{E}_{\max}=\frac{qN_D\,x_n}{\varepsilon}, \qquad x_n=\frac{N_A}{N_A+N_D}\,W .
+\end{equation}
+Da $4.50\times10^4$~V/cm, y la simulación, $4.52\times10^4$~V/cm. La diferencia está en los bordes, donde la carga no termina de golpe
+(figura~\ref{fig:pn_agotamiento}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{pn_agotamiento}
+\caption{Carga y campo en la unión, comparados con la aproximación de agotamiento.}
+\label{fig:pn_agotamiento}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{pn_corriente}
+\caption{Corriente a oscuras de la misma unión y su factor de idealidad en cada voltaje.}
+\label{fig:pn_corriente}
+\end{figure}
+
+La corriente (figura~\ref{fig:pn_corriente}) tiene tres zonas. A bajo voltaje manda la recombinación por defectos dentro de la unión y la
+idealidad es alta: 1.7 a 0.15~V. Hacia 0.5~V domina la difusión, con idealidad 1.01, y la curva sigue la fórmula de Shockley con
+$J_0=1.35\times10^{-10}~\mathrm{A/cm^2}$. Por encima de 0.6~V los portadores inyectados son tantos como los dopantes y la curva se aparta otra vez.
+
+\subsection{Celda de silicio: ¿qué espesor conviene?}\label{sec:ej_silicio}
+
+La celda \code{silicio\_homounion} tiene emisor, base de 180~\um{} y campo trasero, y llega a 19.9~\% (figura~\ref{fig:silicio}). Una oblea más
+gruesa absorbe más luz, pero los portadores deben llegar más lejos y hay más volumen donde recombinar.
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+condiciones.compute_dark = condiciones.compute_qe = False
+base = celda.layers[1]
+for tau in (1e-5, 1e-4, 1e-3):
+    base.tau_n = base.tau_p = tau
+    eta = {}
+    for d in (50, 100, 200, 300, 500):
+        base.thickness_um = d
+        eta[d] = run(celda, condiciones).metrics.eta
+    mejor = max(eta, key=eta.get)
+    print(f"tau = {tau:.0e} s: lo mejor es {mejor} µm, con {eta[mejor]:.1f} %")
+\end{python}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{silicio}
+\caption{La celda de silicio incluida. (a)~Curva J-V. (b)~EQE y luz absorbida.}
+\label{fig:silicio}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{silicio_espesor}
+\caption{Efecto del espesor de la base para tres tiempos de vida.}
+\label{fig:silicio_espesor}
+\end{figure}
+
+La respuesta depende de la calidad del material (figura~\ref{fig:silicio_espesor}). La distancia que un electrón recorre antes de recombinar es
+la longitud de difusión, $L=\sqrt{D\tau}$: 180, 560 y 1800~\um{} para los tres tiempos de vida. Con 10~\textmu s conviene una oblea de 100~\um; con
+100~\textmu s, de 300~\um; con 1~ms la eficiencia sigue subiendo hasta el mayor espesor probado, 500~\um. El voltaje cuenta la misma historia: con mal
+material cae al engrosar la oblea, y con buen material apenas cambia.
+
+SIM1D no simula superficies texturizadas ni la reflexión en la cara trasera. Con ellas la luz recorre más camino dentro del silicio, y el espesor
+óptimo real es menor.
+
+\subsection{CdS/CdTe: el contacto trasero}\label{sec:ej_cdte}
+
+\textbf{Pregunta.} ¿Qué pasa si el metal trasero no tiene la función de trabajo adecuada?
+
+El CdTe tipo p tiene la banda de valencia muy profunda, a $\chi+\Eg=5.4$~eV del vacío. Casi ningún metal llega ahí, y queda una barrera para los huecos de
+altura $\chi+\Eg-\Phi$.
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("cds_cdte")
+for phi in (4.7, 4.9, 5.1, 5.3):
+    celda.right.work_function = phi
+    m = run(celda, condiciones).metrics
+    print(f"{phi} eV: Voc = {m.Voc:.3f} V, FF = {m.FF:.1f} %, {m.eta:.1f} %")
+\end{python}
+
+\begin{center}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+$\Phi$ (eV) & \textbf{Barrera (eV)} & $\Voc$ (V) & $\Jsc$ ($\mAcm$) & \textbf{FF (\%)} & $\eta$ (\%) \\
+\midrule
+4.7 & 0.7 & 0.721 & 24.29 & 42.3 & 7.4 \\
+4.9 & 0.5 & 0.829 & 24.46 & 56.8 & 11.5 \\
+5.1 & 0.3 & 0.830 & 24.55 & 71.9 & 14.7 \\
+5.3 & 0.1 & 0.830 & 24.57 & 73.0 & 14.9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{cdte_contacto}
+\caption{(a)~Con un metal de baja función de trabajo la curva se tuerce cerca de $\Voc$. (b)~Bandas del CdTe: el contacto dobla las bandas hacia abajo y
+frena a los huecos.}
+\label{fig:cdte}
+\end{figure}
+
+El contacto se comporta como un segundo diodo, en sentido contrario al de la celda. Primero limita la corriente en directa y la curva se tuerce
+(figura~\ref{fig:cdte}); con la barrera de 0.7~eV también resta voltaje. Una curva medida con esa forma sugiere revisar el contacto antes que el absorbedor. Por debajo de unos
+0.3~eV la barrera deja de importar.
+
+\subsection{Perovskita: espesor y defectos}\label{sec:ej_mapa}
+
+\textbf{Pregunta.} ¿Qué se gana con una película más gruesa o con menos defectos?
+
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("perovskita_nip")
+perovskita = celda.layers[1]
+for Nt in (1e13, 1e14, 1e15, 1e16):
+    perovskita.defects[0].Nt = Nt
+    eta = {}
+    for d in (0.1, 0.2, 0.4, 0.6, 0.8, 1.0):
+        perovskita.thickness_um = d
+        eta[d] = run(celda, condiciones).metrics.eta
+    mejor = max(eta, key=eta.get)
+    print(f"Nt = {Nt:.0e} cm-3: {mejor} µm, {eta[mejor]:.1f} %")
+\end{python}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+$N_t$ ($\cmcub$) & $10^{13}$ & $10^{14}$ & $10^{15}$ & $10^{16}$ & $10^{17}$ \\
+\midrule
+\textbf{Longitud de difusión (\um)} & 1.6 & 0.51 & 0.16 & 0.05 & 0.016 \\
+\textbf{Mejor espesor (\um)} & 0.8 & 0.6 & 0.4 & 0.2 & 0.1 \\
+\textbf{Eficiencia (\%)} & 24.1 & 21.2 & 17.0 & 11.3 & 5.5 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{perovskita_mapa}
+\caption{Eficiencia de la celda de perovskita según el espesor y la densidad de defectos del absorbedor: 192 simulaciones.}
+\label{fig:mapa}
+\end{figure}
+
+Con pocos defectos conviene una capa gruesa, que absorbe más. Con muchos conviene una delgada: el campo interno es más fuerte y los portadores
+salen antes de recombinar. La longitud de difusión, $L=\sqrt{D\tau}$ con $\tau=1/(N_t\,\sigma\,v)$, da una primera idea del espesor, pero el campo permite pasarse de ella cuando el
+material es malo. El mapa (figura~\ref{fig:mapa}) también dice qué mejora rinde más. El ejemplo incluido tiene 0.45~\um{} y $N_t=2.5\times10^{13}\,\cmcub$, y da 22.6~\%.
+Engrosar la película sube la eficiencia a 23.1~\% como mucho; bajar los defectos a la mitad ya da 23.2~\%.
+
+\subsection{Perovskita: alineación de bandas}\label{sec:ej_alineacion}
+
+\textbf{Pregunta.} ¿Dónde debe quedar la banda de conducción de la capa que recoge los electrones?
+
+Se cambia la afinidad del TiO\textsubscript{2} y se mira el escalón $\Delta\EC=\EC(\text{TiO}_2)-\EC(\text{perovskita})$, con tres densidades de defectos en esa interfaz.
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("perovskita_nip")
+tio2, perovskita = celda.layers[0], celda.layers[1]
+celda.interfaces[0][0].Nt = 1e11
+for escalon in (-0.6, -0.3, 0.0, 0.3, 0.6):
+    tio2.chi = perovskita.chi - escalon
+    m = run(celda, condiciones).metrics
+    print(f"{escalon:+.1f} eV: Voc = {m.Voc:.3f} V, FF = {m.FF:.1f} %, {m.eta:.1f} %")
+\end{python}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{perovskita_alineacion}
+\caption{Efecto del escalón entre la banda de conducción del TiO\textsubscript{2} y la de la perovskita.}
+\label{fig:alineacion}
+\end{figure}
+
+La figura~\ref{fig:alineacion} muestra dos fallas distintas:
+\begin{itemize}
+\item \textbf{Escalón negativo} (la banda baja al pasar al TiO\textsubscript{2}). El gap de la interfaz se reduce y los electrones del TiO\textsubscript{2} recombinan ahí
+con los huecos de la perovskita (sección~\ref{sec:interfazdefectos}). Cae el voltaje, y más cuantos más defectos haya: con $\Delta\EC=-0.3$~eV, 1.00~V con $10^{9}\,\cmsq$ y 0.81~V con $10^{13}\,\cmsq$.
+\item \textbf{Escalón positivo mayor que 0.4~eV.} Aparece una barrera que los electrones no alcanzan a saltar. Cae el factor de forma y después la
+corriente.
+\end{itemize}
+Entre 0 y $+0.3$~eV la celda tolera incluso una interfaz mala. Ese es también el intervalo óptimo que encontraron Minemoto y Murata para celdas de
+perovskita \cite{minemoto2015}.
+
+\subsection{Temperatura}\label{sec:ej_temperatura}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{temperatura}
+\caption{(a)~$\Voc$ de las tres celdas, extrapolado a 0~K. (b)~Eficiencia respecto a la de 300~K.}
+\label{fig:temperatura}
+\end{figure}
+
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+for T in (280, 300, 320, 340):
+    condiciones.T = T
+    m = run(celda, condiciones).metrics
+    print(f"{T} K: Voc = {m.Voc:.3f} V, eficiencia = {m.eta:.2f} %")
+\end{python}
+
+Las tres celdas pierden voltaje al calentarse. Si la recombinación crece como $n_i^2\propto T^3\,\ee^{-\Eg/\kT}$, la pendiente es \cite{green2003}
+\begin{equation}
+\frac{\dd\Voc}{\dd T}\approx-\frac{1}{T}\left(\frac{\Eg}{q}-\Voc+\frac{3\kT}{q}\right).
+\end{equation}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Silicio} & \textbf{CdS/CdTe} & \textbf{Perovskita} \\
+\midrule
+$\dd\Voc/\dd T$ simulado (mV/K) & $-1.84$ & $-2.61$ & $-1.66$ \\
+$\dd\Voc/\dd T$ de la fórmula (mV/K) & $-1.82$ & $-2.49$ & $-1.76$ \\
+Cambio de la eficiencia (\%/K, relativo) & $-0.36$ & $-0.29$ & $-0.21$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La fórmula supone idealidad 1 en toda la celda; por eso acierta mejor en el silicio. En el laboratorio se hace lo contrario: se mide $\Voc$ contra la temperatura
+y se extrapola a 0~K. Si el resultado es el gap, la recombinación ocurre dentro del absorbedor; si es menor, ocurre en una interfaz.
+
+Recuerde que SIM1D no cambia el gap con la temperatura (sección~\ref{sec:temperatura}). En los materiales reales también cambia, y ese efecto se suma al de aquí.

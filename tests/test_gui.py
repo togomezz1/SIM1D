@@ -1,0 +1,189 @@
+"""Recorre la interfaz sin pantalla, como lo haría una persona."""
+
+import os
+import time
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import numpy as np
+import pytest
+from PySide6.QtCore import QEventLoop, Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from sim1d import Conditions, Device, Layer, load
+from sim1d.gui import app as gui
+from sim1d.gui import theme
+from sim1d.gui.widgets import NumberEdit, fmt
+
+
+def spin(ms):
+    loop = QEventLoop()
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
+
+
+def wait(window, timeout=20):
+    start = time.time()
+    while window._worker or window._auto_timer.isActive() or window._rerun:
+        assert time.time() - start < timeout, "la simulación no terminó"
+        spin(10)
+
+
+@pytest.fixture
+def window(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    theme.apply(app, theme.LIGHT)
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: QMessageBox.StandardButton.Discard)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: pytest.fail(f"aviso inesperado: {a[2:]}"))
+    w = gui.MainWindow()
+    w.show()
+    yield w
+    w.close()
+
+
+def edit(window, name, text):
+    field = next(e for e in window.panel.findChildren(NumberEdit) if e.accessibleName().startswith(name))
+    field.setFocus()
+    field.selectAll()
+    QTest.keyClicks(field, text)
+    QTest.keyClick(field, Qt.Key.Key_Return)
+    return field
+
+
+@pytest.mark.parametrize("value, text", [(1e17, "1e17"), (2.65e19, "2.65e19"), (0.3, "0.3"), (0, "0"), (1200, "1200"),
+                                         (9.9e-32, "9.9e-32"), (1e6, "1e6"), (4.05, "4.05"), (-0.5, "-0.5")])
+def test_number_format(value, text):
+    assert fmt(value) == text
+    assert float(fmt(value)) == value
+
+
+def test_simulate_and_show_every_plot(window):
+    QTest.mouseClick(window._run, Qt.MouseButton.LeftButton)
+    wait(window)
+    assert window._result.metrics.eta == pytest.approx(19.9, abs=0.2)
+    for i in range(window.tabs.count()):
+        window.tabs.setCurrentIndex(i)
+        for k in (0, 1, window._slider.maximum()):
+            window._slider.setValue(k)
+        for expanded in (True, False):
+            window._expanded.setChecked(expanded)
+        tab = window.tabs.currentWidget()
+        assert tab._series is not None, tab.title
+        ax = tab.figure.axes[0]
+        tab._hover(type("E", (), {"inaxes": ax, "xdata": np.mean(ax.get_xlim())})())
+        assert "=" in tab.readout.text()
+
+
+def test_editing_a_field_changes_the_model_and_the_result(window):
+    window.simulate()
+    wait(window)
+    before = window._result.metrics.Voc
+    window.panel._select(("layer", 1))
+    edit(window, "Aceptores", "1,5e17")  # con coma decimal
+    assert window.panel.device.layers[1].Na == 1.5e17
+    assert window.isWindowModified()
+    window.simulate()
+    wait(window)
+    assert window._result.metrics.Voc > before
+
+
+def test_invalid_text_restores_last_value(window):
+    field = edit(window, "Espesor", "abc")
+    assert field.text() == "0.3" and window.panel.device.layers[0].thickness_um == 0.3
+
+
+def test_layers_and_interfaces_stay_aligned(window):
+    p = window.panel
+    window.open_path(gui.EXAMPLES / "cds_cdte.json", as_template=True)
+    defect = p.device.interfaces[1][0]          # CdS / CdTe
+    p._select(("layer", 1))
+    p._add()                                    # SnO2, CdS, nueva, CdTe
+    assert [L.name for L in p.device.layers] == ["SnO2", "CdS", "Capa nueva", "CdTe"]
+    assert p.device.interfaces == [[], [], [defect]]
+    p._delete()
+    assert [L.name for L in p.device.layers] == ["SnO2", "CdS", "CdTe"]
+    assert len(p.device.interfaces) == 2
+    p._select(("layer", 0))
+    p._duplicate()
+    p._move(1)
+    assert [L.name for L in p.device.layers] == ["SnO2", "CdS", "SnO2 (copia)", "CdTe"]
+    p._select(("contact", "left"))
+    p._add()
+    assert p.device.layers[0].name == "Capa nueva" and len(p.device.interfaces) == 4
+    while len(p.device.layers) > 1:
+        p._select(("layer", 0))
+        p._delete()
+    assert p.device.interfaces == [] and not p._tools["del"].isEnabled()
+
+
+def test_auto_simulation_reruns_after_edits(window):
+    window._auto.setChecked(True)
+    wait(window)
+    first = window._result
+    window.panel._select(("layer", 1))
+    edit(window, "Espesor", "50")
+    wait(window)
+    assert window._result is not first and window._result.device.layers[1].thickness_um == 50
+
+
+def test_stop(window):
+    window.panel.conditions.v_step = 1e-4
+    window.simulate()
+    spin(30)
+    QTest.mouseClick(window._run, Qt.MouseButton.LeftButton)
+    wait(window)
+    assert window._result is None and window._run.text() == "Simular"
+
+
+def test_problems_are_reported_in_the_window(window):
+    window.panel.device.layers[0].Eg = 0.0
+    window.simulate()
+    assert window._worker is None
+    assert "el gap debe ser mayor que cero" in window._notice.text() and window._notice.isVisibleTo(window)
+
+
+def test_save_and_export(window, monkeypatch, tmp_path):
+    window.simulate()
+    wait(window)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "celda.json"), ""))
+    assert window.save()
+    assert load(tmp_path / "celda.json")[0] == window.panel.device and not window.isWindowModified()
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(tmp_path / "jv.csv"), ""))
+    window.export()
+    data = np.genfromtxt(tmp_path / "jv.csv", delimiter=",", names=True, encoding="utf-8")
+    assert len(data) == len(window._result.V)
+
+
+def test_absorption_table_from_file(window, monkeypatch, tmp_path):
+    (tmp_path / "a.txt").write_text("nm alpha\n300; 1e5\n800; 1e3\n", encoding="utf-8")
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (str(tmp_path / "a.txt"), ""))
+    assert window.panel._load_alpha() == {"model": "table", "wavelength_nm": [300.0, 800.0], "alpha": [1e5, 1e3]}
+
+
+def test_many_layers_stay_usable(window):
+    layers = [Layer(f"Capa {i + 1}", 0.1, Nd=1e16 if i < 2 else 0, Na=0 if i < 2 else 1e16) for i in range(40)]
+    window._load(Device("40 capas", layers), Conditions(v_stop=0.4, v_step=0.2, compute_qe=False), None)
+    # La capa nueva queda al final de la lista: hay que desplazarla para que se vea.
+    window.panel._select(("layer", 39))
+    QTest.mouseClick(window.panel._tools["dup"], Qt.MouseButton.LeftButton)
+    spin(50)
+    assert window.panel._selection == ("layer", 40)
+    assert not window.panel.stack.selected_button().visibleRegion().isEmpty()
+    # Elegir una capa que ya se ve no mueve la lista.
+    bar = window.panel._stack_area.verticalScrollBar()
+    before = bar.value()
+    assert before > 0
+    QTest.mouseClick(window.panel.stack.selected_button(), Qt.MouseButton.LeftButton)
+    spin(50)
+    assert bar.value() == before
+
+    window.simulate()
+    wait(window)
+    window.tabs.setCurrentIndex(1)
+    tab = window.tabs.currentWidget()
+    tab.canvas.draw()
+    labels = [t for t in tab.figure.axes[0].get_xticklabels() if t.get_text()]
+    boxes = [t.get_window_extent() for t in labels]
+    assert all(a.x1 < b.x0 for a, b in zip(boxes, boxes[1:])), "los números del eje se enciman"
+    assert float(labels[-1].get_text()) == pytest.approx(4.1)

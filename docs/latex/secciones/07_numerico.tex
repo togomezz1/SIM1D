@@ -1,0 +1,355 @@
+% !TEX root = ../main.tex
+\section{Métodos numéricos}\label{sec:numerico}
+
+Las ecuaciones de la sección anterior no tienen solución exacta salvo en casos muy simples. Hay que convertirlas en un número finito de
+ecuaciones algebraicas y resolverlas. Es un problema difícil por tres razones: las densidades cambian más de veinte órdenes de magnitud
+dentro de la misma celda, las tres ecuaciones dependen fuertemente unas de otras, y la corriente suele ser una diferencia minúscula entre
+términos enormes.
+
+Todo lo que se describe aquí está en el archivo \archivo{cpp/src/solver.cpp}. Entre paréntesis se da el nombre de la función correspondiente.
+
+\subsection{Por qué volúmenes finitos y no elementos finitos}\label{sec:fvm}
+
+\begin{purplebox}[title=El método de SIM1D]
+SIM1D usa \textbf{volúmenes finitos con el esquema de Scharfetter y Gummel}, no elementos finitos. Es el método habitual en los
+simuladores de semiconductores \cite{bank1983,selberherr1984}. En una dimensión los dos están muy emparentados.
+\end{purplebox}
+
+Los tres métodos clásicos parten de ideas distintas:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.20\linewidth}LL@{}}
+\toprule
+\textbf{Método} & \textbf{Idea} & \textbf{En semiconductores} \\
+\midrule
+Diferencias finitas & Reemplazar cada derivada por un cociente de diferencias & Sencillo, pero no garantiza que la corriente se conserve cuando los
+materiales o la malla cambian \\
+Elementos finitos & Aproximar la solución con funciones sencillas en cada elemento y exigir que el error sea ortogonal a ellas & Muy flexible en
+geometrías complicadas. Con los elementos lineales usuales, la corriente oscila si el potencial cambia mucho entre dos nodos \\
+Volúmenes finitos & Dividir el dispositivo en cajas y hacer un balance exacto en cada una & Lo que sale de una caja entra en la siguiente: la carga y los
+portadores se conservan con cualquier malla \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+La conservación es lo que decide. En estado estacionario la corriente debe ser idéntica en todo el dispositivo, y con volúmenes finitos lo es por
+construcción, no solo cuando la malla es muy fina.
+
+En una dimensión la relación con los elementos finitos es estrecha. Para la ecuación de Poisson, los elementos finitos lineales con la masa concentrada en los nodos
+dan exactamente la misma matriz que las cajas \cite{bank1987}. Y el flujo de Scharfetter y Gummel equivale a un método de elementos finitos mixtos con
+funciones exponenciales \cite{brezzi1989}. En dos o tres dimensiones la elección sí cambia el programa.
+
+\subsection{Variables}\label{sec:variables}
+
+El núcleo mide las energías en unidades de $\kT$ y el potencial en unidades de $\Vt=\kT/q$, que vale 25.85~mV a 300~K. Las incógnitas de cada nodo son
+\[
+u=\frac{\phi}{\Vt}, \qquad v=\frac{\EFn}{\kT}, \qquad w=\frac{\EFp}{\kT},
+\]
+y con $\chi$ y $\Eg$ también en $\kT$, las densidades quedan
+\begin{equation}
+n=N_C\,\ee^{\,v+u+\chi}, \qquad p=N_V\,\ee^{-u-\chi-\Eg-w}, \qquad np-n_i^2=n_i^2\left(\ee^{\,v-w}-1\right).
+\label{eq:uvw}
+\end{equation}
+
+Guardar los cuasi-Fermi en vez de $n$ y $p$ tiene dos ventajas: las densidades nunca salen negativas, y una población de $10^{-10}$ y otra de $10^{19}\,\cmcub$ se
+representan con la misma precisión. La última expresión se evalúa con la función \code{expm1}, que calcula $\ee^x-1$ sin perder cifras cuando $x$ es muy pequeño. Con
+la resta directa, la recombinación cerca del equilibrio sería solo ruido.
+
+\subsection{Malla}\label{sec:malla}
+
+El potencial y las densidades cambian rápido junto a los bordes de cada capa y despacio en el centro. La malla (\code{build\_mesh}) sigue esa forma: el primer
+paso mide $h_{\min}$ y cada uno es 15~\% mayor que el anterior, hasta un máximo que depende del espesor $d$ de la capa:
+\begin{equation}
+h_k=\min\!\left(h_{\min}\,g^{\,k},\;h_{\max}\,d\right), \qquad k=0,1,2,\dots
+\end{equation}
+La sucesión se repite en espejo desde el otro borde y se ajusta para que la suma dé el espesor exacto.
+
+Eso no siempre basta: el pico de recombinación de una unión puede medir unos pocos nanómetros en medio de una capa de varias micras. Por eso, después de resolver
+el equilibrio, cada intervalo donde el potencial cambia más de $0.5\,\kT/q$ se parte en trozos iguales, y se repite hasta cinco veces
+(\code{refine\_mesh}). La figura~\ref{fig:malla} muestra el resultado.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{malla}
+\caption{Pasos de la malla en la celda de perovskita: 409 nodos, con pasos de 0.01 a 5~nm. El eje avanza por nodo para que se vean todos. Los escalones
+en la perovskita son intervalos que se partieron porque ahí cambiaba mucho el potencial.}
+\label{fig:malla}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Opción} & \textbf{Símbolo} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{h\_min} & $h_{\min}$ & $10^{-9}$ cm & Paso junto a cada borde \\
+\code{growth} & $g$ & 1.15 & Razón entre pasos consecutivos \\
+\code{h\_max} & $h_{\max}$ & 1/40 & Paso mayor, como fracción del espesor \\
+\code{max\_drop} & & 0.5 & Mayor cambio de $u$ por intervalo en equilibrio \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Donde hay un escalón de bandas o defectos de interfaz se ponen \textbf{dos nodos en la misma posición}, uno por capa. Así cada material tiene sus propias bandas y
+densidades hasta el borde, y el paso entre los dos nodos sigue la ley de la interfaz. Si las dos capas son del mismo material y no hay defectos, basta un nodo.
+
+\subsection{Balance en cada caja}\label{sec:cajas}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{volumen_control}
+\caption{La caja de un nodo va de la mitad del intervalo anterior a la mitad del siguiente. El potencial y los cuasi-Fermi viven en los nodos; las corrientes y el
+desplazamiento eléctrico, en los puntos medios.}
+\label{fig:caja}
+\end{figure}
+
+Se integran las ecuaciones~\eqref{eq:poisson} y~\eqref{eq:continuidad} sobre la caja del nodo~$i$ (figura~\ref{fig:caja}). La integral de una derivada es la diferencia entre sus
+valores en los bordes, sin ninguna aproximación:
+
+\begin{equationbox}{Ecuaciones de cada caja}
+\vspace{-2mm}
+\begin{align}
+P_{i+1/2}-P_{i-1/2}+Q_i &= 0 \label{eq:caja_poisson}\\
+\tfrac1q\left(J_{n,\,i+1/2}-J_{n,\,i-1/2}\right)-U_i &= 0 \label{eq:caja_n}\\
+\tfrac1q\left(J_{p,\,i+1/2}-J_{p,\,i-1/2}\right)+U_i &= 0 \label{eq:caja_p}
+\end{align}
+\end{equationbox}
+
+Aquí $P=(\varepsilon/q)\,\dd\phi/\dd x$, que en el intervalo entre $i$ e $i+1$ vale $\varepsilon\Vt\,(u_{i+1}-u_i)/(q\,h)$. La carga $Q_i$ y la recombinación menos la generación, $U_i$, se obtienen con las
+densidades del nodo, sumando media caja a cada lado:
+\[
+Q_i=\sum_{\text{lados}}\frac h2\left(p-n+N_D-N_A+\rho_t\right)_i, \qquad
+U_i=\sum_{\text{lados}}\left[\frac h2\left(R_{SRH}+R_{rad}+R_{Aug}\right)_i-g\right].
+\]
+Cada mitad usa los parámetros de su propia capa. La generación $g$ de cada media caja no se aproxima: es la diferencia exacta entre la luz que entra y la que sale,
+$\Gamma\left(1-\ee^{-\alpha h/2}\right)$ (\code{half\_box\_generation}). Así el número de fotones absorbidos no depende de la malla.
+
+Si se suman las ecuaciones de todas las cajas, las corrientes interiores se cancelan de a pares. Queda que la corriente que sale por un contacto es la que entra por el
+otro.
+
+\subsection{La corriente entre dos nodos: Scharfetter y Gummel}\label{sec:sg}
+
+Falta expresar $J_{n,\,i+1/2}$ con los valores de los nodos. La fórmula obvia, diferencias centradas para la deriva y la difusión, falla cuando el potencial cambia más de
+$2\,\kT/q$ entre dos nodos: da un peso negativo a uno de ellos y la densidad oscila (figura~\ref{fig:bernoulli}). Scharfetter y Gummel \cite{scharfettergummel1969} propusieron otra
+cosa: suponer que dentro del intervalo la \emph{corriente} y el \emph{campo} son constantes, y resolver la ecuación diferencial exacta.
+
+Con las variables de arriba, la corriente de electrones en el intervalo de largo $h$ es
+\[
+\frac{J_n}{q}=D_n\left(\frac{\dd n}{\dd x}-n\,\frac{\dd u}{\dd x}\right).
+\]
+Se multiplica por $\ee^{-u}$, y el lado derecho queda como una derivada:
+\[
+\frac{J_n}{qD_n}\,\ee^{-u}=\frac{\dd}{\dd x}\!\left(n\,\ee^{-u}\right).
+\]
+Como $u$ es lineal en el intervalo, con $\Delta u=u_1-u_0$, integrar de un nodo al otro da
+\[
+\frac{J_n}{qD_n}\cdot h\,\frac{\ee^{-u_0}-\ee^{-u_1}}{\Delta u}=n_1\,\ee^{-u_1}-n_0\,\ee^{-u_0},
+\]
+y al despejar aparece la función de Bernoulli, $\Bern(x)=x/(\ee^x-1)$:
+\begin{equation}
+\frac{J_n}{q}=\frac{D_n}{h}\left[\Bern(\Delta u)\,n_1-\Bern(-\Delta u)\,n_0\right].
+\label{eq:sg_clasica}
+\end{equation}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{bernoulli}
+\caption{(a)~Peso de un nodo en la corriente. Con diferencias centradas se vuelve negativo si $\Delta u>2$; el de Scharfetter y Gummel siempre es positivo. (b)~Un caso con
+solución conocida y una malla gruesa: las diferencias centradas oscilan y el esquema de Scharfetter y Gummel da el valor exacto en cada nodo.}
+\label{fig:bernoulli}
+\end{figure}
+
+La fórmula se adapta sola. Si el campo es débil, $\Bern\approx1-\Delta u/2$ y equivale a las diferencias centradas. Si es fuerte, toma la densidad del nodo de donde vienen los portadores, que
+es lo que haría un cálculo de pura deriva.
+
+SIM1D la escribe de otra manera (\code{fluxes}). Con las densidades~\eqref{eq:uvw} se cumple $n_0\,\ee^{\Delta u}=n_1\,\ee^{v_0-v_1}$, y como $\Bern(-\Delta u)=\Bern(\Delta u)\,\ee^{\Delta u}$,
+
+\begin{equationbox}{Corrientes entre dos nodos}
+\vspace{-2mm}
+\begin{equation}
+\frac{J_n}{q}=-\frac{D_n}{h}\,\Bern(\Delta u)\,n_1\left(\ee^{\,v_0-v_1}-1\right), \qquad
+\frac{J_p}{q}=-\frac{D_p}{h}\,\Bern(\Delta u)\,p_0\left(\ee^{\,w_0-w_1}-1\right)
+\label{eq:sg}
+\end{equation}
+\end{equationbox}
+
+En álgebra es lo mismo que~\eqref{eq:sg_clasica}; en el computador, no. La forma clásica resta dos números casi iguales cuando un portador abundante conduce poca corriente, y el resultado
+pierde cifras. En~\eqref{eq:sg} esa resta ocurre dentro de \code{expm1}, sin pérdida. Cerca de $x=0$, $\Bern$ se calcula con su serie de Taylor para evitar $0/0$.
+
+\subsection{Interfaces y contactos}
+
+Entre los dos nodos de una interfaz las corrientes son las de emisión termoiónica, ecuaciones~\eqref{eq:termo_n} y~\eqref{eq:termo_p}. Los defectos de la interfaz agregan a la caja de cada lado sus propias
+capturas~\eqref{eq:pv_u} y la mitad de la carga (\code{iface\_rates}). El potencial es continuo porque los dos nodos se tratan como un condensador de espesor
+despreciable, $10^{-12}$~cm.
+
+En los nodos de los extremos la ecuación de Poisson se reemplaza por el potencial que fija el metal,
+\begin{equation}
+u=-\frac{E_{F,metal}+\Phi}{\kT},
+\end{equation}
+y las de continuidad incluyen la salida de portadores~\eqref{eq:contacto}. Para la banda plana hay que encontrar el potencial que hace neutra a la capa. La carga disminuye siempre que
+$u$ aumenta, así que se busca por bisección (\code{neutral\_potential}).
+
+\subsection{El sistema de ecuaciones y el método de Newton}\label{sec:newton}
+
+Lo natural sería tener tres incógnitas por nodo: $u$, $v$ y $w$. SIM1D usa \textbf{cinco}: agrega las corrientes $J_n$ y $J_p$ del intervalo que sigue. La razón es de precisión. Si una capa
+queda aislada entre barreras altas, su nivel de cuasi-Fermi lo deciden fugas que pueden ser $10^{27}$ veces menores que las conductancias internas. Al eliminar las corrientes, esas fugas se suman a números enormes
+y desaparecen. Con las corrientes como incógnitas, la suma nunca ocurre.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Las cinco ecuaciones del nodo $i$, en el orden del código (\code{assemble}).}\label{tab:ecuaciones}
+\begin{tabular}{@{}cll@{}}
+\toprule
+\textbf{Fila} & \textbf{Ecuación} & \textbf{Qué es} \\
+\midrule
+0 & $P_{i+1/2}-P_{i-1/2}+Q_i=0$ & Poisson \\
+1 & $J_{n,\,i+1/2}-J_{n,\,i-1/2}-U_i=0$ & Balance de electrones \\
+2 & $J_{p,\,i+1/2}-J_{p,\,i-1/2}+U_i=0$ & Balance de huecos \\
+3 & $J_{n,\,i+1/2}-\mathcal{F}_n(u_i,v_i,u_{i+1},v_{i+1})=0$ & Scharfetter-Gummel o emisión termoiónica \\
+4 & $J_{p,\,i+1/2}-\mathcal{F}_p(u_i,w_i,u_{i+1},w_{i+1})=0$ & Lo mismo, para los huecos \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las ecuaciones se resuelven todas a la vez con el método de Newton (\code{newton}). Si $\mathbf{F}(\mathbf{y})=0$ es el sistema, cada iteración resuelve
+\begin{equation}
+\mathbf{A}\,\delta\mathbf{y}=-\mathbf{F}(\mathbf{y}), \qquad \mathbf{A}=\frac{\partial\mathbf{F}}{\partial\mathbf{y}},
+\end{equation}
+y corrige $\mathbf{y}$. Cerca de la solución el número de cifras correctas se duplica en cada iteración.
+
+Hay dos cuidados:
+\begin{itemize}
+\item \textbf{El paso se da en las densidades.} Las ecuaciones son casi lineales en $n$ y $p$, pero exponenciales en $u$, $v$ y $w$. La iteración predice un cambio relativo $r_n=\delta u+\delta v$ de la densidad de electrones. En vez
+de sumarlo al exponente, SIM1D hace $n\to n\,(1+r_n)$, que en las variables guardadas es
+\begin{equation}
+v\;\to\; v+\ln(1+r_n)-\delta u .
+\end{equation}
+Una densidad no puede bajar más de 20 veces en una iteración, y así nunca es negativa.
+\item \textbf{El potencial se frena.} Si el mayor cambio de $u$ pasa de 4, todo el paso se reduce en esa proporción.
+\end{itemize}
+
+Se da por resuelto cuando ningún nivel cambia más de $10^{-7}\,\kT$, unas milmillonésimas de voltio.
+
+\subsection{Derivadas exactas sin derivar a mano}\label{sec:dual}
+
+La matriz $\mathbf{A}$ necesita las derivadas de todas las ecuaciones. Escribirlas a mano es la fuente clásica de errores en estos programas, y calcularlas con diferencias finitas
+les quita precisión. SIM1D usa \emph{diferenciación automática} \cite{griewank2008} con números duales (\archivo{dual.hpp}).
+
+Un número dual lleva un valor y sus derivadas, $a+\sum_k a_k\,\epsilon_k$, con la regla $\epsilon_j\epsilon_k=0$. Entonces
+\[
+(a+a'\epsilon)(b+b'\epsilon)=ab+(a'b+ab')\,\epsilon, \qquad \exp(a+a'\epsilon)=\ee^a+a'\ee^a\,\epsilon :
+\]
+la aritmética misma aplica las reglas de derivación. Las fórmulas físicas se escriben una sola vez, como plantillas de C++. Evaluadas con números corrientes dan el valor; con números duales dan
+el valor y todas las derivadas, exactas salvo el redondeo:
+\begin{cpp}
+template <class T>
+Bulk<T> bulk(const Material& m, const T& u, const T& v, const T& w) {
+    Bulk<T> b;
+    b.n = m.Nc * exp(v + u + m.chi);
+    b.p = m.Nv * exp(-u - m.chi - m.Eg - w);
+    const T excess = m.ni2 * expm1(v - w);    // n p - ni2
+    b.r_rad = m.B * excess;
+    b.r_aug = (m.Cn * b.n + m.Cp * b.p) * excess;
+    ...
+\end{cpp}
+Con \code{T = double} se calculan los perfiles; con \code{T = Dual<3>}, las tres derivadas que necesita Newton. Un mecanismo nuevo solo pide escribir su fórmula
+(sección~\ref{sec:extender}).
+
+\subsection{Solución del sistema lineal}\label{sec:lineal}
+
+Cada nodo solo se relaciona con sus dos vecinos, así que la matriz $\mathbf{A}$ es casi toda ceros: los elementos ocupan 7 diagonales a cada lado de la principal. SIM1D guarda solo esa banda y la factoriza como
+producto de una matriz triangular inferior y una superior, con intercambio de filas (LU con pivoteo parcial, \archivo{band\_matrix.hpp}) \cite{golub2013}. El costo crece en proporción al número de nodos.
+
+\paragraph{Precisión doble-doble}
+Los números de doble precisión tienen 16 cifras. No alcanzan cuando la recombinación dentro de una capa es $10^{20}$ veces mayor que la fuga que determina su nivel: la fuga se pierde al factorizar y
+Newton se queda oscilando. La factorización usa por eso aritmética \emph{doble-doble}: cada número es la suma de dos, $x=x_{hi}+x_{lo}$, y eso da unas 32 cifras.
+
+La base son operaciones que recuperan el error de redondeo exacto \cite{dekker1971,hida2001}. La suma, por ejemplo:
+\begin{cpp}
+inline DoubleDouble two_sum(double a, double b) {
+    const double s = a + b, t = s - a;
+    return {s, (a - (s - t)) + (b - t)};    // las dos partes suman a + b, exacto
+}
+\end{cpp}
+Para el producto se usa la instrucción \code{fma} donde existe, y si no, la partición de Veltkamp y Dekker. El compilador no puede reordenar estas operaciones; por eso se compila con
+\code{-ffp-contract=off}. Las filas se escalan antes por potencias de 2, que no introducen redondeo.
+
+Sin esta precisión, los dispositivos de muchas capas no convergen.
+
+\subsection{Cómo se llega a la solución}\label{sec:continuacion}
+
+Newton solo funciona si parte cerca de la respuesta. El programa la va llevando de un estado conocido al siguiente (figura~\ref{fig:algoritmo}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{algoritmo}
+\caption{Cómo SIM1D llega a un voltaje $V$ (\code{solve\_equilibrium}, \code{apply\_bias}, \code{try\_solve} y \code{solve}).}
+\label{fig:algoritmo}
+\end{figure}
+
+\begin{enumerate}
+\item \textbf{Equilibrio.} Con $v=w=0$ solo queda la ecuación de Poisson. Se parte de cada capa neutra por separado y se itera hasta que el potencial cambia menos de $10^{-10}\,\kT/q$.
+\item \textbf{Cambio de voltaje.} De a 0.1~V como máximo. El cambio se reparte de antemano según la resistencia de cada zona, $\dd x/(D_nn+D_pp)$: casi todo cae donde hay pocos portadores, como en el dispositivo
+real, y las zonas neutras se desplazan enteras con su contacto. Con ese punto de partida, Newton suele necesitar 4 iteraciones.
+\item \textbf{Si Newton falla,} se vuelve al estado anterior y se hacen hasta 30 ciclos del método de Gummel \cite{gummel1964}: resolver por turnos Poisson, electrones y huecos. Converge despacio pero acepta malos puntos de partida. Después se intenta otra
+vez Newton.
+\item \textbf{Si también falla,} el paso de voltaje se parte por la mitad, hasta 0.1~mV. Al volver a converger, el paso crece al doble cada vez.
+\item \textbf{Último recurso:} si ya está en el voltaje pedido, se enciende la luz por décadas, desde $10^{-8}$ hasta 1. Si nada funciona, se avisa y se conservan los puntos anteriores de la curva.
+\end{enumerate}
+
+\subsection{Cálculo de la corriente}\label{sec:corriente}
+
+En estado estacionario la corriente es la misma en cualquier punto, pero no conviene evaluarla en cualquiera. Donde un portador abunda su cuasi-Fermi es casi plano, y su corriente sale de una diferencia en las últimas cifras.
+SIM1D evalúa cada portador donde \emph{menos} conduce, y completa la suma con la recombinación entre esos dos puntos (\code{current\_functional}):
+\begin{equation}
+J=J_n(x_n)+J_p(x_p)+q\int_{x_n}^{x_p}(R-G)\,\dd x .
+\label{eq:corriente}
+\end{equation}
+En una celda usual esos puntos quedan junto a los contactos, y la fórmula se lee así: corriente igual a recombinación menos generación, más lo que se escapa por el contacto equivocado.
+
+Los perfiles de $J_n$ y $J_p$ siguen la misma idea: en cada intervalo se calcula la del portador que menos conduce y la otra se obtiene restando de la total.
+
+\subsection{Eficiencia cuántica}\label{sec:eqe_num}
+
+La EQE es la respuesta a un poco de luz adicional de una longitud de onda. Podría calcularse simulando la celda dos veces por cada una, pero hay un camino mejor (\code{quantum\_efficiency}). En el punto de operación, $\mathbf{F}(\mathbf{y},\mathbf{g})=0$. Un cambio $\delta\mathbf{g}$ en
+la generación produce
+\begin{equation}
+\mathbf{A}\,\delta\mathbf{y}=-\frac{\partial\mathbf{F}}{\partial\mathbf{g}}\,\delta\mathbf{g}, \qquad
+\delta J=\frac{\partial J}{\partial\mathbf{y}}\cdot\delta\mathbf{y}+\frac{\partial J}{\partial\mathbf{g}}\cdot\delta\mathbf{g}.
+\end{equation}
+La matriz $\mathbf{A}$ es la misma de Newton y no depende de la longitud de onda. Se factoriza una vez, y cada longitud de onda cuesta solo una sustitución. El resultado es la derivada exacta, sin elegir ninguna perturbación.
+
+\subsection{Voltaje de circuito abierto y potencia máxima}
+
+El barrido solo sirve para dibujar la curva y para acotar dónde cruza por cero. Los parámetros se buscan aparte (\code{measure}, en \archivo{simulation.py}):
+\begin{itemize}
+\item $\Voc$ se encuentra con el método de la secante, protegido con bisección, hasta $10^{-6}$~V.
+\item La potencia $-VJ$ tiene un solo máximo entre 0 y $\Voc$. Se busca por sección áurea \cite{kiefer1953} hasta acotar $V_{mp}$ en una diezmilésima de $\Voc$.
+\end{itemize}
+Por eso los resultados no dependen del paso de voltaje elegido.
+
+\subsection{Exactitud y tiempo de cálculo}\label{sec:costo}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{convergencia}
+\caption{(a)~El error de la corriente disminuye con el cuadrado del número de nodos. Los marcadores rellenos son la malla por defecto. (b)~Iteraciones de Newton en un barrido de voltaje.}
+\label{fig:convergencia}
+\end{figure}
+
+Al duplicar los nodos el error se divide por cuatro: el método es de segundo orden (figura~\ref{fig:convergencia}(a)). Con la malla por defecto, el error de la corriente en el punto de máxima potencia es de 0.002~\% o menos en los tres ejemplos.
+En 57 dispositivos al azar, comparados con mallas mucho más finas, el 95~\% queda dentro de 0.07~mV en $\Voc$, $0.007\,\mAcm$ en $\Jsc$ y 0.4~\% en la corriente a oscuras.
+
+El tiempo crece en proporción al número de capas. Una simulación completa (curvas con luz y a oscuras, EQE y parámetros) en un computador con Apple Silicon tarda:
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Capas} & 3 & 7 & 20 & 40 & 100 \\
+\midrule
+\textbf{Tiempo (s)} & 0.15 a 0.28 & 0.4 a 0.8 & 1.5 a 2.1 & 2.3 a 4.1 & 4.5 a 9 \\
+\bottomrule
+\end{tabular}
+\end{center}

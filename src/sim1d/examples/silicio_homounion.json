@@ -1,0 +1,108 @@
+{
+  "sim1d": 1,
+  "device": {
+    "name": "Celda de silicio n+/p/p+",
+    "layers": [
+      {
+        "name": "Emisor n+",
+        "thickness_um": 0.3,
+        "Eg": 1.12,
+        "chi": 4.05,
+        "eps": 11.7,
+        "Nc": 2.8e+19,
+        "Nv": 2.65e+19,
+        "mu_n": 110,
+        "mu_p": 70,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 1e+19,
+        "Na": 0.0,
+        "tau_n": 1e-06,
+        "tau_p": 1e-06,
+        "B_rad": 4.7e-15,
+        "Cn_auger": 2.8e-31,
+        "Cp_auger": 9.9e-32,
+        "absorption": {
+          "model": "silicon"
+        },
+        "defects": []
+      },
+      {
+        "name": "Base p",
+        "thickness_um": 180,
+        "Eg": 1.12,
+        "chi": 4.05,
+        "eps": 11.7,
+        "Nc": 2.8e+19,
+        "Nv": 2.65e+19,
+        "mu_n": 1200,
+        "mu_p": 420,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 1e+16,
+        "tau_n": 0.0001,
+        "tau_p": 0.0001,
+        "B_rad": 4.7e-15,
+        "Cn_auger": 2.8e-31,
+        "Cp_auger": 9.9e-32,
+        "absorption": {
+          "model": "silicon"
+        },
+        "defects": []
+      },
+      {
+        "name": "BSF p+",
+        "thickness_um": 1.0,
+        "Eg": 1.12,
+        "chi": 4.05,
+        "eps": 11.7,
+        "Nc": 2.8e+19,
+        "Nv": 2.65e+19,
+        "mu_n": 180,
+        "mu_p": 90,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 5e+18,
+        "tau_n": 1e-06,
+        "tau_p": 1e-06,
+        "B_rad": 4.7e-15,
+        "Cn_auger": 2.8e-31,
+        "Cp_auger": 9.9e-32,
+        "absorption": {
+          "model": "silicon"
+        },
+        "defects": []
+      }
+    ],
+    "interfaces": [],
+    "left": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000.0,
+      "Sp": 10000.0
+    },
+    "right": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 100000.0,
+      "Sp": 100000.0
+    }
+  },
+  "conditions": {
+    "T": 300.0,
+    "illuminated": true,
+    "suns": 1.0,
+    "light_side": "left",
+    "reflectance": 0.05,
+    "v_start": 0.0,
+    "v_stop": 0.75,
+    "v_step": 0.01,
+    "compute_dark": true,
+    "compute_qe": true,
+    "wl_start": 300.0,
+    "wl_stop": 1200.0,
+    "wl_step": 10.0
+  }
+}

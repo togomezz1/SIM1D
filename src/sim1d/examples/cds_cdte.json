@@ -1,0 +1,149 @@
+{
+  "sim1d": 1,
+  "device": {
+    "name": "CdS/CdTe",
+    "layers": [
+      {
+        "name": "SnO2",
+        "thickness_um": 0.5,
+        "Eg": 3.6,
+        "chi": 4.0,
+        "eps": 9,
+        "Nc": 2.2e+18,
+        "Nv": 1.8e+19,
+        "mu_n": 100,
+        "mu_p": 25,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 1e+17,
+        "Na": 0.0,
+        "tau_n": 0.0,
+        "tau_p": 0.0,
+        "B_rad": 0.0,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": [
+          {
+            "type": "neutral",
+            "Nt": 1000000000000000.0,
+            "Et": 1.8,
+            "sigma_n": 1e-12,
+            "sigma_p": 1e-15
+          }
+        ]
+      },
+      {
+        "name": "CdS",
+        "thickness_um": 0.025,
+        "Eg": 2.4,
+        "chi": 4.0,
+        "eps": 10,
+        "Nc": 2.2e+18,
+        "Nv": 1.8e+19,
+        "mu_n": 100,
+        "mu_p": 25,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 1.1e+18,
+        "Na": 0.0,
+        "tau_n": 0.0,
+        "tau_p": 0.0,
+        "B_rad": 0.0,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": [
+          {
+            "type": "acceptor",
+            "Nt": 1e+18,
+            "Et": 1.2,
+            "sigma_n": 1e-17,
+            "sigma_p": 1e-12
+          }
+        ]
+      },
+      {
+        "name": "CdTe",
+        "thickness_um": 4.0,
+        "Eg": 1.5,
+        "chi": 3.9,
+        "eps": 9.4,
+        "Nc": 8e+17,
+        "Nv": 1.8e+19,
+        "mu_n": 320,
+        "mu_p": 40,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 200000000000000.0,
+        "tau_n": 0.0,
+        "tau_p": 0.0,
+        "B_rad": 0.0,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": [
+          {
+            "type": "donor",
+            "Nt": 200000000000000.0,
+            "Et": 0.75,
+            "sigma_n": 1e-11,
+            "sigma_p": 1e-14
+          }
+        ]
+      }
+    ],
+    "interfaces": [
+      [],
+      [
+        {
+          "type": "neutral",
+          "Nt": 10000000000.0,
+          "Et": 0.75,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ]
+    ],
+    "left": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0
+    },
+    "right": {
+      "flat_band": false,
+      "work_function": 5.0,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0
+    }
+  },
+  "conditions": {
+    "T": 300.0,
+    "illuminated": true,
+    "suns": 1.0,
+    "light_side": "left",
+    "reflectance": 0.1,
+    "v_start": 0.0,
+    "v_stop": 1.1,
+    "v_step": 0.02,
+    "compute_dark": true,
+    "compute_qe": true,
+    "wl_start": 300.0,
+    "wl_stop": 900,
+    "wl_step": 10.0
+  }
+}

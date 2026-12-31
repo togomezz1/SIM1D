@@ -1,0 +1,505 @@
+{
+  "sim1d": 1,
+  "device": {
+    "name": "15 capas al azar",
+    "layers": [
+      {
+        "name": "L0",
+        "thickness_um": 0.03233,
+        "Eg": 2.647,
+        "chi": 4.106,
+        "eps": 10.18,
+        "Nc": 1.24e+18,
+        "Nv": 6.224e+18,
+        "mu_n": 10.01,
+        "mu_p": 1.448,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 4.077e+18,
+        "Na": 0.0,
+        "tau_n": 9.492e-07,
+        "tau_p": 9.492e-07,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L1",
+        "thickness_um": 0.06757,
+        "Eg": 2.512,
+        "chi": 4.054,
+        "eps": 8.48,
+        "Nc": 7.823e+18,
+        "Nv": 1.502e+19,
+        "mu_n": 104.5,
+        "mu_p": 71.01,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 3.855e+18,
+        "Na": 0.0,
+        "tau_n": 6.001e-10,
+        "tau_p": 6.001e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L2",
+        "thickness_um": 0.04183,
+        "Eg": 1.541,
+        "chi": 4.16,
+        "eps": 8.958,
+        "Nc": 4.512e+18,
+        "Nv": 5.243e+18,
+        "mu_n": 183.9,
+        "mu_p": 69.27,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 6844000000000000.0,
+        "Na": 0.0,
+        "tau_n": 1.132e-07,
+        "tau_p": 1.132e-07,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L3",
+        "thickness_um": 0.1986,
+        "Eg": 1.0,
+        "chi": 4.237,
+        "eps": 11.29,
+        "Nc": 5.312e+17,
+        "Nv": 8.664e+18,
+        "mu_n": 281.4,
+        "mu_p": 32.81,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 4.856e+17,
+        "Na": 0.0,
+        "tau_n": 5.978e-10,
+        "tau_p": 5.978e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L4",
+        "thickness_um": 0.01483,
+        "Eg": 1.0,
+        "chi": 4.368,
+        "eps": 8.896,
+        "Nc": 1.247e+19,
+        "Nv": 7.369e+18,
+        "mu_n": 90.68,
+        "mu_p": 39.3,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 1982000000000000.0,
+        "Na": 0.0,
+        "tau_n": 2.014e-10,
+        "tau_p": 2.014e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L5",
+        "thickness_um": 0.1738,
+        "Eg": 1.126,
+        "chi": 4.254,
+        "eps": 9.774,
+        "Nc": 5.974e+18,
+        "Nv": 1.389e+19,
+        "mu_n": 5.902,
+        "mu_p": 33.01,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 1319000000000000.0,
+        "tau_n": 8.107e-09,
+        "tau_p": 8.107e-09,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L6",
+        "thickness_um": 0.08274,
+        "Eg": 1.0,
+        "chi": 4.032,
+        "eps": 9.773,
+        "Nc": 9.349e+17,
+        "Nv": 8.076e+18,
+        "mu_n": 333.9,
+        "mu_p": 1.572,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 852300000000000.0,
+        "tau_n": 2.301e-09,
+        "tau_p": 2.301e-09,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L7",
+        "thickness_um": 1.902,
+        "Eg": 1.256,
+        "chi": 4.142,
+        "eps": 12.7,
+        "Nc": 1.285e+18,
+        "Nv": 1.089e+19,
+        "mu_n": 104.1,
+        "mu_p": 6.996,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 655200000000000.0,
+        "tau_n": 1.131e-10,
+        "tau_p": 1.131e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L8",
+        "thickness_um": 0.1173,
+        "Eg": 1.001,
+        "chi": 4.119,
+        "eps": 11.99,
+        "Nc": 2.715e+19,
+        "Nv": 1.078e+19,
+        "mu_n": 31.82,
+        "mu_p": 77.91,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 2.434e+17,
+        "tau_n": 2.963e-09,
+        "tau_p": 2.963e-09,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L9",
+        "thickness_um": 0.8247,
+        "Eg": 1.144,
+        "chi": 3.97,
+        "eps": 12.51,
+        "Nc": 1.286e+18,
+        "Nv": 1.689e+19,
+        "mu_n": 29.25,
+        "mu_p": 30.87,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 764400000000000.0,
+        "tau_n": 1.339e-10,
+        "tau_p": 1.339e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L10",
+        "thickness_um": 0.2209,
+        "Eg": 1.575,
+        "chi": 4.085,
+        "eps": 8.039,
+        "Nc": 1.179e+19,
+        "Nv": 1.342e+19,
+        "mu_n": 5.537,
+        "mu_p": 148.5,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 3.864e+16,
+        "tau_n": 4.444e-08,
+        "tau_p": 4.444e-08,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L11",
+        "thickness_um": 0.0894,
+        "Eg": 1.624,
+        "chi": 3.812,
+        "eps": 11.14,
+        "Nc": 2.435e+18,
+        "Nv": 1.314e+19,
+        "mu_n": 757.1,
+        "mu_p": 2.327,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 821200000000000.0,
+        "tau_n": 3.121e-10,
+        "tau_p": 3.121e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L12",
+        "thickness_um": 0.68,
+        "Eg": 1.181,
+        "chi": 4.01,
+        "eps": 10.56,
+        "Nc": 5.051e+18,
+        "Nv": 1.651e+19,
+        "mu_n": 34.51,
+        "mu_p": 15.2,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 3864000000000000.0,
+        "tau_n": 6.007e-10,
+        "tau_p": 6.007e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L13",
+        "thickness_um": 0.05013,
+        "Eg": 1.0,
+        "chi": 4.136,
+        "eps": 10.94,
+        "Nc": 1.572e+19,
+        "Nv": 8.077e+18,
+        "mu_n": 1.199,
+        "mu_p": 8.632,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 3096000000000000.0,
+        "tau_n": 4.637e-10,
+        "tau_p": 4.637e-10,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      },
+      {
+        "name": "L14",
+        "thickness_um": 0.1485,
+        "Eg": 1.0,
+        "chi": 4.395,
+        "eps": 11.77,
+        "Nc": 2.155e+19,
+        "Nv": 2.422e+19,
+        "mu_n": 3.112,
+        "mu_p": 15.69,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 6196000000000000.0,
+        "tau_n": 2.961e-09,
+        "tau_p": 2.961e-09,
+        "B_rad": 1e-11,
+        "Cn_auger": 0.0,
+        "Cp_auger": 0.0,
+        "absorption": {
+          "model": "sqrt",
+          "A": 100000.0,
+          "B": 0.0
+        },
+        "defects": []
+      }
+    ],
+    "interfaces": [
+      [],
+      [],
+      [
+        {
+          "type": "neutral",
+          "Nt": 146000000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [
+        {
+          "type": "neutral",
+          "Nt": 189300000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [
+        {
+          "type": "neutral",
+          "Nt": 2231000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [],
+      [
+        {
+          "type": "neutral",
+          "Nt": 66010000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [],
+      [],
+      [
+        {
+          "type": "neutral",
+          "Nt": 41180000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [],
+      [
+        {
+          "type": "neutral",
+          "Nt": 242900000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [
+        {
+          "type": "neutral",
+          "Nt": 1602000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ],
+      [
+        {
+          "type": "neutral",
+          "Nt": 2646000000.0,
+          "Et": 0.5,
+          "sigma_n": 1e-15,
+          "sigma_p": 1e-15
+        }
+      ]
+    ],
+    "left": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0
+    },
+    "right": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0
+    }
+  },
+  "conditions": {
+    "T": 300.0,
+    "illuminated": true,
+    "suns": 1.0,
+    "light_side": "left",
+    "reflectance": 0.0,
+    "v_start": 0.0,
+    "v_stop": 1.2,
+    "v_step": 0.05,
+    "compute_dark": true,
+    "compute_qe": false,
+    "wl_start": 300.0,
+    "wl_stop": 1200.0,
+    "wl_step": 10.0
+  }
+}

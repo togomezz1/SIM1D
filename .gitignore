@@ -1,0 +1,29 @@
+# Entorno y compilación
+.venv/
+build/
+dist/
+*.egg-info/
+__pycache__/
+.pytest_cache/
+*.so
+*.pyd
+*.dylib
+.DS_Store
+
+# Libros y material con derechos de autor: no se publican. Los PDF de docs/ son propios.
+*.pdf
+!docs/**/*.pdf
+
+# Archivos que deja LaTeX al compilar
+docs/latex/**/*.aux
+docs/latex/**/*.bbl
+docs/latex/**/*.blg
+docs/latex/**/*.fdb_latexmk
+docs/latex/**/*.fls
+docs/latex/**/*.log
+docs/latex/**/*.out
+docs/latex/**/*.run.xml
+docs/latex/**/*.synctex*
+docs/latex/**/*.toc
+docs/latex/**/*-blx.bib
+docs/latex/main.pdf

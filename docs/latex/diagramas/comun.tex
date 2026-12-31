@@ -1,0 +1,25 @@
+% Estilo común de los diagramas. Usan los mismos colores del documento.
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot]{babel}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, calc, positioning, shapes.geometric, decorations.pathmorphing, fit, backgrounds}
+\definecolor{mainpurple}{RGB}{88, 52, 130}
+\definecolor{bgpurple}{RGB}{246, 244, 250}
+\definecolor{borderpurple}{RGB}{185, 170, 215}
+\definecolor{darktext}{RGB}{35, 35, 35}
+\definecolor{naranja}{RGB}{244, 114, 48}
+\definecolor{electron}{RGB}{107, 67, 161}
+\definecolor{gris}{RGB}{95, 99, 104}
+\tikzset{
+  every picture/.style={text=darktext, font=\small, line width=0.6pt},
+  caja/.style={draw=mainpurple, fill=bgpurple, rounded corners=2.5pt, align=center, inner sep=5pt, minimum height=9mm},
+  fuerte/.style={caja, fill=mainpurple, text=white},
+  suave/.style={caja, draw=borderpurple, fill=white},
+  decision/.style={draw=mainpurple, fill=white, diamond, aspect=2.4, align=center, inner sep=1pt},
+  flecha/.style={-{Stealth[length=2.2mm]}, draw=mainpurple, line width=0.8pt},
+  cota/.style={{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, draw=gris, line width=0.5pt},
+  nota/.style={font=\footnotesize, text=gris, align=center},
+}

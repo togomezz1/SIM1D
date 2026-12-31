@@ -1,0 +1,453 @@
+conjunto,celda,modo,dVoc_mV,dJsc_pct,dFF_puntos
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S0",instalado,-0.16861,0.40232,0.03519
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S1",instalado,0.98801,0.39396,0.0055633
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S2",instalado,0.8967,0.3685,0.008531
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S3",instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S3, Nit = 2e12 cm-2",instalado,0.96897,0.39774,0.030035
+Hamrouni et al.,Dopaje y alineación de bandas: S0 (0%),instalado,-0.16861,0.40232,0.03519
+Hamrouni et al.,Dopaje y alineación de bandas: 0.5%F+0.5%Ti,instalado,0.37705,0.39409,-0.012897
+Hamrouni et al.,Dopaje y alineación de bandas: 1.0%F+1.0%Ti,instalado,0.94277,0.3908,-0.0085586
+Hamrouni et al.,Dopaje y alineación de bandas: 1.5%F+1.5%Ti,instalado,0.97016,0.39165,0.019552
+Hamrouni et al.,Dopaje y alineación de bandas: 2.0%F+2.0%Ti,instalado,0.91419,0.38653,0.015256
+Hamrouni et al.,Dopaje y alineación de bandas: S3 (2.5%F+2.5%Ti),instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,Dopaje y alineación de bandas: 3.0%F+3.0%Ti,instalado,0.85657,0.37804,0.021008
+Hamrouni et al.,Dopaje y alineación de bandas: 3.5%F+3.5%Ti,instalado,0.80195,0.38228,0.011291
+Hamrouni et al.,Dopaje y alineación de bandas: 4.0%F+4.0%Ti,instalado,0.68353,0.37082,0.012817
+Hamrouni et al.,Dopaje y alineación de bandas: S1 (5% F),instalado,0.98801,0.39396,0.0055633
+Hamrouni et al.,Dopaje y alineación de bandas: S2 (5% Ti),instalado,0.8967,0.3685,0.008531
+Hamrouni et al.,Capa de transporte de huecos: PEDOT:PSS,instalado,-1.1283,0.38497,0.082704
+Hamrouni et al.,Capa de transporte de huecos: Cu2O,instalado,0.87648,0.38574,0.0089539
+Hamrouni et al.,Capa de transporte de huecos: NiOx,instalado,0.87204,0.38441,0.017133
+Hamrouni et al.,Capa de transporte de huecos: Spiro-OMeTAD,instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 500 nm",instalado,0.95377,0.40015,0.015206
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 600 nm",instalado,0.92233,0.41754,0.012469
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 700 nm",instalado,0.99183,0.42516,0.014319
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 800 nm",instalado,1.0223,0.42654,0.017867
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 900 nm",instalado,1.0675,0.42012,0.012223
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 1000 nm",instalado,0.98339,0.41418,0.0074266
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 500 nm",instalado,0.93918,0.39437,0.016139
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 600 nm",instalado,0.90777,0.41702,0.013585
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 700 nm",instalado,0.97725,0.42467,0.01557
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 800 nm",instalado,1.0077,0.42607,0.01922
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 900 nm",instalado,1.0528,0.41967,0.0036581
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 1000 nm",instalado,0.96865,0.40906,0.0089302
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 500 nm",instalado,0.92526,0.39065,0.017047
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 600 nm",instalado,0.9939,0.41345,0.014658
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 700 nm",instalado,0.96339,0.42121,0.016764
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 800 nm",instalado,0.99378,0.4227,0.020507
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 900 nm",instalado,1.0389,0.41636,0.0050198
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 1000 nm",instalado,1.0547,0.40581,0.010355
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 500 nm",instalado,0.91184,0.38818,0.017932
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 600 nm",instalado,0.98054,0.41109,0.0157
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 700 nm",instalado,0.95002,0.41893,0.017921
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 800 nm",instalado,0.98038,0.42048,0.011753
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 900 nm",instalado,1.0255,0.4142,0.0063365
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 1000 nm",instalado,1.0412,0.40368,0.011732
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 500 nm",instalado,0.89882,0.38674,0.018795
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 600 nm",instalado,0.96757,0.40972,0.016714
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 700 nm",instalado,0.93706,0.41762,0.019045
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 800 nm",instalado,0.96739,0.41921,0.012962
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 900 nm",instalado,1.0124,0.41296,0.0076143
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 1000 nm",instalado,1.0281,0.40248,0.013068
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 500 nm",instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 600 nm",instalado,0.95913,0.40425,0.017374
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 700 nm",instalado,1.0286,0.41723,0.0097776
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 800 nm",instalado,0.95894,0.41402,0.01375
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 900 nm",instalado,1.004,0.41261,0.0084466
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 1000 nm",instalado,1.0196,0.40214,0.013938
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 500 nm",instalado,0.87793,0.38637,0.020184
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 600 nm",instalado,0.94676,0.40434,0.018343
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 700 nm",instalado,1.0162,0.41241,0.010852
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 800 nm",instalado,0.94654,0.41413,0.014905
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 900 nm",instalado,0.99153,0.40799,0.0096669
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 1000 nm",instalado,1.0071,0.40229,0.015214
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 500 nm",instalado,0.96586,0.38202,0.020987
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 600 nm",instalado,0.93471,0.40017,0.019287
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 700 nm",instalado,1.0042,0.40837,0.011898
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 800 nm",instalado,1.0345,0.41019,0.01603
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 900 nm",instalado,0.97942,0.40888,0.010855
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 1000 nm",instalado,0.995,0.39848,0.0064557
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.2, sigma = 1e-16",instalado,0.73791,0.38387,0.0071731
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.2, sigma = 1e-15",instalado,0.69885,0.38384,0.0050888
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.2, sigma = 1e-14",instalado,0.77444,0.38356,0.010022
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.4, sigma = 1e-16",instalado,0.67133,0.38375,0.011606
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.4, sigma = 1e-15",instalado,0.73385,0.38796,0.019148
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.4, sigma = 1e-14",instalado,0.76752,0.38816,0.018416
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.6, sigma = 1e-16",instalado,0.67125,0.38369,0.011533
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.6, sigma = 1e-15",instalado,0.73302,0.38727,0.018438
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.6, sigma = 1e-14",instalado,0.7584,0.38644,0.023288
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.8, sigma = 1e-16",instalado,0.67125,0.38369,0.011533
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.8, sigma = 1e-15",instalado,0.73302,0.38727,0.018438
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.8, sigma = 1e-14",instalado,0.7584,0.38643,0.023288
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.2, sigma = 1e-16",instalado,0.69885,0.38384,0.0050888
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.2, sigma = 1e-15",instalado,0.77444,0.38356,0.010022
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.2, sigma = 1e-14",instalado,0.70431,0.38598,0.010787
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.4, sigma = 1e-16",instalado,0.73385,0.38796,0.019148
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.4, sigma = 1e-15",instalado,0.76752,0.38816,0.018416
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.4, sigma = 1e-14",instalado,0.94225,0.38504,0.013948
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.6, sigma = 1e-16",instalado,0.73302,0.38727,0.018438
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.6, sigma = 1e-15",instalado,0.7584,0.38644,0.023288
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.6, sigma = 1e-14",instalado,0.95476,0.38889,0.021043
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.8, sigma = 1e-16",instalado,0.73302,0.38727,0.018438
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.8, sigma = 1e-15",instalado,0.7584,0.38643,0.023288
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.8, sigma = 1e-14",instalado,0.95472,0.38883,0.021062
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.2, sigma = 1e-16",instalado,0.7294,0.38371,0.0051083
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.2, sigma = 1e-15",instalado,0.71904,0.38754,0.0036851
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.2, sigma = 1e-14",instalado,0.64437,0.38398,-0.00154
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.4, sigma = 1e-16",instalado,0.72885,0.3834,0.018729
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.4, sigma = 1e-15",instalado,0.93942,0.38442,0.020387
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.4, sigma = 1e-14",instalado,1.1227,0.38769,0.016825
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.6, sigma = 1e-16",instalado,0.72451,0.38515,0.015683
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.6, sigma = 1e-15",instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.6, sigma = 1e-14",instalado,1.0456,0.38921,0.01411
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.8, sigma = 1e-16",instalado,0.7245,0.38515,0.015683
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.8, sigma = 1e-15",instalado,0.89033,0.38627,0.019365
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.8, sigma = 1e-14",instalado,1.0455,0.38889,0.014216
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.2, sigma = 1e-16",instalado,0.71243,0.38324,0.0087395
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.2, sigma = 1e-15",instalado,0.59948,0.3881,0.0039442
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.2, sigma = 1e-14",instalado,0.72494,0.3844,-0.0027002
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.4, sigma = 1e-16",instalado,0.83561,0.38722,0.020658
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.4, sigma = 1e-15",instalado,1.0161,0.38654,0.014468
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.4, sigma = 1e-14",instalado,1.1308,0.38763,0.017647
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.6, sigma = 1e-16",instalado,0.81624,0.38377,0.012938
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.6, sigma = 1e-15",instalado,1.0718,0.38933,0.010726
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.6, sigma = 1e-14",instalado,1.1856,0.40417,0.018268
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.8, sigma = 1e-16",instalado,0.81623,0.38376,0.012939
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.8, sigma = 1e-15",instalado,1.0717,0.3892,0.010767
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.8, sigma = 1e-14",instalado,1.1852,0.40832,0.018612
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.2, sigma = 1e-16",instalado,0.70431,0.38598,0.010787
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.2, sigma = 1e-15",instalado,0.69187,0.3841,0.0015236
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.2, sigma = 1e-14",instalado,0.79412,0.38403,-0.010061
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.4, sigma = 1e-16",instalado,0.94225,0.38504,0.013948
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.4, sigma = 1e-15",instalado,1.1768,0.38355,0.012347
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.4, sigma = 1e-14",instalado,1.1835,0.38171,0.0041265
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.6, sigma = 1e-16",instalado,0.95476,0.38889,0.021043
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.6, sigma = 1e-15",instalado,1.1051,0.39466,0.017558
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.6, sigma = 1e-14",instalado,1.3207,0.47661,0.021651
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.8, sigma = 1e-16",instalado,0.95472,0.38883,0.021062
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.8, sigma = 1e-15",instalado,1.1049,0.39402,0.017757
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.8, sigma = 1e-14",instalado,1.3186,0.47645,0.022197
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 500",instalado,0.90145,0.38422,0.046853
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 800",instalado,0.93482,0.38498,0.038551
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 1150",instalado,0.89035,0.38536,0.037393
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 1500",instalado,0.89928,0.38556,0.030271
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 2500",instalado,0.89205,0.38583,0.026429
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 5000",instalado,0.88113,0.38603,0.029646
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 500",instalado,0.90145,0.38537,0.033514
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 800",instalado,0.93482,0.38805,0.027278
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 1150",instalado,0.89035,0.38769,0.025417
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 1500",instalado,0.89928,0.38683,0.022522
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 2500",instalado,0.89205,0.38512,0.020755
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 5000",instalado,0.88113,0.38386,0.016925
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 500",instalado,0.90145,0.38493,0.034451
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 800",instalado,0.93482,0.38423,0.019252
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 1150",instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 1500",instalado,0.89928,0.38405,0.010424
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 2500",instalado,0.89205,0.38859,0.013729
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 5000",instalado,0.88113,0.38556,0.012325
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 500",instalado,0.90145,0.38696,0.01259
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 800",instalado,0.93482,0.38583,0.015336
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 1150",instalado,0.89035,0.3874,0.0045276
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 1500",instalado,0.89928,0.3883,0.011788
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 2500",instalado,0.89205,0.3859,-0.0034294
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 5000",instalado,0.88113,0.38574,-0.010279
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 500",instalado,0.90145,0.38536,-0.01306
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 800",instalado,0.93482,0.38677,-0.011807
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 1150",instalado,0.89035,0.38396,-0.008195
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 1500",instalado,0.89928,0.3887,-0.031682
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 2500",instalado,0.89205,0.38692,-0.034112
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 5000",instalado,0.88113,0.38562,-0.034284
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 500",instalado,0.90145,0.38749,-0.056147
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 800",instalado,0.93482,0.3868,-0.049888
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 1150",instalado,0.89035,0.38642,-0.034703
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 1500",instalado,0.89928,0.38369,-0.085683
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 2500",instalado,0.89205,0.38441,-0.078859
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 5000",instalado,0.88113,0.38859,-0.086239
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 500",instalado,0.90145,0.38264,-0.13669
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 800",instalado,0.93482,0.38693,-0.090285
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 1150",instalado,0.89035,0.38521,-0.026535
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 1500",instalado,0.89928,0.38604,0.010287
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 2500",instalado,0.89205,0.38656,-0.14936
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 5000",instalado,0.88113,0.38317,-0.1378
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 500",instalado,0.90145,0.35925,-0.12876
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 800",instalado,0.93482,0.34618,0.010648
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 1150",instalado,0.89035,0.3317,0.12972
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 1500",instalado,0.89928,0.32392,-0.16899
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 2500",instalado,0.89205,0.3114,-0.15093
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 5000",instalado,0.88113,0.30468,-0.1318
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 450 nm",instalado,0.848,0.36835,0.02625
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 500 nm",instalado,0.89035,0.3863,0.019358
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 550 nm",instalado,0.96048,0.39874,0.019991
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 600 nm",instalado,0.95913,0.40425,0.017374
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 650 nm",instalado,0.98348,0.41345,0.010776
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 700 nm",instalado,1.0286,0.41723,0.0097776
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 750 nm",instalado,0.98911,0.41463,0.014161
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 800 nm",instalado,0.95894,0.41402,0.01375
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 850 nm",instalado,1.0326,0.41462,0.0085018
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 900 nm",instalado,1.004,0.41261,0.0084466
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 950 nm",instalado,0.96795,0.40647,0.013591
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 1000 nm",instalado,1.0196,0.40214,0.013938
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S0",constantes de SCAPS,-0.0668,-0.10618,0.015544
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S1",constantes de SCAPS,-0.031997,-0.10901,-0.0041409
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S2",constantes de SCAPS,-0.042622,-0.10634,0.0092332
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S3",constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,"Celdas base, y una con interfaz defectuosa: S3, Nit = 2e12 cm-2",constantes de SCAPS,-0.040008,-0.10225,0.014087
+Hamrouni et al.,Dopaje y alineación de bandas: S0 (0%),constantes de SCAPS,-0.0668,-0.10618,0.015544
+Hamrouni et al.,Dopaje y alineación de bandas: 0.5%F+0.5%Ti,constantes de SCAPS,-0.053202,-0.10847,0.00015794
+Hamrouni et al.,Dopaje y alineación de bandas: 1.0%F+1.0%Ti,constantes de SCAPS,-0.062362,-0.106,0.0028769
+Hamrouni et al.,Dopaje y alineación de bandas: 1.5%F+1.5%Ti,constantes de SCAPS,-0.056106,-0.10418,0.0071121
+Hamrouni et al.,Dopaje y alineación de bandas: 2.0%F+2.0%Ti,constantes de SCAPS,-0.10021,-0.10433,0.0011897
+Hamrouni et al.,Dopaje y alineación de bandas: S3 (2.5%F+2.5%Ti),constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,Dopaje y alineación de bandas: 3.0%F+3.0%Ti,constantes de SCAPS,-0.025709,-0.10524,0.0054875
+Hamrouni et al.,Dopaje y alineación de bandas: 3.5%F+3.5%Ti,constantes de SCAPS,0.011285,-0.10366,-0.0019225
+Hamrouni et al.,Dopaje y alineación de bandas: 4.0%F+4.0%Ti,constantes de SCAPS,-0.083243,-0.10398,0.0080579
+Hamrouni et al.,Dopaje y alineación de bandas: S1 (5% F),constantes de SCAPS,-0.031997,-0.10901,-0.0041409
+Hamrouni et al.,Dopaje y alineación de bandas: S2 (5% Ti),constantes de SCAPS,-0.042622,-0.10634,0.0092332
+Hamrouni et al.,Capa de transporte de huecos: PEDOT:PSS,constantes de SCAPS,-1.5107,-0.10687,0.090135
+Hamrouni et al.,Capa de transporte de huecos: Cu2O,constantes de SCAPS,-0.10629,-0.10583,-0.0082997
+Hamrouni et al.,Capa de transporte de huecos: NiOx,constantes de SCAPS,-0.1099,-0.10715,-0.0010436
+Hamrouni et al.,Capa de transporte de huecos: Spiro-OMeTAD,constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 500 nm",constantes de SCAPS,-0.032608,-0.10455,0.001075
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 600 nm",constantes de SCAPS,-0.10617,-0.12433,0.0018999
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 700 nm",constantes de SCAPS,-0.070178,-0.142,0.0067872
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 800 nm",constantes de SCAPS,-0.066468,-0.15735,0.012893
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 900 nm",constantes de SCAPS,-0.042684,-0.17426,0.0094125
+Hamrouni et al.,"Espesores: ventana 20 nm, absorbedor 1000 nm",constantes de SCAPS,-0.14404,-0.1861,0.0064649
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 500 nm",constantes de SCAPS,-0.045998,-0.10723,0.0019149
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 600 nm",constantes de SCAPS,-0.11955,-0.12189,0.002908
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 700 nm",constantes de SCAPS,-0.083573,-0.13962,0.0079184
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 800 nm",constantes de SCAPS,-0.079907,-0.15501,0.014118
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 900 nm",constantes de SCAPS,-0.056175,-0.17194,0.00071298
+Hamrouni et al.,"Espesores: ventana 35 nm, absorbedor 1000 nm",constantes de SCAPS,-0.15758,-0.18847,0.0078287
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 500 nm",constantes de SCAPS,-0.058796,-0.10805,0.0027341
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 600 nm",constantes de SCAPS,-0.032299,-0.12268,0.0038784
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 700 nm",constantes de SCAPS,-0.096329,-0.14037,0.0089999
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 800 nm",constantes de SCAPS,-0.09269,-0.15574,0.015285
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 900 nm",constantes de SCAPS,-0.068996,-0.17265,0.0019485
+Hamrouni et al.,"Espesores: ventana 50 nm, absorbedor 1000 nm",constantes de SCAPS,-0.070446,-0.18916,0.0091224
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 500 nm",constantes de SCAPS,-0.071148,-0.10775,0.0035333
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 600 nm",constantes de SCAPS,-0.044608,-0.12238,0.0048213
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 700 nm",constantes de SCAPS,-0.10864,-0.14008,0.010049
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 800 nm",constantes de SCAPS,-0.10503,-0.15544,0.0064148
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 900 nm",constantes de SCAPS,-0.081369,-0.17234,0.0031439
+Hamrouni et al.,"Espesores: ventana 65 nm, absorbedor 1000 nm",constantes de SCAPS,-0.08286,-0.18884,0.010373
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 500 nm",constantes de SCAPS,-0.083137,-0.10654,0.004313
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 600 nm",constantes de SCAPS,-0.056555,-0.1212,0.0057394
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 700 nm",constantes de SCAPS,-0.12059,-0.13892,0.011068
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 800 nm",constantes de SCAPS,-0.117,-0.15429,0.0075132
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 900 nm",constantes de SCAPS,-0.093379,-0.1712,0.0043053
+Hamrouni et al.,"Espesores: ventana 80 nm, absorbedor 1000 nm",constantes de SCAPS,-0.094909,-0.1877,0.011588
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 500 nm",constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 600 nm",constantes de SCAPS,-0.064337,-0.125,0.0063382
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 700 nm",constantes de SCAPS,-0.028374,-0.13771,0.0017335
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 800 nm",constantes de SCAPS,-0.1248,-0.1579,0.0082291
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 900 nm",constantes de SCAPS,-0.1012,-0.17002,0.0050622
+Hamrouni et al.,"Espesores: ventana 90 nm, absorbedor 1000 nm",constantes de SCAPS,-0.10276,-0.18652,0.01238
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 500 nm",constantes de SCAPS,-0.1024,-0.10271,0.0055698
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 600 nm",constantes de SCAPS,-0.075754,-0.12253,0.0072175
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 700 nm",constantes de SCAPS,-0.039794,-0.14019,0.0027095
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 800 nm",constantes de SCAPS,-0.13625,-0.15552,0.0092796
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 900 nm",constantes de SCAPS,-0.11268,-0.17239,0.0061728
+Hamrouni et al.,"Espesores: ventana 105 nm, absorbedor 1000 nm",constantes de SCAPS,-0.11427,-0.18418,0.013542
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 500 nm",constantes de SCAPS,-0.013571,-0.10464,0.0062993
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 600 nm",constantes de SCAPS,-0.086881,-0.12438,0.0080748
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 700 nm",constantes de SCAPS,-0.050923,-0.14198,0.003661
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 800 nm",constantes de SCAPS,-0.047397,-0.15726,0.010304
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 900 nm",constantes de SCAPS,-0.12386,-0.16936,0.0072551
+Hamrouni et al.,"Espesores: ventana 120 nm, absorbedor 1000 nm",constantes de SCAPS,-0.12549,-0.18584,0.0046735
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.2, sigma = 1e-16",constantes de SCAPS,-0.039713,-0.10777,0.00024331
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.2, sigma = 1e-15",constantes de SCAPS,-0.077868,-0.10779,-0.0016845
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.2, sigma = 1e-14",constantes de SCAPS,0.0061701,-0.10807,0.0045223
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.4, sigma = 1e-16",constantes de SCAPS,-0.10704,-0.10788,0.0045313
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.4, sigma = 1e-15",constantes de SCAPS,-0.050407,-0.10368,0.011013
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.4, sigma = 1e-14",constantes de SCAPS,-0.071432,-0.1034,0.0051022
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.6, sigma = 1e-16",constantes de SCAPS,-0.10713,-0.10795,0.0044541
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.6, sigma = 1e-15",constantes de SCAPS,-0.051265,-0.10438,0.010267
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.6, sigma = 1e-14",constantes de SCAPS,-0.08088,-0.10519,0.009694
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.8, sigma = 1e-16",constantes de SCAPS,-0.10713,-0.10795,0.0044541
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.8, sigma = 1e-15",constantes de SCAPS,-0.051265,-0.10438,0.010267
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+13, Et = 0.8, sigma = 1e-14",constantes de SCAPS,-0.080884,-0.1052,0.0096944
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.2, sigma = 1e-16",constantes de SCAPS,-0.077868,-0.10779,-0.0016845
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.2, sigma = 1e-15",constantes de SCAPS,0.0061701,-0.10807,0.0045223
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.2, sigma = 1e-14",constantes de SCAPS,-0.021222,-0.10565,0.0089801
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.4, sigma = 1e-16",constantes de SCAPS,-0.050407,-0.10368,0.011013
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.4, sigma = 1e-15",constantes de SCAPS,-0.071432,-0.1034,0.0051022
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.4, sigma = 1e-14",constantes de SCAPS,-0.099627,-0.10563,0.0012199
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.6, sigma = 1e-16",constantes de SCAPS,-0.051265,-0.10438,0.010267
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.6, sigma = 1e-15",constantes de SCAPS,-0.08088,-0.10519,0.009694
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.6, sigma = 1e-14",constantes de SCAPS,-0.090064,-0.10261,0.0068677
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.8, sigma = 1e-16",constantes de SCAPS,-0.051265,-0.10438,0.010267
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.8, sigma = 1e-15",constantes de SCAPS,-0.080884,-0.1052,0.0096944
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+14, Et = 0.8, sigma = 1e-14",constantes de SCAPS,-0.090104,-0.10267,0.006887
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.2, sigma = 1e-16",constantes de SCAPS,-0.043439,-0.10792,-0.0010398
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.2, sigma = 1e-15",constantes de SCAPS,-0.022822,-0.1041,0.00074674
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.2, sigma = 1e-14",constantes de SCAPS,-0.073691,-0.10761,8.1149e-05
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.4, sigma = 1e-16",constantes de SCAPS,-0.080713,-0.10819,0.0073631
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.4, sigma = 1e-15",constantes de SCAPS,-0.040194,-0.10674,0.0067369
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.4, sigma = 1e-14",constantes de SCAPS,-0.038277,-0.09918,0.0081208
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.6, sigma = 1e-16",constantes de SCAPS,-0.085216,-0.10648,0.0041589
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.6, sigma = 1e-15",constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.6, sigma = 1e-14",constantes de SCAPS,-0.1246,-0.10168,0.00050294
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.8, sigma = 1e-16",constantes de SCAPS,-0.085218,-0.10648,0.0041588
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.8, sigma = 1e-15",constantes de SCAPS,-0.090969,-0.1053,0.0048298
+Hamrouni et al.,"Defectos del absorbedor: Nt = 5e+14, Et = 0.8, sigma = 1e-14",constantes de SCAPS,-0.12472,-0.10202,0.00061295
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.2, sigma = 1e-16",constantes de SCAPS,-0.047631,-0.10838,0.0042141
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.2, sigma = 1e-15",constantes de SCAPS,-0.1153,-0.10354,0.0032787
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.2, sigma = 1e-14",constantes de SCAPS,-0.029526,-0.10706,0.0065742
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.4, sigma = 1e-16",constantes de SCAPS,-0.053392,-0.10424,0.006278
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.4, sigma = 1e-15",constantes de SCAPS,-0.077893,-0.10318,0.0027735
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.4, sigma = 1e-14",constantes de SCAPS,-0.13439,-0.085339,0.019784
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.6, sigma = 1e-16",constantes de SCAPS,-0.073445,-0.10783,-0.0019115
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.6, sigma = 1e-15",constantes de SCAPS,-0.027059,-0.10202,-0.0033912
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.6, sigma = 1e-14",constantes de SCAPS,-0.10775,-0.084644,0.0062813
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.8, sigma = 1e-16",constantes de SCAPS,-0.073454,-0.10784,-0.0019097
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.8, sigma = 1e-15",constantes de SCAPS,-0.027125,-0.10215,-0.0033484
+Hamrouni et al.,"Defectos del absorbedor: Nt = 2e+15, Et = 0.8, sigma = 1e-14",constantes de SCAPS,-0.10815,-0.080573,0.0066383
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.2, sigma = 1e-16",constantes de SCAPS,-0.021222,-0.10565,0.0089801
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.2, sigma = 1e-15",constantes de SCAPS,-0.041009,-0.10745,0.0061235
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.2, sigma = 1e-14",constantes de SCAPS,-0.021961,-0.10677,0.019731
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.4, sigma = 1e-16",constantes de SCAPS,-0.099627,-0.10563,0.0012199
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.4, sigma = 1e-15",constantes de SCAPS,-0.036482,-0.098591,0.0080175
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.4, sigma = 1e-14",constantes de SCAPS,-0.16851,-0.026501,0.020693
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.6, sigma = 1e-16",constantes de SCAPS,-0.090064,-0.10261,0.0068677
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.6, sigma = 1e-15",constantes de SCAPS,-0.12394,-0.095519,0.0048328
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.6, sigma = 1e-14",constantes de SCAPS,-0.15884,-0.0042573,0.0025174
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.8, sigma = 1e-16",constantes de SCAPS,-0.090104,-0.10267,0.006887
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.8, sigma = 1e-15",constantes de SCAPS,-0.12416,-0.096186,0.0050398
+Hamrouni et al.,"Defectos del absorbedor: Nt = 1e+16, Et = 0.8, sigma = 1e-14",constantes de SCAPS,-0.16103,-0.0046972,0.003081
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 500",constantes de SCAPS,-0.096152,-0.10735,-0.0068987
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 800",constantes de SCAPS,-0.051779,-0.1066,-0.0044989
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 1150",constantes de SCAPS,-0.090947,-0.10622,-0.00016022
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 1500",constantes de SCAPS,-0.079261,-0.10602,-0.0043329
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10575,-0.0042772
+Hamrouni et al.,"Resistencias externas: Rs = 0.01, Rsh = 5000",constantes de SCAPS,-0.091306,-0.10555,0.0018739
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 500",constantes de SCAPS,-0.096152,-0.1062,-0.010685
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 800",constantes de SCAPS,-0.051779,-0.10353,-0.0060049
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 1150",constantes de SCAPS,-0.090947,-0.1039,-0.0022786
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 1500",constantes de SCAPS,-0.079261,-0.10476,-0.0021819
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10645,-2.7255e-07
+Hamrouni et al.,"Resistencias externas: Rs = 1.5, Rsh = 5000",constantes de SCAPS,-0.091306,-0.1077,-0.00086167
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 500",constantes de SCAPS,-0.096152,-0.10663,0.0030586
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 800",constantes de SCAPS,-0.051779,-0.10733,-0.00097252
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 1150",constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 1500",constantes de SCAPS,-0.079261,-0.1075,-0.0010713
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10299,0.0062363
+Hamrouni et al.,"Resistencias externas: Rs = 3.5, Rsh = 5000",constantes de SCAPS,-0.091306,-0.106,0.0078359
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 500",constantes de SCAPS,-0.096152,-0.10459,-0.0028563
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 800",constantes de SCAPS,-0.051779,-0.10571,0.011307
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 1150",constantes de SCAPS,-0.090947,-0.10415,0.0062825
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 1500",constantes de SCAPS,-0.079261,-0.10325,0.016625
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10565,0.0054548
+Hamrouni et al.,"Resistencias externas: Rs = 6, Rsh = 5000",constantes de SCAPS,-0.091306,-0.10581,0.0016355
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 500",constantes de SCAPS,-0.096152,-0.10611,0.0089904
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 800",constantes de SCAPS,-0.051779,-0.10471,0.021923
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 1150",constantes de SCAPS,-0.090947,-0.1075,0.031368
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 1500",constantes de SCAPS,-0.079261,-0.10278,0.010966
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10455,0.012564
+Hamrouni et al.,"Resistencias externas: Rs = 12, Rsh = 5000",constantes de SCAPS,-0.091306,-0.10585,0.01539
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 500",constantes de SCAPS,-0.096152,-0.10379,0.011082
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 800",constantes de SCAPS,-0.051779,-0.10446,0.028164
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 1150",constantes de SCAPS,-0.090947,-0.10484,0.048603
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 1500",constantes de SCAPS,-0.079261,-0.10754,0.00035875
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10683,0.01071
+Hamrouni et al.,"Resistencias externas: Rs = 20, Rsh = 5000",constantes de SCAPS,-0.091306,-0.10266,0.0059205
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 500",constantes de SCAPS,-0.096152,-0.10707,-0.030015
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 800",constantes de SCAPS,-0.051779,-0.10257,0.019836
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 1150",constantes de SCAPS,-0.090947,-0.10413,0.084949
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 1500",constantes de SCAPS,-0.079261,-0.10323,0.1224
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 2500",constantes de SCAPS,-0.082983,-0.10259,-0.036519
+Hamrouni et al.,"Resistencias externas: Rs = 35, Rsh = 5000",constantes de SCAPS,-0.091306,-0.10588,-0.024481
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 500",constantes de SCAPS,-0.096152,-0.097949,-0.039875
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 800",constantes de SCAPS,-0.051779,-0.087217,0.092641
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 1150",constantes de SCAPS,-0.090947,-0.08439,0.20679
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 1500",constantes de SCAPS,-0.079261,-0.081424,-0.094933
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 2500",constantes de SCAPS,-0.082983,-0.078366,-0.081184
+Hamrouni et al.,"Resistencias externas: Rs = 50, Rsh = 5000",constantes de SCAPS,-0.091306,-0.072505,-0.065496
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 450 nm",constantes de SCAPS,-0.10827,-0.098422,0.0097721
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 500 nm",constantes de SCAPS,-0.090947,-0.10527,0.004822
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 550 nm",constantes de SCAPS,-0.043139,-0.11345,0.0072746
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 600 nm",constantes de SCAPS,-0.064337,-0.125,0.0063382
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 650 nm",constantes de SCAPS,-0.057712,-0.12992,0.0013016
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 700 nm",constantes de SCAPS,-0.028374,-0.13771,0.0017335
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 750 nm",constantes de SCAPS,-0.082005,-0.1497,0.0074314
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 800 nm",constantes de SCAPS,-0.1248,-0.1579,0.0082291
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 850 nm",constantes de SCAPS,-0.062468,-0.16332,0.0040925
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 900 nm",constantes de SCAPS,-0.1012,-0.17002,0.0050622
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 950 nm",constantes de SCAPS,-0.14625,-0.17966,0.011157
+Hamrouni et al.,"Espesor del absorbedor: ventana 90 nm, absorbedor 1000 nm",constantes de SCAPS,-0.10276,-0.18652,0.01238
+Grupo de Le Corre,Capas de transporte: ref,instalado,0.60067,0.027623,0.039996
+Grupo de Le Corre,Capas de transporte: ref,constantes de SCAPS,0.070985,0.0083405,0.024115
+Grupo de Le Corre,Capas de transporte: 1,instalado,0.36885,0.027617,0.0093783
+Grupo de Le Corre,Capas de transporte: 1,constantes de SCAPS,0.10018,0.008335,-0.0045403
+Grupo de Le Corre,Capas de transporte: 2,instalado,0.28763,0.027539,0.034499
+Grupo de Le Corre,Capas de transporte: 2,constantes de SCAPS,0.01903,0.008341,0.022152
+Grupo de Le Corre,Capas de transporte: 3,instalado,1.0188,0.027783,0.026031
+Grupo de Le Corre,Capas de transporte: 3,constantes de SCAPS,0.034357,0.0084741,0.0028835
+Grupo de Le Corre,Capas de transporte: 4,instalado,0.54779,0.027617,0.029354
+Grupo de Le Corre,Capas de transporte: 4,constantes de SCAPS,0.062545,0.008335,0.013957
+Grupo de Le Corre,Capas de transporte: 5,instalado,0.51887,0.027539,0.036997
+Grupo de Le Corre,Capas de transporte: 5,constantes de SCAPS,0.035431,0.008341,0.022634
+Grupo de Le Corre,Defectos en volumen: ref,instalado,0.79436,0.028507,0.020493
+Grupo de Le Corre,Defectos en volumen: ref,constantes de SCAPS,0.0090947,0.008803,0.00028549
+Grupo de Le Corre,Defectos en volumen: 1,instalado,0.63201,0.027712,0.053508
+Grupo de Le Corre,Defectos en volumen: 1,constantes de SCAPS,0.025889,0.0083868,0.03014
+Grupo de Le Corre,Defectos en volumen: 2,instalado,0.78751,0.02847,0.021477
+Grupo de Le Corre,Defectos en volumen: 2,constantes de SCAPS,0.0020478,0.008766,0.0013316
+Grupo de Le Corre,Defectos en volumen: 3,instalado,0.63535,0.027712,0.055842
+Grupo de Le Corre,Defectos en volumen: 3,constantes de SCAPS,0.028912,0.0083868,0.032468
+Grupo de Le Corre,Defectos en volumen: 4,instalado,0.78751,0.028476,0.021477
+Grupo de Le Corre,Defectos en volumen: 4,constantes de SCAPS,0.0020478,0.0087721,0.0013316
+Grupo de Le Corre,Defectos en volumen: 5,instalado,1.0066,0.035333,0.012657
+Grupo de Le Corre,Defectos en volumen: 5,constantes de SCAPS,0.033585,0.012131,0.013265
+Grupo de Le Corre,Defectos en volumen: 6,instalado,0.63872,0.027712,0.054049
+Grupo de Le Corre,Defectos en volumen: 6,constantes de SCAPS,0.03198,0.0083867,0.030667
+Grupo de Le Corre,Defectos en volumen: 7,instalado,0.58844,0.027669,0.023261
+Grupo de Le Corre,Defectos en volumen: 7,constantes de SCAPS,0.085518,0.008371,0.010628
+Grupo de Le Corre,Defectos en volumen: 8,instalado,0.77907,0.024248,0.012756
+Grupo de Le Corre,Defectos en volumen: 8,constantes de SCAPS,0.0046062,0.0086825,0.00079575
+Grupo de Le Corre,Defectos en volumen: 9,instalado,0.58892,0.027667,0.023302
+Grupo de Le Corre,Defectos en volumen: 9,constantes de SCAPS,0.085955,0.0083693,0.010739
+Grupo de Le Corre,Defectos en volumen: 10,instalado,0.67089,0.028142,-0.020179
+Grupo de Le Corre,Defectos en volumen: 10,constantes de SCAPS,0.065113,0.0086851,-0.00024281
+Grupo de Le Corre,Defectos en volumen: 11,instalado,0.66155,0.028077,0.00095248
+Grupo de Le Corre,Defectos en volumen: 11,constantes de SCAPS,0.056113,0.0086442,0.0022061
+Grupo de Le Corre,Defectos de interfaz: ref,instalado,0.68812,0.02879,0.012086
+Grupo de Le Corre,Defectos de interfaz: ref,constantes de SCAPS,0.1333,0.0093574,-0.0036359
+Grupo de Le Corre,Defectos de interfaz: 1,instalado,0.56693,0.027742,0.0088274
+Grupo de Le Corre,Defectos de interfaz: 1,constantes de SCAPS,0.11579,0.0084439,-0.0071339
+Grupo de Le Corre,Defectos de interfaz: 2,instalado,0.68841,0.028792,0.009478
+Grupo de Le Corre,Defectos de interfaz: 2,constantes de SCAPS,0.13342,0.009359,-0.0062118
+Grupo de Le Corre,Defectos de interfaz: 3,instalado,0.53816,0.028213,0.05204
+Grupo de Le Corre,Defectos de interfaz: 3,constantes de SCAPS,0.015377,0.0088547,0.035949
+Grupo de Le Corre,Defectos de interfaz: 4,instalado,0.6883,0.028791,0.010597
+Grupo de Le Corre,Defectos de interfaz: 4,constantes de SCAPS,0.13339,0.0093582,-0.0051083
+Grupo de Le Corre,Defectos de interfaz: 5,instalado,0.79065,0.037503,0.038092
+Grupo de Le Corre,Defectos de interfaz: 5,constantes de SCAPS,0.13013,0.016954,0.025986
+Grupo de Le Corre,Defectos de interfaz: 6,instalado,0.68736,0.02879,0.01207
+Grupo de Le Corre,Defectos de interfaz: 6,constantes de SCAPS,0.13254,0.0093574,-0.0036519
+Grupo de Le Corre,Defectos de interfaz: 7,instalado,0.59068,0.028205,0.051612
+Grupo de Le Corre,Defectos de interfaz: 7,constantes de SCAPS,0.065868,0.0088633,0.036689
+Grupo de Le Corre,Defectos de interfaz: 8,instalado,0.68844,0.028791,0.0094444
+Grupo de Le Corre,Defectos de interfaz: 8,constantes de SCAPS,0.13349,0.0093585,-0.0062439
+Grupo de Le Corre,Defectos de interfaz: 9,instalado,0.59068,0.028205,0.051611
+Grupo de Le Corre,Defectos de interfaz: 9,constantes de SCAPS,0.065865,0.0088634,0.036689
+Grupo de Le Corre,Defectos de interfaz: 10,instalado,0.83741,0.029743,0.033727
+Grupo de Le Corre,Defectos de interfaz: 10,constantes de SCAPS,0.10623,0.010116,0.016597
+Grupo de Le Corre,Defectos de interfaz: 11,instalado,0.85531,0.027984,0.023174
+Grupo de Le Corre,Defectos de interfaz: 11,constantes de SCAPS,0.10336,0.0086422,0.0032441
+Grupo de Le Corre,"Una capa, contactos metálicos: ref",instalado,0.78372,0.048294,0.018648
+Grupo de Le Corre,"Una capa, contactos metálicos: ref",constantes de SCAPS,-0.0029234,7.1804e-05,0.00022231
+Grupo de Le Corre,"Una capa, contactos metálicos: 1",instalado,0.78985,0.048295,0.018185
+Grupo de Le Corre,"Una capa, contactos metálicos: 1",constantes de SCAPS,0.0030245,7.1635e-05,-0.00024067
+Grupo de Le Corre,"Una capa, contactos metálicos: 2",instalado,0.46483,0.048141,0.010187
+Grupo de Le Corre,"Una capa, contactos metálicos: 2",constantes de SCAPS,-0.0070547,-0.00026284,-0.0027252
+Grupo de Le Corre,"Una capa, contactos metálicos: 3",instalado,0.82062,0.048264,0.0083819
+Grupo de Le Corre,"Una capa, contactos metálicos: 3",constantes de SCAPS,0.070272,-5.4872e-05,-0.0062953
+Grupo de Le Corre,"Una capa, contactos metálicos: 4",instalado,0.89981,0.11424,0.013924
+Grupo de Le Corre,"Una capa, contactos metálicos: 4",constantes de SCAPS,0.079855,-0.0022963,-0.0030803
+Grupo de Le Corre,"Una capa, contactos metálicos: 5",instalado,0.7586,0.052539,-0.0074956
+Grupo de Le Corre,"Una capa, contactos metálicos: 5",constantes de SCAPS,0.011961,-0.00012826,1.2312e-05
+Grupo de Le Corre,"Una capa, contactos metálicos: 6",instalado,0.8305,0.049327,0.023706
+Grupo de Le Corre,"Una capa, contactos metálicos: 6",constantes de SCAPS,0.044202,0.00026096,-0.0038355
+Patel,examples_scaps_02_graded_pin_exptail,instalado,1.3273,1.3687,-0.010107
+Patel,examples_scaps_02_graded_pin_exptail,constantes de SCAPS,0.38354,-0.019507,-0.03023

@@ -1,0 +1,71 @@
+% !TEX root = ../main.tex
+\section{Introducción}\label{sec:intro}
+
+Una celda solar es una pila de capas delgadas. Cada capa tiene una función: absorber la luz, dejar pasar los electrones o dejar pasar los
+huecos. En el laboratorio se mide lo que sale por los contactos, sobre todo la curva de corriente contra voltaje. Lo que pasa adentro no se
+ve directamente: dónde se pierden los portadores, qué barrera los frena o qué interfaz limita el voltaje.
+
+Un simulador de dispositivos calcula ese interior. A partir de las propiedades de cada capa resuelve las ecuaciones de los semiconductores y
+predice tanto la curva medible como los perfiles internos. Sirve para entender una medida, para saber qué parámetro importa y para comparar
+diseños antes de fabricarlos. No reemplaza al experimento: responde qué pasaría \emph{si} los materiales fueran como se describieron.
+
+SIM1D hace ese cálculo en una dimensión, la dirección en que se apilan las capas. Sigue el mismo enfoque de SCAPS-1D
+\cite{burgelman2000,burgelman2013}, un programa de la Universidad de Gante que se usa mucho en la literatura de celdas de película delgada, y
+de otros simuladores como wxAMPS \cite{liu2012}, PC1D \cite{clugston1997}, Sesame \cite{gaury2019} y SIMsalabim \cite{koopmans2022}. Es un
+programa independiente: no contiene código de ninguno de ellos, y cualquiera puede leerlo, usarlo y modificarlo.
+
+\subsection{Qué calcula}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.45\linewidth}L@{}}
+\toprule
+\textbf{Se le entrega} & \textbf{Calcula} \\
+\midrule
+Las capas, en orden: espesor, gap, afinidad, permitividad, dopaje, movilidades, recombinación, defectos y absorción &
+Curva J-V con luz y a oscuras; voltaje de circuito abierto, corriente de cortocircuito, factor de forma y eficiencia \\
+Los defectos de cada interfaz y los dos contactos & Eficiencia cuántica externa (EQE) y luz absorbida \\
+La temperatura, la luz y los barridos & Para cada voltaje: diagrama de bandas, densidades de portadores, campo, corrientes, generación y
+recombinación \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Todo se resuelve en estado estacionario. Esta versión \textbf{no} incluye túnel, composición gradual, medidas de capacitancia, interferencia
+óptica, defectos distribuidos en energía, estadística de Fermi-Dirac ni resistencias externas. La sección~\ref{sec:limites} explica qué
+implica cada ausencia y cómo suplir algunas.
+
+\subsection{Cómo leer este documento}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}Ll@{}}
+\toprule
+\textbf{Si quiere\dots} & \textbf{Vaya a} \\
+\midrule
+Instalar el programa y ver una primera curva & Sección~\ref{sec:instalacion} \\
+Manejar la ventana & Sección~\ref{sec:interfaz} \\
+Hacer barridos y automatizar cálculos & Sección~\ref{sec:python} \\
+Saber qué significa cada parámetro y en qué unidades va & Sección~\ref{sec:parametros} \\
+Entender la física & Sección~\ref{sec:fisica} \\
+Entender cómo se resuelven las ecuaciones & Sección~\ref{sec:numerico} \\
+Leer o modificar el código & Sección~\ref{sec:codigo} \\
+Ver qué se puede estudiar & Sección~\ref{sec:ejemplos} \\
+Saber cuánto confiar en los resultados & Secciones~\ref{sec:validacion} y~\ref{sec:limites} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Las secciones se pueden leer por separado. Quien solo quiera usar el programa puede detenerse en la~\ref{sec:parametros}.
+
+\subsection{Convenciones}\label{sec:convenciones}
+
+\begin{itemize}
+\item \textbf{Unidades.} Las habituales en semiconductores: longitudes en cm, energías en eV, densidades en $\cmcub$ y movilidades en
+$\mathrm{cm^2/(V\,s)}$. La única excepción es el espesor de las capas, que se escribe en \um.
+\item \textbf{Signos.} Un voltaje positivo es polarización directa. La corriente del diodo es positiva y la fotocorriente, negativa: una
+celda entrega potencia donde $V>0$ y $J<0$. El valor de $\Jsc$ se informa sin signo.
+\item \textbf{Izquierda y derecha.} Las capas se numeran de izquierda a derecha y $x$ crece en ese sentido.
+\item \textbf{Punto decimal.} Se usa punto, igual que en el programa. Los campos de la ventana también aceptan coma.
+\item \textbf{Gap.} Es la banda prohibida, $\Eg$. Se usa la palabra corta porque es la que aparece en la ventana.
+\end{itemize}

@@ -1,0 +1,160 @@
+<h1 align="center">SIM1D</h1>
+
+<p align="center">
+<b>Simulador de celdas solares en una dimensión</b><br>
+Describa una celda capa por capa y obtenga su curva J-V, su eficiencia y lo que ocurre adentro.
+</p>
+
+<p align="center">
+<a href="docs/SIM1D_documentacion.pdf"><b>Documentación (PDF)</b></a> ·
+<a href="#instalar">Instalar</a> ·
+<a href="#usar">Usar</a> ·
+<a href="#validación">Validación</a> ·
+<a href="#citar">Citar</a>
+</p>
+
+![Ventana de SIM1D con una celda de perovskita](docs/latex/capturas/ventana_bandas.png)
+
+SIM1D resuelve la ecuación de Poisson y las de continuidad de electrones y huecos en una pila de semiconductores, con
+el mismo enfoque de SCAPS-1D. Es libre, funciona en Windows, Linux y macOS, y se puede leer y modificar. El cálculo está en C++17,
+sin dependencias; la interfaz y las gráficas, en Python.
+
+**Calcula**
+
+- la curva J-V con luz y a oscuras, con Voc, Jsc, factor de forma y eficiencia;
+- la eficiencia cuántica externa (EQE);
+- a cada voltaje, el diagrama de bandas, los portadores, el campo, las corrientes, la generación y la recombinación.
+
+**Incluye** recombinación por defectos (con su carga), radiativa y Auger; heterouniones con emisión termoiónica; defectos de interfaz;
+contactos de banda plana o con barrera; y el espectro AM1.5G de la norma ASTM G173.
+
+*In English: SIM1D is an open-source 1D solar cell simulator (drift-diffusion, similar in scope to SCAPS-1D) with a C++ core and a Python GUI.
+The interface and the documentation are in Spanish.*
+
+## Instalar
+
+Se necesitan Python 3.10 o superior y un compilador de C++, que se usa una sola vez. Lo demás se descarga solo.
+
+### Windows
+
+1. Instale Python con el **Python install manager** de [python.org/downloads](https://www.python.org/downloads/).
+2. Instale las [Build Tools de Visual Studio](https://visualstudio.microsoft.com/visual-cpp-build-tools/) y marque
+   **Desarrollo para el escritorio con C++**.
+3. En PowerShell, línea por línea:
+
+```powershell
+py -m venv sim1d-env
+.\sim1d-env\Scripts\python -m pip install https://github.com/togomezz1/SIM1D/archive/main.zip
+.\sim1d-env\Scripts\sim1d
+```
+
+### Linux
+
+En Ubuntu y Debian (en Fedora: `sudo dnf install python3-devel gcc-c++ xcb-util-cursor`):
+
+```bash
+sudo apt install python3-venv python3-dev g++ libxcb-cursor0
+python3 -m venv ~/sim1d-env
+~/sim1d-env/bin/pip install https://github.com/togomezz1/SIM1D/archive/main.zip
+~/sim1d-env/bin/sim1d
+```
+
+### macOS
+
+Instale Python desde [python.org/downloads](https://www.python.org/downloads/) (el que trae macOS es muy viejo) y luego:
+
+```bash
+xcode-select --install
+python3 -m venv ~/sim1d-env
+~/sim1d-env/bin/pip install https://github.com/togomezz1/SIM1D/archive/main.zip
+~/sim1d-env/bin/sim1d
+```
+
+En los tres sistemas, la última línea abre la ventana y es la única que hace falta de ahí en adelante. Para desinstalar, borre la carpeta `sim1d-env`.
+Los errores más comunes y su solución están en la sección 2.6 de la [documentación](docs/SIM1D_documentacion.pdf).
+
+> SIM1D se desarrolló y se probó en macOS con Apple Silicon. El núcleo da los mismos resultados compilado para Intel/AMD y con GCC, pero la
+> instalación completa en Windows y Linux todavía no se ha probado.
+
+## Usar
+
+La ventana abre con una celda de silicio cargada: pulse **Simular** y debe obtener 19.86 % de eficiencia. En **Ejemplos** hay otros tres
+dispositivos: CdS/CdTe, perovskita y una unión p-n.
+
+También se puede usar desde Python, por ejemplo para barrer un parámetro:
+
+```python
+from sim1d import load_example, run
+
+celda, condiciones = load_example("perovskita_nip")
+for espesor in (0.2, 0.4, 0.6, 0.8):
+    celda.layers[1].thickness_um = espesor
+    m = run(celda, condiciones).metrics
+    print(f"{espesor} µm: Voc = {m.Voc:.3f} V, Jsc = {m.Jsc:.2f} mA/cm2, eficiencia = {m.eta:.2f} %")
+```
+
+## Validación
+
+SIM1D se comparó con 34 fórmulas exactas, con una segunda solución independiente de las mismas ecuaciones, con [Sesame](https://github.com/usnistgov/sesame)
+(NIST), con diez artículos y con 214 celdas calculadas en SCAPS-1D, leídas de sus archivos originales:
+
+| Mayor diferencia con SCAPS-1D | Voc | Jsc | FF |
+|---|---|---|---|
+| Tal como se instala | 1.3 mV | 1.4 % | 0.2 puntos |
+| Con el kT y el espectro solar de SCAPS | 0.4 mV (1.5 mV en una celda con túnel) | 0.2 % | 0.2 puntos |
+
+SCAPS usa kT = 0.0259 eV a 300 K (el valor correcto es 0.02585) y un espectro más viejo. SIM1D no los copia, y por eso su Voc sale cerca de 1 mV más
+alto y su corriente puede diferir hasta 3 % según el gap.
+
+![Curvas J-V y EQE de SCAPS-1D (puntos) y de SIM1D (líneas) en cuatro celdas](validation/scaps_vs_sim1d.png)
+
+El detalle, incluido lo que no coincide, está en [validation/README.md](validation/README.md) y en la sección 10 de la documentación.
+
+## Lo que no incluye
+
+Túnel, composición gradual, resistencias externas en la ventana, C-V y C-f, óptica con interferencia, defectos distribuidos en energía,
+estadística de Fermi-Dirac ni defectos metaestables. La sección 11 de la documentación explica qué implica cada ausencia y cómo suplir algunas.
+
+No hay un número máximo de capas. Una simulación completa tarda menos de un segundo con 7 capas y de 5 a 9 s con 100 (medido en un Mac con Apple Silicon).
+
+## Documentación
+
+[**SIM1D_documentacion.pdf**](docs/SIM1D_documentacion.pdf) reúne la instalación, el manual, la teoría física, los métodos numéricos, la explicación del
+código, seis ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
+[SIM1D_overleaf.zip](docs/SIM1D_overleaf.zip) se puede subir directamente a Overleaf.
+
+## Organización
+
+| Carpeta | Contenido |
+|---|---|
+| [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
+| [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
+| [`tests/`](tests) | 118 pruebas automáticas |
+| [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros métodos, con sus datos |
+| [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
+
+Para modificar el programa:
+
+```bash
+git clone https://github.com/togomezz1/SIM1D
+cd SIM1D
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
+```
+
+Los cambios en Python valen de inmediato; si cambia el C++, repita la instalación. La sección 8.5 de la documentación muestra cómo agregar un mecanismo
+físico. Los errores y las propuestas se reciben en [Issues](https://github.com/togomezz1/SIM1D/issues).
+
+## Citar
+
+> T. Gómez Zuleta, *SIM1D: simulador de celdas solares en una dimensión*, versión 0.1.0, 2026. https://github.com/togomezz1/SIM1D
+
+GitHub da la cita en otros formatos con el botón *Cite this repository*. SIM1D forma parte del trabajo de grado en Física de Tomás Gómez Zuleta en la
+Universidad de Antioquia.
+
+## Licencia y datos
+
+El programa tiene licencia [MIT](LICENSE). Los datos de `validation/data/hamrouni_2026/` son de R. Hamrouni y otros, con licencia CC BY 4.0 y su
+[propia atribución](validation/data/hamrouni_2026/ATTRIBUTION.md). El espectro solar viene de la norma ASTM G173 (SMARTS, NREL) y la absorción del silicio, de Green y
+Keevers, *Prog. Photovolt.* 3, 189 (1995). Las demás fuentes están citadas en la documentación.

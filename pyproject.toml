@@ -1,0 +1,33 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "sim1d"
+version = "0.1.0"
+description = "Simulador 1D de celdas solares: Poisson y deriva-difusión, con interfaz gráfica"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Tomás Gómez Zuleta" }]
+keywords = ["solar cells", "photovoltaics", "semiconductors", "drift-diffusion", "SCAPS-1D"]
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.24", "matplotlib>=3.7", "PySide6>=6.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "scipy>=1.10"]
+
+[project.urls]
+Repositorio = "https://github.com/togomezz1/SIM1D"
+"Documentación" = "https://github.com/togomezz1/SIM1D/blob/main/docs/SIM1D_documentacion.pdf"
+
+[project.gui-scripts]
+sim1d = "sim1d.gui.app:main"
+
+[tool.scikit-build]
+minimum-version = "0.10"
+wheel.packages = ["src/sim1d"]
+build-dir = "build/{wheel_tag}"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["validation"]

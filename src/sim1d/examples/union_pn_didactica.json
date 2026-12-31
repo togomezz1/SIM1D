@@ -1,0 +1,84 @@
+{
+  "sim1d": 1,
+  "device": {
+    "name": "Unión p-n de silicio",
+    "layers": [
+      {
+        "name": "p",
+        "thickness_um": 2.0,
+        "Eg": 1.12,
+        "chi": 4.05,
+        "eps": 11.7,
+        "Nc": 2.8e+19,
+        "Nv": 2.65e+19,
+        "mu_n": 1000.0,
+        "mu_p": 400.0,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 0.0,
+        "Na": 1e+17,
+        "tau_n": 1e-07,
+        "tau_p": 1e-07,
+        "B_rad": 4.7e-15,
+        "Cn_auger": 2.8e-31,
+        "Cp_auger": 9.9e-32,
+        "absorption": {
+          "model": "silicon"
+        },
+        "defects": []
+      },
+      {
+        "name": "n",
+        "thickness_um": 2.0,
+        "Eg": 1.12,
+        "chi": 4.05,
+        "eps": 11.7,
+        "Nc": 2.8e+19,
+        "Nv": 2.65e+19,
+        "mu_n": 1000.0,
+        "mu_p": 400.0,
+        "vth_n": 10000000.0,
+        "vth_p": 10000000.0,
+        "Nd": 1e+16,
+        "Na": 0.0,
+        "tau_n": 1e-07,
+        "tau_p": 1e-07,
+        "B_rad": 4.7e-15,
+        "Cn_auger": 2.8e-31,
+        "Cp_auger": 9.9e-32,
+        "absorption": {
+          "model": "silicon"
+        },
+        "defects": []
+      }
+    ],
+    "interfaces": [],
+    "left": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0
+    },
+    "right": {
+      "flat_band": true,
+      "work_function": 4.5,
+      "Sn": 10000000.0,
+      "Sp": 10000000.0
+    }
+  },
+  "conditions": {
+    "T": 300.0,
+    "illuminated": false,
+    "suns": 1.0,
+    "light_side": "left",
+    "reflectance": 0.0,
+    "v_start": -0.5,
+    "v_stop": 0.7,
+    "v_step": 0.02,
+    "compute_dark": true,
+    "compute_qe": false,
+    "wl_start": 300.0,
+    "wl_stop": 1200.0,
+    "wl_step": 10.0
+  }
+}

@@ -1,0 +1,131 @@
+% !TEX root = ../main.tex
+\section{Instalación y primera simulación}\label{sec:instalacion}
+
+Hacen falta dos cosas: Python 3.10 o superior y un compilador de C++. El compilador se usa una sola vez, durante la instalación, para
+construir el núcleo de cálculo en su propio computador. Todo lo demás (NumPy, Matplotlib, la biblioteca de ventanas y las herramientas de
+compilación) lo descarga \code{pip} automáticamente.
+
+En los tres sistemas se crea un \emph{entorno virtual}: una carpeta, aquí llamada \archivo{sim1d-env}, donde queda SIM1D con sus bibliotecas sin
+tocar el resto del sistema. Para desinstalar basta borrar esa carpeta.
+
+\subsection{Windows 10 y 11}\label{sec:windows}
+
+\begin{enumerate}
+\item \textbf{Python.} En \url{https://www.python.org/downloads/} descargue el \menu{Python install manager}, ábralo y pulse \menu{Install}. Si
+ya tiene Python 3.10 o superior, sáltese este paso.
+\item \textbf{Compilador.} Descargue las \emph{Build Tools} de Visual Studio, que son gratuitas, de
+\url{https://visualstudio.microsoft.com/visual-cpp-build-tools/}. En el instalador marque \menu{Desarrollo para el escritorio con C++}. Son
+varios gigabytes. Si ya tiene Visual Studio con esa opción, sáltese este paso.
+\item \textbf{SIM1D.} Abra PowerShell (menú Inicio, escriba \code{PowerShell}) y ejecute estas líneas, una por una:
+\end{enumerate}
+\begin{terminal}
+py -m venv sim1d-env
+.\sim1d-env\Scripts\python -m pip install https://github.com/togomezz1/SIM1D/archive/main.zip
+.\sim1d-env\Scripts\sim1d
+\end{terminal}
+La primera también instala Python si todavía no hay ninguno. La segunda tarda unos minutos. La tercera abre la ventana y es la única que hace
+falta de ahí en adelante.
+
+Los pasos 1 y 2 también se pueden hacer desde PowerShell con \code{winget}, que viene con Windows 11:
+\begin{terminal}
+winget install Python.PythonInstallManager
+winget install Microsoft.VisualStudio.2022.BuildTools --override `
+  "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+\end{terminal}
+
+\subsection{Linux}\label{sec:linux}
+
+Primero se instalan Python, el compilador y una biblioteca que necesita la ventana. En Ubuntu, Debian y derivados:
+\begin{terminal}
+sudo apt install python3-venv python3-dev g++ libxcb-cursor0
+\end{terminal}
+En Fedora:
+\begin{terminal}
+sudo dnf install python3-devel gcc-c++ xcb-util-cursor
+\end{terminal}
+Después, en cualquier distribución:
+\begin{terminal}
+python3 -m venv ~/sim1d-env
+~/sim1d-env/bin/pip install https://github.com/togomezz1/SIM1D/archive/main.zip
+~/sim1d-env/bin/sim1d
+\end{terminal}
+La última línea abre la ventana.
+
+\subsection{macOS}\label{sec:macos}
+
+El compilador viene en las herramientas de línea de comandos de Apple. En la aplicación Terminal:
+\begin{terminal}
+xcode-select --install
+\end{terminal}
+El Python que traen esas herramientas es demasiado viejo (3.9). Instale uno reciente desde \url{https://www.python.org/downloads/} y luego:
+\begin{terminal}
+python3 -m venv ~/sim1d-env
+~/sim1d-env/bin/pip install https://github.com/togomezz1/SIM1D/archive/main.zip
+~/sim1d-env/bin/sim1d
+\end{terminal}
+
+\subsection{La primera simulación}\label{sec:primera}
+
+\begin{enumerate}
+\item Al abrir, la ventana ya tiene cargada una celda de silicio. Pulse \menu{Simular}, arriba a la derecha.
+\item En cerca de un segundo aparecen los cuatro resultados principales: $\Voc=0.653$~V, $\Jsc=36.51\,\mAcm$, $\FF=83.3$~\% y
+$\eta=19.86$~\%. Si obtiene esos números, la instalación quedó bien.
+\item Pase por las pestañas \menu{Bandas}, \menu{Portadores} y \menu{EQE}. En las dos primeras, el control \menu{Punto de operación}
+cambia el voltaje al que se dibuja el interior de la celda.
+\item Elija la capa \menu{Base p}, cambie \menu{Espesor} de 180 a 20 y vuelva a simular. La corriente baja: la celda ya no
+absorbe toda la luz roja e infrarroja.
+\item Abra \menu{Ejemplos} para probar los otros tres dispositivos incluidos.
+\end{enumerate}
+
+La misma comprobación se puede hacer sin ventana, por ejemplo en un servidor. En Linux y macOS (en Windows,
+\code{.\textbackslash sim1d-env\textbackslash Scripts\textbackslash python}):
+\begin{terminal}
+~/sim1d-env/bin/python -c "
+import sim1d
+print(sim1d.run(*sim1d.load_example('silicio_homounion')).metrics)"
+\end{terminal}
+
+\subsection{Actualizar, desinstalar y desarrollar}
+
+\textbf{Actualizar} es repetir la orden de instalación con dos opciones más después de \code{install}: \code{-{}-force-reinstall -{}-no-deps}.
+
+\textbf{Desinstalar} es borrar la carpeta \archivo{sim1d-env}. Los dispositivos guardados están donde usted los haya puesto y no se borran.
+
+\textbf{Para modificar el programa} conviene tener el código en una carpeta propia:
+\begin{terminal}
+git clone https://github.com/togomezz1/SIM1D
+cd SIM1D
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/python -m pytest
+\end{terminal}
+Con \code{-e} los cambios en los archivos de Python valen de inmediato; si se cambia el C++ hay que repetir la instalación. La última línea
+corre las pruebas automáticas, que tardan cerca de un minuto. En Windows, \code{python3} es \code{py} y
+\archivo{.venv/bin} es \code{.venv\textbackslash Scripts}. Para escribir solo \code{python}, como en el resto de este documento, active el entorno:
+\code{source .venv/bin/activate}, o \code{.venv\textbackslash Scripts\textbackslash activate} en Windows.
+
+\subsection{Problemas comunes}\label{sec:problemas}
+
+{\small
+\begin{longtable}{@{}P{0.40\linewidth}P{0.54\linewidth}@{}}
+\toprule
+\textbf{Mensaje o síntoma} & \textbf{Solución} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Windows no reconoce \code{py} & Cierre PowerShell y ábralo de nuevo. Si sigue igual, repita el paso 1. \\
+\code{No CMAKE\_CXX\_COMPILER could be found} & Falta el compilador: paso 2 en Windows, \code{g++} en Linux o \code{xcode-select -{}-install} en macOS. \\
+\code{requires a different Python} & El Python instalado es anterior al 3.10. Instale uno más nuevo y cree otra vez el entorno. \\
+\code{externally-managed-environment} & Se llamó al \code{pip} del sistema y no al del entorno. Use la ruta completa, \archivo{~/sim1d-env/bin/pip}. \\
+\code{Could NOT find Python (missing: Development)} & En Linux falta el paquete \code{python3-dev} (\code{python3-devel} en Fedora). \\
+\code{Could not load the Qt platform plugin "xcb"} & En Linux falta \code{libxcb-cursor0} (\code{xcb-util-cursor} en Fedora). \\
+En un servidor sin pantalla la ventana no abre & Use SIM1D desde Python (sección~\ref{sec:python}); el cálculo no necesita pantalla. \\
+\end{longtable}
+}
+
+\begin{purplebox}[title=Dónde se ha probado]
+SIM1D se desarrolló y se probó en macOS con Apple Silicon. El núcleo da los mismos resultados compilado para Intel/AMD y con GCC, pero la
+instalación completa en Windows y Linux todavía no se ha probado. Si algo falla en su equipo, puede avisar en
+\url{https://github.com/togomezz1/SIM1D/issues}.
+\end{purplebox}

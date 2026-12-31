@@ -1,0 +1,76 @@
+% !TEX root = ../main.tex
+\section{Límites y trabajo futuro}\label{sec:limites}
+
+\subsection{Lo que no incluye}
+
+{\small
+\begin{longtable}{@{}P{0.20\linewidth}P{0.37\linewidth}P{0.37\linewidth}@{}}
+\caption{Lo que falta, qué implica y qué se puede hacer mientras tanto.}\label{tab:limites}\\
+\toprule
+\textbf{Falta} & \textbf{Qué implica} & \textbf{Qué hacer} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Falta} & \textbf{Qué implica} & \textbf{Qué hacer} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+Dos o tres dimensiones & No hay bordes de grano, texturas ni contactos que cubran solo una parte & Usar propiedades promedio de la capa \\
+Túnel & Una barrera de pocos nanómetros frena más de lo que debería. No se pueden simular uniones túnel, y por tanto tampoco una celda tándem completa & Si el contacto
+real es óhmico gracias al túnel, usar banda plana \\
+Composición gradual & Una capa cuyo gap cambia con la profundidad no se puede escribir directamente & Dividirla en escalones. En una celda tipo CIGS, 20 capas restan 0.06~\% de la
+eficiencia. Más no es mejor: con 400 se pierde 0.24~\%, porque cada interfaz frena un poco \\
+Defectos distribuidos en energía & No hay colas de banda ni distribuciones gaussianas & Poner un nivel en el centro, o varios. En las celdas de artículos, repartir la gaussiana en 25
+niveles cambió la eficiencia 0.1~\% o menos \\
+Resistencias externas & La curva no incluye la rejilla, el vidrio conductor ni los cortocircuitos & Agregarlas después, como en la sección~\ref{sec:resistencias} \\
+Capacitancia y transitorios & No hay C-V, C-f, impedancia ni histéresis & Otro programa. SIMsalabim \cite{koopmans2022}, por ejemplo, simula transitorios e iones móviles \\
+Fermi-Dirac & Con dopajes mayores que $10^{19}\,\cmcub$ las densidades son aproximadas & Desconfiar de los detalles dentro de esas capas (sección~\ref{sec:fisica}) \\
+Óptica de ondas & No hay interferencia, reflexiones internas ni atrapamiento de luz. En películas muy delgadas la corriente real puede ser distinta & Ajustar la reflectancia, o usar una
+absorción efectiva \\
+Gap que depende de $T$ y del dopaje & Solo cambian $\kT$, $N_C$, $N_V$ y las velocidades térmicas & Escribir a mano el valor de $\Eg$ para cada caso \\
+\end{longtable}
+}
+
+\subsection{Número de capas}
+
+No hay un máximo fijo; se han simulado dispositivos de 100 capas. SCAPS-1D admite 7 \cite{scapsmanual}. El costo es el tiempo, que crece en proporción (sección~\ref{sec:costo}), y que cada interfaz
+agrega una emisión termoiónica.
+
+\subsection{Si un cálculo no converge}\label{sec:noconverge}
+
+El programa avisa en qué voltaje se detuvo, y los puntos anteriores son válidos. No hace falta cambiar el paso de voltaje: ya lo reduce solo. Conviene revisar, en este orden:
+\begin{enumerate}
+\item \textbf{Unidades.} Es la causa más común. Un espesor en nanómetros o una densidad en $\mathrm{m^{-3}}$ producen dispositivos imposibles.
+\item \textbf{Barreras.} Una capa aislada por barreras de más de unos 1.5~eV casi no intercambia portadores con el resto, y su nivel queda mal definido. Mire el diagrama de bandas en equilibrio.
+\item \textbf{Contactos.} Una función de trabajo lejos de las dos bandas forma una barrera grande. Pruebe primero con banda plana.
+\item \textbf{Defectos cargados.} Densidades muy superiores al dopaje fijan el nivel de Fermi. Pruebe primero con defectos neutros.
+\end{enumerate}
+Una buena forma de encontrar el problema es quitar capas hasta que funcione y volverlas a poner de a una.
+
+\subsection{Cuánto confiar en un resultado}
+
+El error numérico es pequeño: décimas de milivoltio y centésimas de punto. El que importa es otro, el de los parámetros. En la sección~\ref{sec:val_articulos}, un solo dato mal conocido llegó a cambiar la eficiencia
+más de un 20~\%.
+
+Por eso conviene:
+\begin{itemize}
+\item reproducir primero una celda conocida, y después cambiarla;
+\item variar cada parámetro dudoso dentro de lo razonable y ver si la conclusión sigue en pie;
+\item confiar más en las tendencias que en el valor absoluto de la eficiencia;
+\item comparar con el límite de Shockley-Queisser (figura~\ref{fig:sq}), que ningún resultado debe pasar;
+\item no interpretar corrientes menores que $10^{-9}\,\mAcm$, que pueden ser solo redondeo;
+\item publicar el archivo \archivo{.json} junto con los resultados.
+\end{itemize}
+
+\subsection{Trabajo futuro}
+
+Lo que más ampliaría el uso del programa, de lo más inmediato a lo más largo:
+\begin{enumerate}
+\item Resistencias en serie y en paralelo desde la ventana.
+\item Defectos distribuidos en energía y composición gradual.
+\item Túnel intrabanda en las interfaces, y túnel en los contactos.
+\item Óptica de matriz de transferencia, que incluye la interferencia.
+\item Capacitancia. La EQE ya se calcula como una respuesta lineal (sección~\ref{sec:eqe_num}); la admitancia es el mismo problema con frecuencia.
+\end{enumerate}
+La sección~\ref{sec:extender} muestra cómo empezar. Las contribuciones son bienvenidas en el repositorio.
