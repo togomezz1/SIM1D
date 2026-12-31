@@ -117,16 +117,27 @@ double Solver::curvature(const Stored& now, double ratio) const {
 }
 
 // Cuánto usar de la fórmula de segundo orden: 1, toda; 0, nada, que es Euler hacia atrás. Es lo más que se puede sin
-// que la ocupación de un defecto salga negativa. Las minúsculas no cuentan: occupied() las recorta.
+// que pida una ocupación o una densidad negativa, que Newton no encontraría. Las que no llegan a una millonésima, del
+// total de defectos o de la densidad promedio, no cuentan: remaining() las recorta.
 double Solver::second_order(double ratio) const {
     double most = 1.0;
-    for (const auto what : {&Stored::f, &Stored::sheet}) {
+    const auto limit = [&](std::vector<double> Stored::*what, bool density) {
         const std::vector<double>&q1 = past_[0].*what, &q2 = past_[1].*what;
+        double mean = 1.0;
+        if (density) {
+            double sum = 0.0;
+            for (size_t i = 0; i < q2.size(); ++i) sum += 0.5 * iv_[i / 2].h * q2[i];
+            mean = sum / (x_.back() - x_.front());
+        }
         for (size_t i = 0; i < q1.size(); ++i) {
             const double drop = ratio * (ratio / (1 + ratio) * q2[i] - q1[i]);
-            if (drop > q1[i] && q2[i] > 1e-6) most = std::min(most, std::max(q1[i], 0.0) / drop);
+            if (drop > q1[i] && q2[i] > 1e-6 * mean) most = std::min(most, std::max(q1[i], 0.0) / drop);
         }
-    }
+    };
+    limit(&Stored::f, false);
+    limit(&Stored::sheet, false);
+    limit(&Stored::n, true);
+    limit(&Stored::p, true);
     return most;
 }
 

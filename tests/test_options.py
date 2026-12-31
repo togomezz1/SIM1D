@@ -138,6 +138,40 @@ def test_a_stricter_time_tolerance_gives_a_smaller_error():
     assert abs(voltages[0] - voltages[2]) > 30 * abs(voltages[1] - voltages[2])
 
 
+BLAND = dict(Nc=1e18, Nv=1e18, mu_n=100, mu_p=10, tau_n=1e-7, tau_p=1e-7)
+# Voltaje al que se apaga la luz, y la celda. En la primera, la ocupación del defecto cae más rápido de lo que sigue la
+# fórmula de segundo orden; en la segunda, los electrones bajan 13 órdenes de magnitud junto a un defecto con varias
+# cargas; en la tercera, caen de golpe los huecos de la capa delgada.
+EMPTYING = [
+    (0.6, [Layer("n", 0.09, Eg=1.2, chi=4.6, eps=9, Nd=2e18, trap_tunnel=True, mass_n=0.2, mass_p=0.05, defects=[Defect("acceptor", 4e15, 0.28, 3e-17, 3e-16)], **BLAND),
+           Layer("p", 0.04, Eg=2.5, chi=4.1, eps=15, Na=2e17, **BLAND)]),
+    (0.6, [Layer("n", 0.02, Eg=2.3, chi=4.0, eps=10, Nd=3e15, defects=[Defect("amphoteric", 6e15, 1.0, 6e-14, 9e-16, more=[Level(1.3, 3e-15, 2e-17)])], **BLAND),
+           Layer("p", 0.03, Eg=1.0, chi=4.3, eps=10, Na=9e16, **BLAND)]),
+    (0.2, [Layer("p", 0.65, Eg=1.2, chi=3.6, eps=6, Na=3e15, defects=[Defect("donor", 1.4e16, 0.54, 1.4e-18, 5e-17)], **BLAND),
+           Layer("tapa", 0.01, Eg=1.7, chi=4.3, eps=8, Na=2e15, trap_tunnel=True, mass_n=0.05, mass_p=0.04, **{**BLAND, "tau_p": 3e-8})]),
+]
+
+
+@pytest.mark.parametrize("V, layers", EMPTYING)
+def test_a_cell_left_in_the_dark_ends_in_its_steady_state(V, layers):
+    core = Device("", layers).to_core(300.0)
+
+    def at_work(light):
+        s = _core.Solver(core)
+        s.solve_equilibrium()
+        layer, left, right = map(np.asarray, s.half_boxes())
+        s.set_generation(np.where(layer < 0, 0.0, light * (right - left)))
+        for step in np.arange(0.0, V + 0.1, 0.2):
+            s.solve(step)
+        return s
+
+    s, dark = at_work(1e21), at_work(0.0)
+    s.set_dark()
+    for t in (1e-9, 1e-7, 1e-5, 1e8):
+        s.evolve(t, V)
+    assert s.current() == pytest.approx(dark.current(), rel=1e-7, abs=0)
+
+
 def everything():
     graded = Layer("gradual", 1.0, grading=Grading([[0, 0.2], [0.4, 0.0], [1, 1]], {"Eg": 1.5, "Nc": 1e18}, {"Eg": 0.1}, {"model": "material", "name": "GaAs"}),
                    defects=[Defect("donor", 1e15, 0.3, distribution="gauss", width=0.05, Nt_end=1e16)], varshni_a=4.73e-4, varshni_b=636, bgn_energy=6.92e-3)

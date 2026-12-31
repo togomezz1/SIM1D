@@ -194,7 +194,7 @@ private:
     template <class S>
     S history(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const;
     template <class S>
-    S occupied(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const;
+    S remaining(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const;
     template <class S, class Sink>
     void assemble(Sink& out, const TimeRule<S>& rule, const TimeRule<S>& ion_rule) const;
     template <class S, class Sink>

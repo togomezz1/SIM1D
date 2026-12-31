@@ -41,12 +41,11 @@ S Solver::history(const TimeRule<S>& rule, std::vector<double> Stored::*what, si
     return rule.c == S{} ? last : last + rule.c * (past_[1].*what)[i];
 }
 
-// Lo mismo para la ocupación de un defecto. Es la parte que ya tenía, con signo menos, y no puede pasar de cero. Con
-// la fórmula de segundo orden pasaría si venía cayendo muy rápido: la ocupación saldría negativa y, donde casi no hay
-// portadores, el defecto capturaría más de los que hay. Al recortarla se pierde carga en la misma proporción, por eso
-// solo se recortan ocupaciones minúsculas; de las demás se encarga second_order().
+// Lo mismo para una densidad o una ocupación. Es lo que ya había, con signo menos, y no puede pasar de cero. Con la
+// fórmula de segundo orden pasaría si venía cayendo muy rápido, y pediría un valor negativo. Al recortarla se pierde
+// carga en la misma proporción: por eso solo llegan aquí valores despreciables, y de los demás se encarga second_order().
 template <class S>
-S Solver::occupied(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const {
+S Solver::remaining(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const {
     const S past = history(rule, what, i);
     if constexpr (std::is_same_v<S, double>) return std::min(past, 0.0);
     else return past;
@@ -90,7 +89,7 @@ Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T&
         b.up += rate;
         if (!charged) return;
         const size_t past = half * slots_ + j;
-        const T Hf = occupied(rule, &Stored::f, past), He = occupied(rule, &Stored::f, past + 1);
+        const T Hf = remaining(rule, &Stored::f, past), He = remaining(rule, &Stored::f, past + 1);
         if (rule.on()) {
             b.un += (t.Nt * cn) * (n1 * Hf - b.n * He) / den;
             b.up += (t.Nt * cp) * (p1 * He - b.p * Hf) / den;
@@ -144,7 +143,7 @@ void Solver::add_chain(const std::vector<Trap>& chain, const T* cn, const T* cp,
     // arriba o tenía de antes, y a qué ritmo se va hacia ellos o cambia con el tiempo.
     std::array<T, kMaxLevels> ratio, out, leave, arrive;
     std::array<T, kMaxLevels + 1> P;
-    const auto before = [&](size_t s) { return rule.on() ? T(occupied(rule, &Stored::f, past + s)) : T(0.0); };
+    const auto before = [&](size_t s) { return rule.on() ? T(remaining(rule, &Stored::f, past + s)) : T(0.0); };
     T going(rule.a), coming = -before(H);
     for (size_t s = H; s-- > 0;) {
         const T up = cn[s] * b.n + cp[s] * chain[s].p1 * gp, down = cp[s] * b.p + cn[s] * chain[s].n1 * gn;
@@ -257,8 +256,8 @@ Solver::IfaceRates<T> Solver::iface_rates(const Interval& iv, const T* u, const 
         T Unl = t.cn * nx + t.cp * (ll + lr), Unr = t.cp * (rl + rr) - t.cn * nx;
         T Upl = t.cp * px + t.cn * (ll + rl), Upr = t.cn * (lr + rr) - t.cp * px;
         const size_t past = 2 * (iv.iface * max_sheet_ + j);
-        const T Hf = timed ? T(occupied(rule, &Stored::sheet, past)) : T(0.0);
-        const T He = timed ? T(occupied(rule, &Stored::sheet, past + 1)) : T(0.0);
+        const T Hf = timed ? T(remaining(rule, &Stored::sheet, past)) : T(0.0);
+        const T He = timed ? T(remaining(rule, &Stored::sheet, past + 1)) : T(0.0);
         if (timed) {
             Unl += n1l * Hf - nl * He;
             Unr += n1r * Hf - nr * He;
@@ -381,8 +380,8 @@ void Solver::assemble(Sink& out, const TimeRule<S>& rule, const TimeRule<S>& ion
                 const auto pairs = b.r_rad + b.r_aug;
                 auto net_n = b.un + pairs, net_p = b.up + pairs;
                 if (rule.on()) {
-                    net_n += rule.a * b.n + history(rule, &Stored::n, half);
-                    net_p += rule.a * b.p + history(rule, &Stored::p, half);
+                    net_n += rule.a * b.n + remaining(rule, &Stored::n, half);
+                    net_p += rule.a * b.p + remaining(rule, &Stored::p, half);
                 }
                 add(nv_ * node + kU, 0.5 * iv.h * b.rho, +1.0, cols);
                 add(nv_ * node + kV, 0.5 * iv.h * net_n - G_[half], -1.0, cols);
