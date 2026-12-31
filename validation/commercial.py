@@ -18,7 +18,7 @@ from typing import Callable
 
 import numpy as np
 
-from sim1d import Contact, Defect, Device, Layer, Level, _core
+from sim1d import Conditions, Contact, Defect, Device, Layer, Level, _core, run
 from sim1d.model import KB
 from sim1d.optics import Slab, _coherent
 
@@ -157,9 +157,9 @@ def core_device(layers, T: float, fermi_dirac: bool = False, faces=(), left: Con
     return d
 
 
-def silicon_cell(fermi_dirac: bool = True):
-    """Celda de silicio de 150 um a 293.15 K con un emisor gaussiano de 1e19 cm-3."""
-    d, light = table(DATA / "comsol_silicon_iv.csv"), table(DATA / "comsol_silicon_generation.csv")
+def silicon_cell(V, fermi_dirac: bool = True) -> np.ndarray:
+    """Celda de silicio de 150 um a 293.15 K con un emisor gaussiano de 1e19 cm-3: corriente [mA/cm2]."""
+    light = table(DATA / "comsol_silicon_generation.csv")
     length = 0.25 / math.sqrt(math.log(1e3))  # la concentración baja a la de la base a 0.25 um
     depths = np.unique(np.r_[np.linspace(0, 0.6, 241), np.geomspace(0.6, 150.0, 60)])
     layer = profiled("Si", 150.0, depths, lambda z: Layer("Si", Nc=2.8e19, Nv=1.04e19, mu_n=1450, mu_p=500, tau_n=1e-5, tau_p=1e-5,
@@ -170,10 +170,13 @@ def silicon_cell(fermi_dirac: bool = True):
     total = np.r_[0, np.cumsum(0.5 * (G[1:] + G[:-1]) * np.diff(z) * 1e-4)]
     _, x0, x1 = s.half_boxes()
     s.set_generation(np.interp(x1 * 1e4, z, total) - np.interp(x0 * 1e4, z, total))
-    return d["J"], -1e3 * currents(s, d["V"])
+    return -1e3 * currents(s, V)
 
 
-case("COMSOL", "Celda de silicio con Fermi-Dirac, curva J-V", 0.08, "mA/cm²")(silicon_cell)
+@case("COMSOL", "Celda de silicio con Fermi-Dirac, curva J-V", 0.08, "mA/cm²")
+def silicon_comparison():
+    d = table(DATA / "comsol_silicon_iv.csv")
+    return d["J"], silicon_cell(d["V"])
 
 
 def schottky(V, T=298.0):
@@ -236,15 +239,16 @@ def antireflective(films, n, fraction):
 
 # ------------------------------------------------------------------ defectos con varias cargas
 
-def cigs(kind: str) -> Device:
-    """Celda de CIGS de Decock et al.: un defecto anfótero, o el donor y el aceptor que equivaldrían a él."""
+def cigs(kind: str, A: float = 1e5) -> Device:
+    """Celda de CIGS de Decock et al.: un defecto anfótero, o el donor y el aceptor que equivaldrían a él. `A` es la
+    absorción del CIGS, A (hv - Eg)^(1/2)."""
     shift, common = KB * 300.0 * math.log(2), dict(Nc=2.2e18, Nv=1.8e19, mu_n=100, mu_p=25)
     low, high = (1e-17, 1e-13), (1e-13, 1e-17)  # secciones de captura de cada nivel: electrones y huecos
     pair = lambda N: [Defect("donor", N, 0.45 - shift, *low), Defect("acceptor", N, 0.65 + shift, *high)]
     defects = {"anfotero": [Defect("amphoteric", 1e15, 0.45, *low, more=[Level(0.65, *high)])], "pareja": pair(1e15), "pareja_1e13": pair(1e13)}
     return Device("CIGS", [Layer("ZnO", 0.05, Eg=3.3, chi=4.45, eps=9, Nd=1e18, **common),
                            Layer("CdS", 0.05, Eg=2.4, chi=4.2, eps=10, Nd=1.1e18, defects=[Defect("acceptor", 1e18, 1.2, 1e-17, 1e-12, "gauss", 0.1)], **common),
-                           Layer("CIGS", 3.0, Eg=1.1, chi=4.5, eps=13.6, Na=2e16, defects=defects[kind], **common)])
+                           Layer("CIGS", 3.0, Eg=1.1, chi=4.5, eps=13.6, Na=2e16, defects=defects[kind], absorption={"model": "sqrt", "A": A, "B": 0.0}, **common)])
 
 
 def capacitance(s: _core.Solver, f) -> np.ndarray:
@@ -262,6 +266,15 @@ def amphoteric(kind):
         ours += capacitance(s, d["f"]).tolist()
         theirs += d[kind].tolist()
     return theirs, ours
+
+
+@case("SCAPS", "La misma: eficiencia que cuesta el donor y el aceptor en lugar del anfótero", 0.2, "puntos")
+def amphoteric_loss(A=5.34e4, reflectance=0.131):
+    """El artículo no da la absorción ni la reflectancia: son las que reproducen sus dos corrientes en corto, 34.6 y
+    31.0 mA/cm2."""
+    light = Conditions(v_stop=0.8, compute_dark=False, compute_qe=False, reflectance=reflectance)
+    eta = [run(cigs(kind, A), light).metrics.eta for kind in ("anfotero", "pareja")]
+    return 3.7, eta[0] - eta[1]
 
 
 if __name__ == "__main__":

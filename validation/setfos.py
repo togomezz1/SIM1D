@@ -160,9 +160,9 @@ def opening_times():
     return [opening(V, step(V)[1]) for V in (1.5, 1.2)], [opening(V, step(V)[2]) for V in (1.5, 1.2)]
 
 
-@case("Setfos", "Dos pulsos de luz en corto: la trampa llena acelera el segundo", 0.9, "mA/cm²", into=CASES)
-def pulses():
-    d, s = table(DATA / "pulses.csv"), solver(STEP_OHM)
+def two_pulses():
+    """Corriente en corto [mA/cm2] mientras la luz se enciende y se apaga dos veces, y los instantes [us]."""
+    s = solver(STEP_OHM)
     s.solve(0.0)
     now, t, J = -156.25, [-1000.0, -156.25], [1e3 * s.current()] * 2
     for until, light in ((-56.3, True), (0.0, False), (100.0, True), (112.7, False)):  # us
@@ -172,9 +172,15 @@ def pulses():
             now = end
             t.append(now)
             J.append(1e3 * s.current())
+    return np.array(t), np.array(J)
+
+
+@case("Setfos", "Dos pulsos de luz en corto: la trampa llena acelera el segundo", 0.9, "mA/cm²", into=CASES)
+def pulses():
+    d = table(DATA / "pulses.csv")
     at = np.array([-150, -140, -130, -120, -100, -80, -60, -50, -30, -10, 2, 5, 10, 20, 40, 80, 99.0])
     order = np.argsort(d["t"], kind="stable")
-    return np.interp(at, d["t"][order], d["J"][order]), np.interp(at, t, J)
+    return np.interp(at, d["t"][order], d["J"][order]), np.interp(at, *two_pulses())
 
 
 if __name__ == "__main__":
