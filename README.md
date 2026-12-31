@@ -94,7 +94,7 @@ celda, condiciones = load_example("perovskita_nip")
 for espesor in (0.2, 0.4, 0.6, 0.8):
     celda.layers[1].thickness_um = espesor
     m = run(celda, condiciones).metrics
-    print(f"{espesor} µm: Voc = {m.Voc:.3f} V, Jsc = {m.Jsc:.2f} mA/cm2, eficiencia = {m.eta:.2f} %")
+    print(f"{espesor} µm: {m.Voc:.3f} V, {m.Jsc:.2f} mA/cm2, eficiencia {m.eta:.2f} %")
 ```
 
 ## Validación
