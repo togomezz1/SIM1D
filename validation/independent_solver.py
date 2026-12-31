@@ -127,7 +127,7 @@ class Problem:
     def joined(self, k):
         """Homounión sin defectos: las dos capas se tocan sin emisión termoiónica."""
         a, b = self.m[k], self.m[k + 1]
-        return abs(a["chi"] - b["chi"]) < 1e-9 and abs(a["Eg"] - b["Eg"]) < 1e-9 and not self.dev.interfaces[k]
+        return abs(a["chi"] - b["chi"]) < 1e-9 and abs(a["Eg"] - b["Eg"]) < 1e-9 and not self.dev.interfaces[k].defects
 
     def interface(self, k, l, r):
         a, b, Vt = self.m[k], self.m[k + 1], self.Vt
@@ -141,7 +141,7 @@ class Problem:
         eva, evb = -a["chi"] - a["Eg"], -b["chi"] - b["Eg"]
         capture = dict(nl=0.0, nr=0.0, pl=0.0, pr=0.0)
         sheet = 0.0
-        for D in self.dev.interfaces[k]:  # Pauwels y Vanhoutte: un defecto, cuatro intercambios
+        for D in self.dev.interfaces[k].defects:  # Pauwels y Vanhoutte: un defecto, cuatro intercambios
             cn, cp, E = D.sigma_n * vn, D.sigma_p * vp, max(eva, evb) + D.Et
             n1l, n1r = a["Nc"] * np.exp((E + a["chi"]) / Vt), b["Nc"] * np.exp((E + b["chi"]) / Vt)
             p1l, p1r = a["Nv"] * np.exp((eva - E) / Vt), b["Nv"] * np.exp((evb - E) / Vt)

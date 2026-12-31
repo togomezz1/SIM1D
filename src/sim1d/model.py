@@ -244,17 +244,19 @@ class Device:
 
     name: str = "Dispositivo sin título"
     layers: list[Layer] = field(default_factory=lambda: [Layer()])
-    interfaces: list[Interface] = field(default_factory=list)  # una lista de defectos también vale
+    interfaces: list[Interface] = field(default_factory=list)  # al crearlo vale dar solo listas de defectos
     left: Contact = field(default_factory=Contact)
     right: Contact = field(default_factory=Contact)
     left_optics: list[OpticalLayer] = field(default_factory=list)
     right_optics: list[OpticalLayer] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        self.interfaces = [i if isinstance(i, Interface) else Interface(list(i)) for i in self.interfaces]
+
     def normalized_interfaces(self) -> list[Interface]:
         """Lista de interfaces con exactamente un elemento por par de capas vecinas."""
         n = max(len(self.layers) - 1, 0)
-        given = [i if isinstance(i, Interface) else Interface(list(i)) for i in self.interfaces]
-        return (given + [Interface() for _ in range(n)])[:n]
+        return (self.interfaces + [Interface() for _ in range(n)])[:n]
 
     def validate(self) -> list[str]:
         """Problemas que impiden simular, en lenguaje claro. Vacía si todo está bien."""

@@ -7,8 +7,8 @@ El segundo modo usa el archivo "AM1_5G 1 sun.spe" que trae SCAPS (aquí no se in
 numéricos de las diferencias de constantes. Los datos son de Hamrouni et al. (2026), CC BY 4.0: ver
 data/hamrouni_2026/ATTRIBUTION.md.
 
-Diferencia de modelo: las interfaces de estas celdas tienen activado el túnel intrabanda, que SIM1D no incluye.
-Solo se nota en la celda con PEDOT:PSS, donde una barrera de pocos nanómetros frena a los huecos.
+Las interfaces de estas celdas tienen activado el túnel dentro de cada banda. Solo se nota en la celda con PEDOT:PSS,
+donde una barrera de pocos nanómetros frena a los huecos: sin túnel, su Voc queda 1.1 mV por debajo del de SCAPS.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def table(name):
 
 
 def load(code):
-    return sf.read_definition(DATA / "def" / f"GoldMaster_{code}.def", ignore_intraband=True)
+    return sf.read_definition(DATA / "def" / f"GoldMaster_{code}.def")
 
 
 def window_alpha(Eg, urbach):
@@ -54,7 +54,7 @@ def cells(group):
         for r in table("baseline/summary.csv"):
             yield r["Sample"], load(r["Sample"]), RS, RSH, tuple(float(r[f"SCAPS1D_{k}"]) for k in ("Voc_V", "Jsc_mA_cm2", "FF_Percent", "PCE_Percent"))
         k, s = load("S3"), sf.read_iv(DATA / "baseline" / "prod_S3_Nit2e12.iv")[0].summary
-        k.device.interfaces[1][0].Nt = 2e12
+        k.device.interfaces[1].defects[0].Nt = 2e12
         yield "S3, Nit = 2e12 cm-2", k, RS, RSH, (s["Voc"], s["Jsc"], s["FF"], s["eta"])
         return
     for r in table(f"sweeps/{group}.csv"):

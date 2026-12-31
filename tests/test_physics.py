@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from sim1d import Conditions, Contact, Defect, Device, Layer, _core, optics, run
+from sim1d.model import Interface
 
 Q = 1.602176634e-19
 VT = 8.617333262e-5 * 300.0
@@ -144,7 +145,7 @@ def test_total_current_is_uniform():
 def test_profile_current_is_the_same_everywhere():
     """También en las caras de una interfaz con muchos defectos, donde la corriente cambia de banda."""
     d = heterojunction()
-    d.interfaces[0][0].Nt = 1e13
+    d.interfaces[0].defects[0].Nt = 1e13
     s = solver_for(d)
     wl = np.arange(300.0, 900.0, 5.0)
     s.set_generation(optics.photon_flux(wl) @ optics.absorbed_fraction(d, Conditions(), s, wl))
@@ -173,7 +174,7 @@ def test_thermionic_interface_is_transparent_in_a_homojunction():
     """
     d = pn(tau_n=1e-7, tau_p=1e-7)
     plain, split = solver_for(d), copy.deepcopy(d)
-    split.interfaces = [[Defect("neutral", 1.0, 0.56)]]
+    split.interfaces = [Interface([Defect("neutral", 1.0, 0.56)])]
     split = solver_for(split)
     assert split.num_nodes == plain.num_nodes + 1
     for V in (0.2, 0.4, 0.55):
@@ -186,8 +187,8 @@ def test_interface_defects_lower_voc():
     vocs = []
     for Nt in (1e8, 1e11, 1e13):
         d = heterojunction()
-        d.interfaces[0][0].Nt = Nt
-        d.interfaces[0][0].type = "neutral"
+        d.interfaces[0].defects[0].Nt = Nt
+        d.interfaces[0].defects[0].type = "neutral"
         vocs.append(run(d, Conditions(v_stop=1.4, compute_qe=False, compute_dark=False)).metrics.Voc)
     assert vocs[0] > vocs[1] > vocs[2]
 

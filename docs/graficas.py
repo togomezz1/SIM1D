@@ -517,7 +517,7 @@ def perovskita_alineacion():
         for x in offset:
             c = copy.deepcopy(device)
             c.layers[0].chi = c.layers[1].chi - float(x)
-            c.interfaces[0] = [Defect("neutral", N, 0.6, 1e-15, 1e-15)]
+            c.interfaces[0].defects = [Defect("neutral", N, 0.6, 1e-15, 1e-15)]
             jobs.append((c, cond))
     with ProcessPoolExecutor() as pool:
         M = np.array(list(pool.map(metrics, jobs, chunksize=2))).reshape(len(dens), len(offset), 4)

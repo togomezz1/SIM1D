@@ -1,7 +1,7 @@
 """Lee archivos de SCAPS-1D: definiciones (.def, .scaps), absorción (.abs), espectros (.spe) y resultados (.iv, .eb).
 
-Solo acepta lo que SIM1D modela. Si la definición usa algo más (túnel, composición gradual,
-colas de defectos...) lanza NotModelled en vez de ignorarlo, para no comparar cosas distintas.
+Si la definición usa algo que SIM1D no modela o que aquí no se sabe traducir (composición gradual, colas de
+defectos, túnel hacia defectos...) lanza NotModelled en vez de ignorarlo, para no comparar cosas distintas.
 """
 
 from __future__ import annotations
@@ -12,12 +12,12 @@ from pathlib import Path
 
 import numpy as np
 
-from sim1d.model import Contact, Defect, Device, Layer
+from sim1d.model import Contact, Defect, Device, Interface, Layer
 from sim1d.optics import HC_EV_NM, Q
 
 
 class NotModelled(Exception):
-    """La definición usa un modelo que SIM1D no tiene."""
+    """La definición usa algo que no se puede llevar a SIM1D."""
 
 
 @dataclass
@@ -76,12 +76,20 @@ def _uniform(value: str, what: str) -> float:
     return v[5]
 
 
+def _on(items: dict[str, str], key: str) -> bool:
+    return bool(_numbers(items.get(key, "0"))[0])
+
+
+def _masses(items: dict[str, str]) -> dict[str, float]:
+    return {"mass_n": _numbers(items.get("Relative electron mass", "1"))[0],
+            "mass_p": _numbers(items.get("Relative hole mass", "1"))[0]}
+
+
 def _contact(items: dict[str, str]) -> Contact:
-    if _numbers(items.get("Tunneling to contact", "0"))[0]:
-        raise NotModelled("túnel hacia el contacto")
     phi = items.get("Fi_m", items.get("Phi_m", "0"))
     return Contact(flat_band=bool(_numbers(items["flatband"])[0]), work_function=_numbers(phi)[0],
-                   Sn=100 * _numbers(items["Sn"])[0], Sp=100 * _numbers(items["Sp"])[0])
+                   Sn=100 * _numbers(items["Sn"])[0], Sp=100 * _numbers(items["Sp"])[0],
+                   tunnel=_on(items, "Tunneling to contact"), **_masses(items))
 
 
 KT300 = 0.0259  # kT/q a 300 K dentro de SCAPS [eV]
@@ -91,21 +99,32 @@ def _intrinsic_level(L: Layer) -> float:
     return L.Eg / 2 + KT300 / 2 * np.log(L.Nv / L.Nc)
 
 
-def _bulk_defect(items: dict[str, str], L: Layer) -> Defect:
-    if not items["energy distribution"].startswith("single"):
+def _spread(items: dict[str, str]) -> dict:
+    """Cómo se reparte el defecto en energía, y cuántos hay en total por cada uno del máximo y por eV."""
+    name = items["energy distribution"].split()[0]
+    if name == "single":
+        return {}
+    if name not in ("uniform", "gauss"):
         raise NotModelled(f"defectos distribuidos en energía ({items['energy distribution']})")
+    return {"distribution": name, "width": _numbers(items["Ekar"])[0]}
+
+
+def _bulk_defect(items: dict[str, str], L: Layer) -> Defect:
     kind = items["type"].split()[0]
     if kind not in ("neutral", "donor", "acceptor") or "1 level" not in items["type"]:
         raise NotModelled(f"defecto de tipo '{items['type']}'")
     Nt = next(_uniform(v, "Nt") for k, v in items.items() if k.startswith("Nt("))
     E, ref = _numbers(items["Et"])[0], int(_numbers(items["Reference for defect energy"])[0])
     Et = {0: E, 1: _intrinsic_level(L) + E, 2: L.Eg - E}[ref]
-    return Defect(kind, Nt * 1e-6, Et, _numbers(items["sigma_n"])[0] * 1e4, _numbers(items["sigma_p"])[0] * 1e4)
+    return Defect(kind, Nt * 1e-6, Et, _numbers(items["sigma_n"])[0] * 1e4, _numbers(items["sigma_p"])[0] * 1e4, **_spread(items))
 
 
 def _interface_defect(items: dict[str, str], a: Layer, b: Layer) -> Defect:
-    if not items["energy distribution"].startswith("single"):
-        raise NotModelled(f"defectos de interfaz distribuidos en energía ({items['energy distribution']})")
+    if _on(items, "Tunneling to trap"):
+        raise NotModelled("túnel hacia los defectos de una interfaz")
+    spread = _spread(items)
+    # Un defecto distribuido trae la densidad del máximo, por eV.
+    total = {"uniform": 1.0, "gauss": np.sqrt(np.pi)}[spread["distribution"]] * spread["width"] if spread else 1.0
     s = {k: _numbers(items[k])[0] * 1e4 for k in ("sigma_nleft", "sigma_nright", "sigma_pleft", "sigma_pright")}
     if s["sigma_nleft"] != s["sigma_nright"] or s["sigma_pleft"] != s["sigma_pright"]:
         raise NotModelled("secciones de captura distintas a cada lado de la interfaz")
@@ -114,8 +133,8 @@ def _interface_defect(items: dict[str, str], a: Layer, b: Layer) -> Defect:
     E, ref = _numbers(items["Et"])[0], int(_numbers(items["Reference for defect energy"])[0])
     absolute = {3: ev + E, 4: ec - E, 5: ev_a + _intrinsic_level(a) + E, 6: ev_b + _intrinsic_level(b) + E,
                 7: ev_a + E, 8: ev_b + E, 9: (ev + ec) / 2 + E}[ref]
-    return Defect(items["type"].split()[0], _numbers(items["N"])[0] * 1e-4, absolute - ev,
-                  s["sigma_nleft"], s["sigma_pleft"])
+    return Defect(items["type"].split()[0], total * _numbers(items["N"])[0] * 1e-4, absolute - ev,
+                  s["sigma_nleft"], s["sigma_pleft"], **spread)
 
 
 def _layer(pairs: list[tuple[str, str]]) -> tuple[Layer, str | None]:
@@ -142,13 +161,11 @@ def _layer(pairs: list[tuple[str, str]]) -> tuple[Layer, str | None]:
     return L, None
 
 
-def read_definition(path: str | Path, ignore_intraband: bool = False) -> ScapsCase:
-    """Traduce una definición. `ignore_intraband` acepta túnel intrabanda en las interfaces y no lo
-    simula: solo sirve si quien compara lo advierte junto al resultado."""
+def read_definition(path: str | Path) -> ScapsCase:
+    """Traduce una definición de SCAPS."""
     device = Device(name=Path(path).stem, layers=[])
     case = ScapsCase(device)
     pending: list[tuple[int, dict[str, str]]] = []  # defectos de interfaz: necesitan la capa siguiente
-    device.interfaces = []
     fronts = {}
     for name, pairs in _sections(path):
         items = dict(pairs)
@@ -163,8 +180,7 @@ def read_definition(path: str | Path, ignore_intraband: bool = False) -> ScapsCa
         elif name == "srhrecombination":
             device.layers[-1].defects.append(_bulk_defect(items, device.layers[-1]))
         elif name == "interface properties":
-            if _numbers(items.get("Intraband tunneling", "0"))[0] and not ignore_intraband:
-                raise NotModelled("túnel intrabanda")
+            device.interfaces.append(Interface([], _on(items, "Intraband tunneling"), False, **_masses(items)))
         elif name == "interface recombination":
             pending.append((len(device.layers) - 1, items))
         elif name == "working point":
@@ -176,9 +192,9 @@ def read_definition(path: str | Path, ignore_intraband: bool = False) -> ScapsCa
             if _numbers(items.get("Shunt conductance", "0"))[0]:
                 case.Gsh = _numbers(items["Gsh [S/m2]"])[0] * 1e-4
             case.settings = items
-    device.interfaces = [[] for _ in device.layers[1:]]
+    device.interfaces = device.normalized_interfaces()
     for k, items in pending:
-        device.interfaces[k].append(_interface_defect(items, device.layers[k], device.layers[k + 1]))
+        device.interfaces[k].defects.append(_interface_defect(items, device.layers[k], device.layers[k + 1]))
 
     for side, items in fronts.items():
         if "optical filter" not in items:
