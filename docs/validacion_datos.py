@@ -1,9 +1,10 @@
 """Vuelve a correr la validación contra SCAPS-1D y guarda las diferencias en docs/datos/, de donde salen las gráficas.
 
-    python docs/validacion_datos.py [--espectro "AM1_5G 1 sun.spe"] [--pvlc PVLC] [--patel perovskite-agents]
+    python docs/validacion_datos.py [--espectro "AM1_5G 1 sun.spe"] [--pvlc PVLC] [--patel perovskite-agents] [--ionmonger simulation_2.0.mat]
 
 Sin opciones usa solo lo que viene en este repositorio (Hamrouni et al. y los artículos). Las opciones agregan el espectro que
-trae SCAPS y los dos conjuntos que hay que descargar de su sitio, porque no declaran licencia.
+trae SCAPS, los dos conjuntos que hay que descargar de su sitio, porque no declaran licencia, y la simulación de referencia
+de IonMonger, que tiene otra (AGPL-3.0). De esta última solo se guardan las corrientes de SIM1D y las diferencias.
 """
 
 from __future__ import annotations
@@ -54,6 +55,20 @@ def patel(root, spectrum):
         yield ["Patel", base.stem, SCAPS if s else INSTALLED, 1e3 * (ours[0] - ref[0]), 100 * (ours[1] / ref[1] - 1), ours[2] - ref[2]]
 
 
+def ionmonger(path):
+    """El barrido de vuelta y el de ida, ordenados por voltaje."""
+    import numpy as np
+    from scipy.io import loadmat
+
+    import ionmonger as im
+
+    sol = loadmat(path, squeeze_me=True, struct_as_record=False)["sol"]
+    J, _ = im.scan(sol)
+    theirs = sol.J.astype(float)
+    down, up = slice(200, 99, -1), slice(200, 301)
+    return np.column_stack([sol.V[up], J[down], J[up], (J - theirs)[down], (J - theirs)[up]]).tolist()
+
+
 def write(name, header, rows):
     with open(HERE / "datos" / name, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, lineterminator="\n")
@@ -64,10 +79,12 @@ def write(name, header, rows):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    for option in ("--espectro", "--pvlc", "--patel"):
+    for option in ("--espectro", "--pvlc", "--patel", "--ionmonger"):
         p.add_argument(option)
     a = p.parse_args()
     (HERE / "datos").mkdir(exist_ok=True)
+    if a.ionmonger:
+        write("ionmonger.csv", ["V", "J_bajando", "J_subiendo", "diferencia_bajando", "diferencia_subiendo"], ionmonger(a.ionmonger))
     with ProcessPoolExecutor() as pool:
         jobs = [(g, i, s) for s in filter(lambda s: s is None or s, dict.fromkeys((None, a.espectro)))
                 for g in ham.GROUPS for i in range(len(list(ham.cells(g))))]

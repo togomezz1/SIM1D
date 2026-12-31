@@ -1,0 +1,48 @@
+\documentclass[border=2pt]{standalone}
+\input{comun}
+\tikzset{
+  bc/.style={electron, line width=1.3pt}, bv/.style={naranja, line width=1.3pt},
+  e/.style={circle, fill=electron, inner sep=1.7pt}, h/.style={circle, draw=naranja, fill=white, line width=0.9pt, inner sep=1.6pt},
+  paso/.style={-{Stealth[length=1.9mm]}, line width=0.8pt, draw=darktext},
+  onda/.style={paso, decorate, decoration={snake, amplitude=1.1pt, segment length=5pt, post length=2.4mm}},
+  fermi/.style={draw=darktext, line width=0.7pt, dash pattern=on 4pt off 2pt},
+}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % (a) pico de una heterounión
+  \node[anchor=west] at (-0.1,3.75) {(a)\enspace En una interfaz};
+  \draw[draw=gris, dotted] (2.3,-0.3) -- (2.3,3.3);
+  \draw[bc] (0,1.25) .. controls (1.2,1.25) and (1.9,1.15) .. (2.3,0.95) -- (2.3,2.75) .. controls (2.7,1.75) and (3.3,1.2) .. (4.6,1.1);
+  \draw[fermi] (0,0.75) -- (4.6,0.75);
+  \node[anchor=west] at (4.6,1.15) {$E_C$}; \node[anchor=west] at (4.6,0.7) {$E_{Fn}$};
+  \node[e] (a) at (3.75,1.75) {}; \draw[onda] (a) -- (1.35,1.75);
+  \node[e] (b) at (3.95,2.95) {}; \draw[paso] (b) .. controls (3.0,3.15) and (1.9,3.15) .. (1.35,2.75);
+  \node[nota, anchor=west] at (3.65,2.45) {por encima};
+  \node[nota, anchor=north] at (1.1,2.3) {por túnel};
+  \node[nota] at (1.15,-0.1) {capa 1}; \node[nota] at (3.5,-0.1) {capa 2};
+  % (b) contacto
+  \begin{scope}[xshift=6.6cm]
+    \node[anchor=west] at (-0.1,3.75) {(b)\enspace En un contacto};
+    \fill[gris!18] (0,-0.3) rectangle (1.3,0.9);
+    \draw[draw=gris] (0,0.9) -- (1.3,0.9) (1.3,-0.3) -- (1.3,3.3);
+    \node[nota] at (0.65,0.3) {metal};
+    \draw[bc] (1.3,2.9) .. controls (1.65,1.75) and (2.2,1.15) .. (4.2,1.1);
+    \draw[fermi] (1.3,0.9) -- (4.2,0.9);
+    \node[anchor=west] at (4.2,1.22) {$E_C$}; \node[anchor=west] at (4.2,0.78) {$E_F$};
+    \node[e] (c) at (2.75,1.55) {}; \draw[onda] (c) -- (0.6,1.55);
+    \draw[cota] (1.05,0.9) -- node[left, text=darktext] {$\phi_b$} (1.05,2.9);
+    \draw[draw=gris, dotted] (1.0,2.9) -- (1.3,2.9);
+  \end{scope}
+  % (c) banda a banda
+  \begin{scope}[xshift=12.6cm]
+    \node[anchor=west] at (-0.1,3.75) {(c)\enspace De banda a banda};
+    \fill[bgpurple] (0,1.35) rectangle (4.8,1.95);
+    \draw[bc] (0,3.35) -- (1.5,3.35) .. controls (2.1,3.35) and (2.5,1.35) .. (3.2,1.35) -- (4.8,1.35);
+    \draw[bv] (0,1.95) -- (1.5,1.95) .. controls (2.1,1.95) and (2.5,-0.05) .. (3.2,-0.05) -- (4.8,-0.05);
+    \draw[fermi] (0,1.66) -- (4.8,1.66);
+    \node[anchor=west] at (4.8,1.75) {$E_F$}; \node[anchor=west] at (4.8,1.28) {$E_C$}; \node[anchor=west] at (4.8,-0.05) {$E_V$};
+    \node[e] (d) at (3.75,1.52) {}; \node[h] (f) at (1.25,1.52) {}; \draw[onda] (d) -- (f);
+    \node[nota] at (0.7,0.55) {p muy\\dopado}; \node[nota] at (4.1,0.6) {n muy\\dopado};
+  \end{scope}
+\end{tikzpicture}
+\end{document}
