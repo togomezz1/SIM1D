@@ -9,9 +9,10 @@ if os.name == "nt":  # sin pantalla, Qt no encuentra por su cuenta las letras de
 
 import numpy as np
 import pytest
+from matplotlib.image import imread
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit, QMessageBox
 
 from sim1d import Conditions, Device, Layer, load
 from sim1d.gui import app as gui
@@ -155,6 +156,30 @@ def test_save_and_export(window, monkeypatch, tmp_path):
     window.export()
     data = np.genfromtxt(tmp_path / "jv.csv", delimiter=",", names=True, encoding="utf-8")
     assert len(data) == len(window._result.V)
+
+
+def test_save_a_plot(window, tmp_path):
+    """El disquete guarda con la extensión del formato elegido, y el PNG, a 300 puntos por pulgada."""
+    window.simulate()
+    wait(window)
+    tab = window.tabs.currentWidget()
+
+    def save(name, kind):
+        def fill():
+            dialog = QApplication.activeModalWidget()
+            dialog.setDirectory(str(tmp_path))
+            dialog.selectNameFilter(kind)
+            dialog.filterSelected.emit(kind)
+            dialog.findChild(QLineEdit).setText(name)
+            dialog.accept()
+        QTimer.singleShot(0, fill)
+        tab.toolbar.save_figure()
+
+    save("curva", "PDF (*.pdf)")
+    save("celda de 0.5 um", "SVG (*.svg)")
+    save("curva", "PNG (*.png)")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["celda de 0.5 um.svg", "curva.pdf", "curva.png"]
+    assert imread(tmp_path / "curva.png").shape[1] >= 290 * tab.figure.get_figwidth()
 
 
 def test_absorption_table_from_file(window, monkeypatch, tmp_path):

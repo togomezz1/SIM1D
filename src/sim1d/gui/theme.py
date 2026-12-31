@@ -69,6 +69,7 @@ def apply(app: QApplication, t: Theme) -> None:
     app.setStyleSheet(QSS.format(icons=(Path(__file__).parent / "icons").as_posix(), **t.__dict__))
     mpl.rcParams.update({
         "figure.facecolor": t.surface, "axes.facecolor": t.surface, "savefig.facecolor": t.surface,
+        "savefig.dpi": 300,  # el PNG que se guarda sirve para imprimir, sin importar el tamaño de la ventana
         "axes.edgecolor": t.border, "axes.labelcolor": t.muted, "text.color": t.text,
         "xtick.color": t.muted, "ytick.color": t.muted, "xtick.labelsize": 9, "ytick.labelsize": 9,
         "axes.labelsize": 10, "font.size": 10, "axes.grid": True, "grid.color": t.grid, "grid.linewidth": 0.8,

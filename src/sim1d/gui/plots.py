@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
+from matplotlib import rcParams
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from matplotlib.text import Text
 from matplotlib.transforms import IdentityTransform
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
 
 from ..simulation import Result
 from . import theme
@@ -16,7 +19,8 @@ from . import theme
 
 class Toolbar(NavigationToolbar2QT):
     toolitems = [t for t in NavigationToolbar2QT.toolitems if t[0] in ("Home", "Pan", "Zoom", "Save")]
-    TIPS = {"home": "Ver todo", "pan": "Mover la gráfica", "zoom": "Ampliar un recuadro", "save_figure": "Guardar la figura"}
+    TIPS = {"home": "Ver todo", "pan": "Mover la gráfica", "zoom": "Ampliar un recuadro", "save_figure": "Guardar la gráfica"}
+    FORMATS = {"PNG (*.png)": "png", "PDF (*.pdf)": "pdf", "SVG (*.svg)": "svg"}
 
     def __init__(self, canvas, parent):
         super().__init__(canvas, parent, coordinates=False)
@@ -30,6 +34,25 @@ class Toolbar(NavigationToolbar2QT):
         bg = theme.current().surface
         self.setStyleSheet(f"QToolBar {{ border: none; padding: 0; background: {bg}; }}"
                            f"QToolButton {{ border: none; padding: 4px; background: {bg}; }}")
+
+    def save_figure(self, *args) -> None:
+        """En vez del diálogo de Matplotlib, que está en inglés y ofrece formatos que no siempre se pueden guardar."""
+        folder = Path(rcParams["savefig.directory"]).expanduser()  # la última que se usó
+        dialog = QFileDialog(self, "Guardar la gráfica", str(folder), ";;".join(self.FORMATS))
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setDefaultSuffix("png")
+        dialog.filterSelected.connect(lambda kind: dialog.setDefaultSuffix(self.FORMATS[kind]))
+        dialog.selectFile(self.parent().title)
+        if not dialog.exec():
+            return
+        path = Path(dialog.selectedFiles()[0])
+        if path.suffix[1:].lower() not in self.FORMATS.values():  # «celda de 0.5 um» no tiene extensión
+            path = path.with_name(f"{path.name}.{dialog.defaultSuffix()}")
+        try:
+            self.canvas.figure.savefig(path)
+            rcParams["savefig.directory"] = str(path.parent)
+        except OSError as e:
+            QMessageBox.warning(self, "No se pudo guardar", str(e))
 
 
 class PlotTab(QWidget):
