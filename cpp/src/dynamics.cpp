@@ -113,7 +113,7 @@ void Solver::march(double duration, double V, bool open) {
     newton_its_ = 0;
     const double from = voltage();
     if (still_) past_[0] = store();
-    still_ = false;
+    still_ = settled_ = false;
     read_ions();
     if (!moving_) next_dt_ = 1e-9 * duration;
 

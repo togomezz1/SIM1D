@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from sim1d import Conditions, Contact, Defect, Device, Layer, load, load_example, optics, run, save
+from sim1d import Conditions, Contact, Defect, Device, Layer, _core, load, load_example, optics, run, save
 from sim1d.model import Grading, Interface, OpticalLayer, from_dict
 
 SI = dict(Eg=1.12, chi=4.05, eps=11.7, Nc=2.8e19, Nv=2.65e19, mu_n=1000.0, mu_p=400.0)
@@ -75,6 +75,35 @@ def test_slow_scan_of_a_cell_without_ions_is_the_steady_curve():
     steady = r.J_light
     assert r.scan.J_up[: len(steady)] == pytest.approx(steady, abs=1e-3)
     assert r.scan.up.Voc == pytest.approx(r.metrics.Voc, abs=2e-3)
+
+
+def tunnel_diode():
+    side = dict(SI, tau_n=1e-7, tau_p=1e-7)
+    return Device("diodo túnel", [Layer("p", 0.05, Na=8e19, **side), Layer("n", 0.05, Nd=8e19, **side)],
+                  [Interface(band_to_band=True, mass_n=0.2, mass_p=0.2)])
+
+
+def test_tunnel_current_has_no_steps():
+    """La corriente de túnel cambia poco a poco con el voltaje, sin importar dónde caen los nodos de la malla."""
+    s = _core.Solver(tunnel_diode().to_core(300.0, True))
+    s.solve_equilibrium()
+    J = []
+    for v in np.arange(0.02, 0.09, 1e-4):
+        s.solve(float(v))
+        J.append(s.current())
+    assert np.abs(np.diff(J, 2)).max() < 0.01 * max(J)
+
+
+def test_a_tandem_stays_on_its_branch():
+    """Con esta unión túnel el tándem tiene dos soluciones. Desde cortocircuito siempre se sigue la que conduce."""
+    device, cond = load_example("tandem_perovskita_silicio")
+    device.layers[3].Na = device.layers[4].Nd = 5e19
+    cond.compute_dark = cond.compute_qe = False
+    r = run(device, cond)
+    P = -r.V[: len(r.J_light)] * r.J_light
+    assert not r.warnings
+    assert P.max() <= r.metrics.eta < 1.01 * P.max()
+    assert r.metrics.Jsc == pytest.approx(-r.J_light[0], abs=1e-3)
 
 
 @pytest.mark.parametrize("open_circuit", [True, False])

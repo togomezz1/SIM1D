@@ -578,24 +578,35 @@ void Solver::solve_equilibrium() {
         find_junctions();
     }
     update_channels();
+    settled_ = true;
 }
 
 void Solver::solve(double V) {
     newton_its_ = 0;
     stand_still();
     double done = voltage(), step = V - done;
-    const double max_step = 0.1;  // [V]
+    // Con túnel de banda a banda puede haber más de una solución: pasos cortos para seguir la misma.
+    const bool several = std::any_of(dev_.interfaces.begin(), dev_.interfaces.end(), [](const Interface& f) { return f.band_to_band; });
+    const double max_step = several ? 0.05 : 0.1;  // [V]
     if (std::abs(step) > max_step) step = std::copysign(max_step, step);
     const std::vector<double> G_target = G_;
     // Con iones, seguirlos equivale a dar un paso de tiempo larguísimo: así conservan su número.
     const auto attempt = [&] { return has_ions() && ions_follow_ ? step_ions(1e8 * ion_time()) : try_solve(); };
+    // Al cambiar el voltaje, la caída en cada parte del dispositivo cambia en el mismo sentido que la
+    // total. Si alguna va más de 1 kT en contra, Newton cayó en otra solución.
+    const auto jumped = [&](const State& from, double change) {
+        double moved = 0.0;
+        for (int i = 1; i < num_nodes(); ++i) moved += std::abs(u_[i] - from[0][i] - u_[i - 1] + from[0][i - 1]);
+        return settled_ && moved > std::abs(change) / Vt_ + 1.0;
+    };
 
     for (int guard = 0; guard < 10000; ++guard) {
         const double next = std::abs(V - done) <= std::abs(step) ? V : done + step;
         const State start = state();
         const double inside = V_;
         connect(next);
-        if (attempt()) {
+        if (attempt() && !jumped(start, next - done)) {
+            settled_ = true;
             done = next;
             if (done == V) return;
             step = std::copysign(std::min(std::abs(step) * 2.0, max_step), V - done);
@@ -615,6 +626,7 @@ void Solver::solve(double V) {
             restore(start);
             break;
         }
+        settled_ = true;
         done = std::abs(V - done) <= std::abs(step) ? V : done + step;
         if (done == V) return;
     }
@@ -628,6 +640,7 @@ void Solver::solve(double V) {
             ok = attempt();
         }
         G_ = G_target;
+        settled_ = ok;
         if (ok) return;
     }
     throw std::runtime_error("no se logró convergencia cerca de V = " + std::to_string(done) + " V");
@@ -636,6 +649,7 @@ void Solver::solve(double V) {
 void Solver::set_generation(const std::vector<double>& per_half_box) {
     if (per_half_box.size() != G_.size()) throw std::invalid_argument("la generación va por media caja");
     G_ = per_half_box;
+    settled_ = false;
     moving_ = false;  // un salto en la luz: la evolución en el tiempo vuelve a empezar con pasos cortos
 }
 

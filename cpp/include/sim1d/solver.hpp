@@ -55,7 +55,7 @@ public:
 
     // Resistencia en serie [ohm cm^2] y conductancia en paralelo [S/cm^2] entre el dispositivo y
     // sus terminales. Los voltajes que se piden y las corrientes que se leen son los de afuera.
-    void set_external(double Rs, double Gsh) { Rs_ = Rs, Gsh_ = Gsh; }
+    void set_external(double Rs, double Gsh) { Rs_ = Rs, Gsh_ = Gsh, settled_ = false; }
 
     // Lleva el dispositivo al voltaje V [V]. Subdivide el paso si no converge
     // y lanza std::runtime_error si aun así no hay solución.
@@ -63,7 +63,7 @@ public:
 
     // Con iones móviles: true, solve() espera a que se acomoden en cada voltaje;
     // false, se quedan donde estaban (barrido mucho más rápido que ellos).
-    void set_ions_follow(bool follow) { ions_follow_ = follow; }
+    void set_ions_follow(bool follow) { ions_follow_ = follow, settled_ = false; }
 
     // Densidad de corriente [A/cm^2]. V > 0 es polarización directa y J > 0 es
     // corriente de diodo; la fotocorriente resulta negativa.
@@ -271,6 +271,7 @@ private:
     int time_steps_ = 0;
     bool moving_ = false;  // hay dos instantes anteriores con los que continuar
     bool still_ = true;    // el estado actual es estacionario
+    bool settled_ = false;  // y además es solución con la luz y el circuito de ahora
     double Rs_ = 0.0, Gsh_ = 0.0;
     // Circuito externo, alpha V + beta J = gamma, cuando el voltaje también es incógnita.
     struct Circuit { bool on; double alpha, beta, gamma; };

@@ -133,29 +133,24 @@ void Solver::add_band_to_band(const Junction& j, double reduced_mass) {
     }
     if (!(high > low)) return;  // las bandas no se traslapan: no hay túnel directo
 
-    // Primitivas de sqrt(e (Eg - e)) y de 1/sqrt(e (Eg - e)).
-    const auto inner = [](double e, double Eg) { return std::asin(std::clamp(2.0 * e / Eg - 1.0, -1.0, 1.0)); };
-    const auto outer = [&](double e, double Eg) {
-        return 0.25 * (2.0 * e - Eg) * std::sqrt(std::max(0.0, e * (Eg - e))) + 0.125 * Eg * Eg * inner(e, Eg);
-    };
     const auto rate = [&](double E) {  // portadores por cm^2, por segundo y por eV
         double action = 0.0, spread = 0.0;
         // De la unión hacia afuera, hasta donde el portador vuelve a tener estados.
         const auto walk = [&](int i, int end, int dir, bool to_valence) {
             for (; i != end && (to_valence ? Ev(i) < E : Ec(i) > E); i += dir) {
                 const double Eg = 0.5 * (Ec(i) - Ev(i) + Ec(i + dir) - Ev(i + dir)), h = iv_[std::min(i, i + dir)].h;
-                double a = Ec(i) - E, b = Ec(i + dir) - E;
-                const double slope = (b - a) / h;
-                a = std::clamp(a, 0.0, Eg);
-                b = std::clamp(b, 0.0, Eg);
+                const double a0 = Ec(i) - E, b0 = Ec(i + dir) - E;
+                const double a = std::clamp(a0, 0.0, Eg), b = std::clamp(b0, 0.0, Eg);
                 if (a == b && (a == 0.0 || a == Eg)) continue;  // fuera de la banda prohibida
-                if (std::abs(b - a) > 1e-6 * Eg) {
-                    action += (outer(b, Eg) - outer(a, Eg)) / slope / std::sqrt(Eg);
-                    spread += (inner(b, Eg) - inner(a, Eg)) / slope * std::sqrt(Eg);
-                } else {
-                    action += h * std::sqrt(a * (Eg - a) / Eg);
-                    spread += h * std::sqrt(Eg / (a * (Eg - a)));
-                }
+                const double inside = a0 == b0 ? h : h * (b - a) / (b0 - a0);  // tramo dentro de ella
+                // Integrales de sqrt(e (Eg - e)) y de su inverso con e recta entre a y b. Con el ángulo
+                // e = Eg (1 - cos phi) / 2 quedan sin restas de números casi iguales, aun con la banda plana.
+                const auto angle = [&](double e) { return 2.0 * e < Eg ? 2.0 * std::asin(std::sqrt(e / Eg)) : kPi - 2.0 * std::asin(std::sqrt((Eg - e) / Eg)); };
+                const double s = std::sin(0.5 * (angle(a) + angle(b)));
+                const double t = std::clamp((b - a) / (Eg * s), -1.0, 1.0), c = std::sqrt(1.0 - t * t);
+                const double arc = std::abs(t) > 1e-8 ? std::asin(t) / t : 1.0;
+                action += inside * std::sqrt(Eg) * 0.25 * ((arc - c) / s + 2.0 * c * s);
+                spread += inside * 2.0 * arc / (s * std::sqrt(Eg));
             }
         };
         walk(j.left, j.first, -1, p_left);
