@@ -154,7 +154,7 @@ se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.
 |---|---|
 | [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
 | [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
-| [`tests/`](tests) | 120 pruebas automáticas |
+| [`tests/`](tests) | 121 pruebas automáticas |
 | [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros métodos, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
 | [`instaladores/`](instaladores) | Cómo se arma el programa para Windows, Linux y macOS |

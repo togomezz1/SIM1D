@@ -60,12 +60,12 @@ La tabla~\ref{tab:archivos} recorre el repositorio: el núcleo, el paquete, la v
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Interfaz: \archivo{src/sim1d/gui/}}} \\
 \archivo{app.py} & 440 & Ventana principal, menús y cálculo en segundo plano \\
 \archivo{editor.py} & 452 & Pila de capas y formularios de capa, interfaz y contacto \\
-\archivo{plots.py} & 369 & Las ocho pestañas de gráficas \\
+\archivo{plots.py} & 392 & Las ocho pestañas de gráficas \\
 \archivo{widgets.py} & 210 & Campos numéricos, tabla de defectos y formularios \\
-\archivo{theme.py} & 139 & Colores del modo claro y del oscuro \\
+\archivo{theme.py} & 140 & Colores del modo claro y del oscuro \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Lo demás}} \\
-\archivo{tests/} & 629 & Pruebas automáticas (sección~\ref{sec:pruebas}) \\
+\archivo{tests/} & 654 & Pruebas automáticas (sección~\ref{sec:pruebas}) \\
 \archivo{validation/} & 1616 & Comparaciones con fórmulas, SCAPS-1D y otros métodos (sección~\ref{sec:validacion}) \\
 \archivo{docs/} & & Este documento, sus gráficas y los programas que las hacen (apéndice~\ref{sec:regenerar}) \\
 \archivo{instaladores/} & & Cómo se arma el programa para cada sistema (apéndice~\ref{sec:publicar}) \\
@@ -188,7 +188,7 @@ equivalente, $1.11\times10^{-9}~\mathrm{cm^3/s}$. Esa es la clase de comprobaci�
 
 \subsection{Pruebas automáticas}\label{sec:pruebas}
 
-\code{pytest} corre 120 pruebas en cerca de un minuto. GitHub las repite en Linux, Windows y macOS con cada cambio, abre la ventana en los tres y
+\code{pytest} corre 121 pruebas en cerca de un minuto. GitHub las repite en Linux, Windows y macOS con cada cambio, abre la ventana en los tres y
 sigue las instrucciones de instalación en Windows y en cuatro distribuciones de Linux. El resultado se ve en \url{https://github.com/togomezz1/SIM1D/actions}.
 
 \begin{center}
@@ -199,7 +199,7 @@ sigue las instrucciones de instalación en Windows y en cuatro distribuciones de
 \midrule
 \archivo{test_exact_laws.py} & 34 & Casos con solución exacta \\
 \archivo{test_scaps.py} & 25 & Celdas de SCAPS-1D, a partir de sus archivos originales \\
-\archivo{test_gui.py} & 21 & La ventana: editar, simular, guardar, detener, dibujar y caber en un portátil \\
+\archivo{test_gui.py} & 22 & La ventana: editar, simular, guardar, detener, dibujar y caber en un portátil \\
 \archivo{test_physics.py} & 17 & Leyes de conservación, diodo de Shockley, simetría de espejo y convergencia de la malla \\
 \archivo{test_independent.py} & 8 & Dispositivos al azar, contra el segundo método de solución \\
 \archivo{test_model.py} & 7 & Archivos, valores no válidos y ejemplos incluidos \\
