@@ -78,7 +78,7 @@ En los tres sistemas, la última línea abre la ventana y es la única que hace 
 Los errores más comunes y su solución están en la sección 2.6 de la [documentación](docs/SIM1D_documentacion.pdf).
 
 > Con cada cambio, GitHub instala SIM1D, corre las pruebas y abre la ventana en Windows, Linux y macOS, y sigue estas instrucciones en
-> Ubuntu, Debian y Fedora. [Ver los resultados](https://github.com/togomezz1/SIM1D/actions).
+> Ubuntu, Debian, Fedora y Windows (allí, desde el paso 3). [Ver los resultados](https://github.com/togomezz1/SIM1D/actions).
 
 ## Usar
 
