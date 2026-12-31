@@ -119,6 +119,25 @@ def test_decay_starts_at_the_working_point(open_circuit):
     assert abs(r.decay.y[-1]) < (0.95 if open_circuit else 0.01) * abs(start)
 
 
+def test_a_stricter_time_tolerance_gives_a_smaller_error():
+    device, cond = load_example("union_pn_didactica")
+    core = _core.Solver(device.to_core(cond.T))
+    core.solve_equilibrium()
+    light = optics.solar_generation(device, cond, core)
+    voltages = []
+    for tol in (0.1, 0.01, 0.0015):  # con la última, el redondeo no debe tomarse por un cambio de la solución
+        core.set_generation(light)
+        core.solve(0.0)
+        core.set_time_tolerance(0.05)
+        core.evolve_open_circuit(1.0)
+        core.set_dark()
+        core.set_time_tolerance(tol)
+        core.evolve_open_circuit(1e-6)
+        voltages.append(core.voltage())
+    assert abs(voltages[1] - voltages[2]) < 2e-6
+    assert abs(voltages[0] - voltages[2]) > 30 * abs(voltages[1] - voltages[2])
+
+
 def everything():
     graded = Layer("gradual", 1.0, grading=Grading([[0, 0.2], [0.4, 0.0], [1, 1]], {"Eg": 1.5, "Nc": 1e18}, {"Eg": 0.1}, {"model": "material", "name": "GaAs"}),
                    defects=[Defect("donor", 1e15, 0.3, distribution="gauss", width=0.05, Nt_end=1e16)], varshni_a=4.73e-4, varshni_b=636, bgn_energy=6.92e-3)

@@ -86,8 +86,9 @@ std::complex<double> Solver::admittance(double omega) {
 // mide en los electrones, los huecos y el campo eléctrico, y se devuelve la mayor.
 double Solver::curvature(const Stored& now, double ratio) const {
     double worst = 0.0;
-    // Lo que cambia menos de una millonésima del total no cuenta. Para el campo, `total` es por lo
-    // menos el de una diferencia de potencial de 1 kT.
+    // Lo que cambia menos de una millonésima del total no cuenta, ni con una tolerancia muy estricta lo que
+    // ya es error de redondeo. Para el campo, `total` es por lo menos el de una diferencia de 1 kT.
+    const double least = std::max(1e-6, 1e-8 / time_tol_);
     const auto measure = [&](std::vector<double> Stored::*what, size_t per_interval, double total) {
         double bend = 0.0, change = 0.0;
         for (size_t i = 0; i < (now.*what).size(); ++i) {
@@ -97,7 +98,7 @@ double Solver::curvature(const Stored& now, double ratio) const {
             change += h * std::abs(q - q1);
             total += h * std::abs(q);
         }
-        const double scale = change + 1e-6 * total;
+        const double scale = change + least * total;
         if (scale > 0) worst = std::max(worst, bend / scale);
     };
     measure(&Stored::n, 2, 0.0);
