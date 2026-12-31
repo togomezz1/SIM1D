@@ -155,6 +155,8 @@ private:
     void fluxes(const Interval& iv, const T* u, const T* v, const T* w, T& P, T& Jn, T& Jp) const;
     template <class T>
     T channel_flow(const Channel& c, const T& ua, const T& qa, const T& qb) const;
+    double channel_flow(const Channel& c) const;  // en el estado actual
+    double crossing(const Channel& c) const;      // signo con que suma a la corriente en el corte, o cero
     template <class S>
     S history(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const;
     template <class S, class Sink>
@@ -217,15 +219,22 @@ private:
     bool step_ions(double dt);
     void settle_ions();
     double ion_time() const;
+    void relax();
 
     // tunnel.cpp
     struct Exit { int node; double low, high; };  // por dónde sale un portador según su energía
+    // Interfaz con túnel: sus nodos, los extremos de sus dos capas y dónde aparecen los portadores
+    // que pasan de banda a banda, el hueco en p y el electrón en n.
+    struct Junction { int iface, first, left, right, last, p, n; };
     double band_edge(int node, int band) const;
     std::vector<Exit> exits(int start, int dir, int band, bool cross_marked) const;
     double barrier(int start, int dir, int band, double E) const;
     void add_intraband(int left, int right, int band, double prefactor, double mass);
-    void add_band_to_band(int first, int left, int right, int last, double reduced_mass);
+    void add_band_to_band(const Junction& j, double reduced_mass);
+    void find_junctions();
     void update_channels();
+    double barrier_change(const std::vector<double>& y, int parts, int part, std::vector<double>& out);
+    std::array<double, 2> follow_barriers(const BandMatrix& J, std::vector<double>& x, int parts, double tol);
 
     Device dev_;
     double Vt_;
@@ -262,6 +271,7 @@ private:
     struct Circuit { bool on; double alpha, beta, gamma; };
     Circuit circuit_{false, 1.0, 0.0, 0.0};
 
+    std::vector<Junction> junctions_;
     std::vector<Channel> channels_;
     RealSystem sys_;
 };

@@ -5,7 +5,8 @@
 // sumar sobre energías la probabilidad de paso
 //   exp(-2 int k dx),  k = sqrt(2 m (B - E)) / hbar,
 // con B el borde de la banda, recto entre nodos. Las intensidades se recalculan en cada
-// iteración de Newton con el potencial de ese momento.
+// iteración de Newton con el potencial de ese momento, y follow_barriers() añade a la solución
+// de cada sistema lineal cómo cambian con él.
 #include "sim1d/physics.hpp"
 
 #include <limits>
@@ -74,49 +75,62 @@ void Solver::add_intraband(int left, int right, int band, double prefactor, doub
     // Una barrera formada por una capa entera toca dos interfaces: solo se cuenta desde la izquierda.
     const auto L = left < 0 ? std::vector<Exit>{{left, -kInf, kInf}} : exits(left, -1, band, metal);
     const auto R = right >= N ? std::vector<Exit>{{right, -kInf, kInf}} : exits(right, +1, band, true);
-    const double top = std::max(left < 0 ? -kInf : L[0].low, right >= N ? -kInf : R[0].low);
+    const double top = std::max(L[0].low, R[0].low);
     const double scale = 2.0 * kWave * std::sqrt(mass * Vt_);
     const auto action = [&](double E) {
         return scale * ((left < 0 ? 0.0 : barrier(left, -1, band, E)) + (right >= N ? 0.0 : barrier(right, +1, band, E)));
     };
+    // A menos de 2 kT de la cima el portador no salta: llega por deriva y difusión hasta la
+    // interfaz, y el túnel solo le facilita cruzarla. Es el mínimo de SCAPS-1D, con un paso gradual.
+    const auto far = [&](const Exit& e) { return std::clamp(2.0 * (top - e.low - 2.0), 0.0, 1.0); };
+    const auto edge = [&](int node) { return node < 0 || node >= N ? -kInf : band_edge(node, band); };
+
     for (const Exit& l : L)
         for (const Exit& r : R) {
             const double low = std::max(l.low, r.low), high = std::min({l.high, r.high, top});
             if (!(high - low > 1e-9)) continue;
             if (action(high) > top - high + 40.0) break;  // despreciable frente a pasar por encima
-            const bool from_left = l.low >= r.low;  // las energías se miden desde la banda más alta
-            Channel c{from_left ? l.node : r.node, from_left ? r.node : l.node, band, band, 0.0, 0.0};
-            if (!dev_.fermi_dirac) {
-                c.K = prefactor * integrate(low, high, [&](double E) { return std::exp(low - E - action(E)); });
-                channels_.push_back(c);
-                continue;
-            }
-            const int bins = std::max(1, int(std::ceil(2.0 * (high - low))));
-            for (int i = 0; i < bins; ++i) {
-                const double a = low + (high - low) * i / bins, b = low + (high - low) * (i + 1) / bins;
-                c.E = 0.5 * (a + b) - low;
-                c.K = prefactor * integrate(a, b, [&](double E) { return std::exp(-action(E)); });
-                channels_.push_back(c);
-            }
+            const auto join = [&](int from, int to, double share) {
+                if (share <= 0.0) return;
+                // Las energías se miden desde la banda más alta de las dos.
+                Channel c{from, to, band, band, 0.0, 0.0};
+                if (edge(to) > edge(from)) std::swap(c.a, c.b);
+                const double zero = edge(c.a);
+                if (!dev_.fermi_dirac) {
+                    c.K = share * prefactor * integrate(low, high, [&](double E) { return std::exp(zero - E - action(E)); });
+                    channels_.push_back(c);
+                    return;
+                }
+                // Un canal por energía: con esta estadística, quien ocupa cada una no se puede sacar de la integral.
+                const int n = std::max(1, int(std::ceil(high - low)));
+                const double h = (high - low) / n;
+                for (int i = 0; i < 2 * n; ++i) {
+                    const double E = low + (i / 2 + 0.5 + (i % 2 ? 0.5 : -0.5) / std::sqrt(3.0)) * h;
+                    c.E = E - zero;
+                    c.K = share * prefactor * 0.5 * h * std::exp(-action(E));
+                    channels_.push_back(c);
+                }
+            };
+            const double fl = l.node == left ? 1.0 : far(l), fr = r.node == right ? 1.0 : far(r);
+            join(l.node, r.node, fl * fr);
+            join(left, r.node, (1.0 - fl) * fr);
+            join(l.node, right, fl * (1.0 - fr));
+            join(left, right, (1.0 - fl) * (1.0 - fr));
         }
 }
 
 // Túnel directo entre la banda de valencia del lado p de una unión y la de conducción del lado
 // n, con la relación de dispersión de dos bandas de Kane:
 //   k^2 = (Ec - E)(E - Ev) 4 mr / (hbar^2 Eg).
-// Los nodos van de `first` a `last` y la unión está entre `left` y `right`.
-void Solver::add_band_to_band(int first, int left, int right, int last, double reduced_mass) {
+void Solver::add_band_to_band(const Junction& j, double reduced_mass) {
     const auto Ec = [&](int i) { return band_edge(i, kV); };
     const auto Ev = [&](int i) { return -band_edge(i, kW); };
-    const bool p_left = Ev(first) > Ev(last);
-    const int p_end = p_left ? first : last, n_end = p_left ? last : first, dir = p_left ? 1 : -1;
-    // Los portadores aparecen donde cada banda llega a su extremo, ya fuera de la barrera.
-    int p = p_left ? left : right, n = p_left ? right : left;
-    for (int i = p; i != p_end - dir; i -= dir)
-        if (Ev(i) > Ev(p) + 0.1) p = i;
-    for (int i = n; i != n_end + dir; i += dir)
-        if (Ec(i) < Ec(n) - 0.1) n = i;
-    const double low = Ec(n), high = Ev(p);
+    const bool p_left = j.p <= j.left;
+    double low = kInf, high = -kInf;
+    for (int i = j.first; i <= j.last; ++i) {
+        if ((i <= j.left) == p_left || j.left == j.right) high = std::max(high, Ev(i));
+        if ((i <= j.left) != p_left || j.left == j.right) low = std::min(low, Ec(i));
+    }
     if (!(high > low)) return;  // las bandas no se traslapan: no hay túnel directo
 
     // Primitivas de sqrt(e (Eg - e)) y de 1/sqrt(e (Eg - e)).
@@ -126,33 +140,66 @@ void Solver::add_band_to_band(int first, int left, int right, int last, double r
     };
     const auto rate = [&](double E) {  // portadores por cm^2, por segundo y por eV
         double action = 0.0, spread = 0.0;
-        for (int i = p; i != n; i += dir) {
-            const Interval& iv = iv_[std::min(i, i + dir)];
-            if (iv.iface >= 0) continue;
-            const double Eg = 0.5 * (Ec(i) - Ev(i) + Ec(i + dir) - Ev(i + dir));
-            double a = Ec(i) - E, b = Ec(i + dir) - E;
-            const double slope = (b - a) / iv.h;
-            a = std::clamp(a, 0.0, Eg);
-            b = std::clamp(b, 0.0, Eg);
-            if (a == b && (a == 0.0 || a == Eg)) continue;  // fuera de la banda prohibida
-            if (std::abs(b - a) > 1e-6 * Eg) {
-                action += (outer(b, Eg) - outer(a, Eg)) / slope / std::sqrt(Eg);
-                spread += (inner(b, Eg) - inner(a, Eg)) / slope * std::sqrt(Eg);
-            } else {
-                action += iv.h * std::sqrt(a * (Eg - a) / Eg);
-                spread += iv.h * std::sqrt(Eg / (a * (Eg - a)));
+        // De la unión hacia afuera, hasta donde el portador vuelve a tener estados.
+        const auto walk = [&](int i, int end, int dir, bool to_valence) {
+            for (; i != end && (to_valence ? Ev(i) < E : Ec(i) > E); i += dir) {
+                const double Eg = 0.5 * (Ec(i) - Ev(i) + Ec(i + dir) - Ev(i + dir)), h = iv_[std::min(i, i + dir)].h;
+                double a = Ec(i) - E, b = Ec(i + dir) - E;
+                const double slope = (b - a) / h;
+                a = std::clamp(a, 0.0, Eg);
+                b = std::clamp(b, 0.0, Eg);
+                if (a == b && (a == 0.0 || a == Eg)) continue;  // fuera de la banda prohibida
+                if (std::abs(b - a) > 1e-6 * Eg) {
+                    action += (outer(b, Eg) - outer(a, Eg)) / slope / std::sqrt(Eg);
+                    spread += (inner(b, Eg) - inner(a, Eg)) / slope * std::sqrt(Eg);
+                } else {
+                    action += h * std::sqrt(a * (Eg - a) / Eg);
+                    spread += h * std::sqrt(Eg / (a * (Eg - a)));
+                }
             }
-        }
+        };
+        walk(j.left, j.first, -1, p_left);
+        walk(j.right, j.last, +1, !p_left);
         const double k = kWave * std::sqrt(2.0 * reduced_mass * Vt_);
         // WKB con todos los movimientos paralelos al plano. El factor pi^2/9 lleva el resultado
         // al de Kane, que resuelve el campo uniforme sin esa aproximación.
         return kPi * kPi / 9.0 * std::exp(-2.0 * k * action) * k /
                (4.0 * kPi * kPi * kHbarEV * std::max(spread, 1e-10));
     };
-    const int bins = std::max(1, int(std::ceil(2.0 * (high - low))));
-    for (int i = 0; i < bins; ++i) {
-        const double E = low + (high - low) * (i + 0.5) / bins;
-        channels_.push_back({n, p, kV, kW, E, rate(E) * Vt_ * (high - low) / bins});
+    // Tramos de 1 kT sobre una rejilla fija, con dos puntos de Gauss en cada uno: al moverse las
+    // bandas, los tramos de los extremos entran y salen poco a poco.
+    for (double m = std::floor(low); m < high; ++m) {
+        const double a = std::max(low, m), h = std::min(high, m + 1.0) - a;
+        if (h < 1e-12) continue;
+        for (const double at : {0.5 - 0.5 / std::sqrt(3.0), 0.5 + 0.5 / std::sqrt(3.0)})
+            channels_.push_back({j.n, j.p, kV, kW, a + at * h, rate(a + at * h) * Vt_ * 0.5 * h});
+    }
+}
+
+// Interfaces con túnel. Los portadores que pasan de banda a banda aparecen donde termina la zona
+// de carga en equilibrio, y ahí se siguen poniendo con cualquier voltaje.
+void Solver::find_junctions() {
+    junctions_.clear();
+    int first = 0;  // primer nodo de la capa de la izquierda
+    for (int k = 0; k < int(iv_.size()); ++k) {
+        const bool wall = iv_[k].iface >= 0;
+        if (!wall && (k == 0 || iv_[k - 1].iface >= 0 || iv_[k - 1].layer == iv_[k].layer)) continue;
+        Junction j{wall ? iv_[k].layer : iv_[k - 1].layer, first, k, wall ? k + 1 : k, 0, 0, 0};
+        first = j.last = j.right;
+        while (j.last < num_nodes() - 1 && iv_[j.last].iface < 0 && iv_[j.last].layer == iv_[j.right].layer) ++j.last;
+        if (!dev_.interfaces[j.iface].tunnel && !dev_.interfaces[j.iface].band_to_band) continue;
+        // El primer nodo, desde la unión, donde la banda ya casi llegó a su extremo.
+        const auto settle = [&](int from, int end, int dir, int band) {
+            double lowest = kInf;
+            for (int i = from; i != end + dir; i += dir) lowest = std::min(lowest, band_edge(i, band));
+            int i = from;
+            while (band_edge(i, band) > lowest + 0.1) i += dir;
+            return i;
+        };
+        const bool p_left = band_edge(j.first, kW) < band_edge(j.last, kW);
+        j.p = p_left ? settle(j.left, j.first, -1, kW) : settle(j.right, j.last, +1, kW);
+        j.n = p_left ? settle(j.right, j.last, +1, kV) : settle(j.left, j.first, -1, kV);
+        junctions_.push_back(j);
     }
 }
 
@@ -166,26 +213,100 @@ void Solver::update_channels() {
     };
     contact(dev_.left, -1, 0, mat_.front());
     contact(dev_.right, N - 1, N, mat_.back());
-
-    int first = 0;  // primer nodo de la capa de la izquierda
-    for (size_t k = 0; k < iv_.size(); ++k) {
-        const bool wall = iv_[k].iface >= 0;
-        const bool border = wall || (k > 0 && iv_[k - 1].iface < 0 && iv_[k - 1].layer != iv_[k].layer);
-        if (!border) continue;
-        const int left = int(k), right = wall ? left + 1 : left;
-        const Interface& f = dev_.interfaces[wall ? iv_[k].layer : iv_[k - 1].layer];
-        if (f.tunnel && wall) {
-            const Material &a = mat_[iv_[k].mat_l], &b = mat_[iv_[k].mat_r];
-            add_intraband(left, right, kV, std::min(a.vth_n * a.Nc, b.vth_n * b.Nc), f.mass_n);
-            add_intraband(left, right, kW, std::min(a.vth_p * a.Nv, b.vth_p * b.Nv), f.mass_p);
+    for (const Junction& j : junctions_) {
+        const Interface& f = dev_.interfaces[j.iface];
+        if (f.tunnel && j.left != j.right) {
+            const Material &a = at(j.left), &b = at(j.right);
+            add_intraband(j.left, j.right, kV, std::min(a.vth_n * a.Nc, b.vth_n * b.Nc), f.mass_n);
+            add_intraband(j.left, j.right, kW, std::min(a.vth_p * a.Nv, b.vth_p * b.Nv), f.mass_p);
         }
-        if (f.band_to_band) {
-            int last = right;
-            while (last < N - 1 && iv_[last].iface < 0 && iv_[last].layer == iv_[right].layer) ++last;
-            add_band_to_band(first, left, right, last, f.mass_n * f.mass_p / (f.mass_n + f.mass_p));
-        }
-        first = right;
+        if (f.band_to_band) add_band_to_band(j, f.mass_n * f.mass_p / (f.mass_n + f.mass_p));
     }
+}
+
+// Lo que cambian los flujos de túnel si el potencial se mueve en la dirección y, por el solo
+// cambio de las barreras: lo que depende de los cuasi-Fermi ya está en el jacobiano. Lo suma a
+// las filas de `out` y devuelve el cambio de la corriente en el corte. Con `parts` = 2 los
+// números son complejos y `part` dice si se toma la parte real o la imaginaria.
+double Solver::barrier_change(const std::vector<double>& y, int parts, int part, std::vector<double>& out) {
+    const int N = num_nodes();
+    double largest = 0.0, J = 0.0;
+    for (int i = 0; i < N; ++i) largest = std::max(largest, std::abs(y[parts * i + part]));
+    if (largest == 0.0) return 0.0;
+    const double h = 0.01 / largest;
+    const std::vector<double> u = u_;
+    const std::vector<Channel> now = channels_;
+    for (const double side : {h, -h}) {
+        for (int i = 0; i < N; ++i) u_[i] = u[i] + side * y[parts * i + part];
+        update_channels();
+        u_ = u;
+        for (const Channel& c : channels_) {
+            const double flow = channel_flow(c) / (2.0 * side);
+            const auto take = [&](int node, int band, double taken) {
+                out[parts * (nv_ * node + band) + part] += (band == kV ? -taken : taken) * flow;
+            };
+            take(c.a, c.from, 1.0);
+            if (c.b >= 0 && c.b < N) take(c.b, c.to, c.from == c.to ? -1.0 : 1.0);
+            J += crossing(c) * flow;
+        }
+    }
+    channels_ = now;
+    return J;
+}
+
+// Completa la solución x = J^-1 b de un sistema lineal con la respuesta T de las barreras, que
+// une cada canal con el potencial de todos los nodos que atraviesa: (J + T) x = b. Como T solo
+// mira el potencial, se itera sobre él con el método BiCGStab hasta un error relativo `tol`.
+// Devuelve lo que se le suma por eso a la corriente en el corte.
+std::array<double, 2> Solver::follow_barriers(const BandMatrix& J, std::vector<double>& x, int parts, double tol) {
+    std::array<double, 2> extra{0.0, 0.0};
+    if (channels_.empty()) return extra;
+    using Vector = std::vector<double>;
+    const size_t n = size_t(num_nodes()) * parts;
+    const auto potential = [&](const Vector& all) {
+        Vector y(n);
+        for (size_t i = 0; i < n; ++i) y[i] = all[(i / parts) * nv_ * parts + i % parts];
+        return y;
+    };
+    const auto respond = [&](const Vector& y) {  // J^-1 T y
+        Vector r(x.size(), 0.0);
+        for (int part = 0; part < parts; ++part) extra[part] = barrier_change(y, parts, part, r);
+        J.solve(r);
+        return r;
+    };
+    const auto apply = [&](const Vector& y) {  // (1 + J^-1 T) y, solo el potencial
+        Vector r = potential(respond(y));
+        for (size_t i = 0; i < n; ++i) r[i] += y[i];
+        return r;
+    };
+    const auto dot = [](const Vector& a, const Vector& b) {
+        double s = 0.0;
+        for (size_t i = 0; i < a.size(); ++i) s += a[i] * b[i];
+        return s;
+    };
+    const Vector b = potential(x);
+    Vector y = b, r = apply(y), p(n, 0.0), v(n, 0.0);
+    for (size_t i = 0; i < n; ++i) r[i] = b[i] - r[i];
+    const Vector r0 = r;
+    const double goal = tol * tol * dot(b, b);
+    double rho = 1.0, alpha = 1.0, omega = 1.0;
+    for (int it = 0; it < 30 && dot(r, r) > goal; ++it) {
+        const double next = dot(r0, r), beta = next / rho * alpha / omega;
+        rho = next;
+        for (size_t i = 0; i < n; ++i) p[i] = r[i] + beta * (p[i] - omega * v[i]);
+        v = apply(p);
+        alpha = rho / dot(r0, v);
+        for (size_t i = 0; i < n; ++i) r[i] -= alpha * v[i];
+        for (size_t i = 0; i < n; ++i) y[i] += alpha * p[i];
+        if (dot(r, r) <= goal) break;
+        const Vector t = apply(r);
+        omega = dot(t, r) / dot(t, t);
+        for (size_t i = 0; i < n; ++i) y[i] += omega * r[i];
+        for (size_t i = 0; i < n; ++i) r[i] -= omega * t[i];
+    }
+    const Vector change = respond(y);
+    for (size_t i = 0; i < x.size(); ++i) x[i] -= change[i];
+    return extra;
 }
 
 }  // namespace sim1d

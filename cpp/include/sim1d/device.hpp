@@ -40,6 +40,7 @@ struct Layer {
     // Entre ellas se interpola. Vacío: la capa es uniforme y vale lo de arriba.
     std::vector<double> at;
     std::vector<Layer> samples;
+    std::vector<double> kinks;  // posiciones donde el perfil cambia de pendiente: ahí va un nodo
 };
 
 struct Interface {

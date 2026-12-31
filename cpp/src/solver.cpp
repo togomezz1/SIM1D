@@ -132,6 +132,14 @@ void Solver::build_mesh() {
         double s = 0.0;
         x0_.push_back(x0);
         for (double h : graded_steps(L.thickness, dev_.mesh.h_min, dev_.mesh.growth, L.thickness * dev_.mesh.h_max)) {
+            for (double kink : L.kinks) {
+                const double part = kink * L.thickness - s;
+                if (part < 1e-3 * h || h - part < 1e-3 * h) continue;
+                iv_.push_back({int(k), part, -1, 0, 0});
+                s += part;
+                x_.push_back(x0 + s);
+                h -= part;
+            }
             iv_.push_back({int(k), h, -1, 0, 0});
             s += h;
             x_.push_back(x0 + s);
@@ -207,7 +215,7 @@ void Solver::allocate() {
 
 // Parte los intervalos donde una banda cambia más de max_drop kT en equilibrio. El pico de
 // recombinación de una unión mide unos pocos kT: una malla que solo mira el espesor de la
-// capa puede saltárselo.
+// capa puede saltárselo. En una capa graduada las densidades siguen al gap y se pide el doble.
 void Solver::refine_mesh() {
     for (int pass = 0; pass < 5; ++pass) {
         try {
@@ -222,7 +230,8 @@ void Solver::refine_mesh() {
             const Material &a = mat_[part.mat_l], &b = mat_[part.mat_r];
             const double du = u_[k + 1] - u_[k], dc = du + (b.chi - a.chi), dv = dc + (b.Eg - a.Eg);
             const double drop = std::max({std::abs(du), std::abs(dc), std::abs(dv)});
-            const int m = part.iface >= 0 ? 1 : std::max(1, int(std::ceil(drop / dev_.mesh.max_drop)));
+            const double limit = dev_.mesh.max_drop * (part.mat_l == part.mat_r ? 1.0 : 0.5);
+            const int m = part.iface >= 0 ? 1 : std::max(1, int(std::ceil(drop / limit)));
             part.h /= m;
             for (int j = 1; j <= m; ++j) {
                 iv.push_back(part);
@@ -292,14 +301,19 @@ double Solver::current_now() const {
         fluxes<double>(iv_[cut_], &u_[cut_], &v_[cut_], &w_[cut_], P, Jn, Jp);
         J -= rule_.a * P + history(rule_, &Stored::P, cut_);
     }
-    for (const Channel& c : channels_) {
-        if (cut_ < std::min(c.a, c.b) || cut_ >= std::max(c.a, c.b)) continue;
-        const std::vector<double>&qa = c.from == kV ? v_ : w_, &qb = c.to == kV ? v_ : w_;
-        const double end = c.b < 0 ? efm_l_ : c.b >= num_nodes() ? efm_r_ : qb[c.b];
-        const double sign = (c.to == kW && c.from == kW ? 1.0 : -1.0) * (c.b > c.a ? 1.0 : -1.0);
-        J += sign * channel_flow<double>(c, u_[c.a], qa[c.a], end);
-    }
+    for (const Channel& c : channels_)
+        if (const double sign = crossing(c)) J += sign * channel_flow(c);
     return J;
+}
+
+double Solver::channel_flow(const Channel& c) const {
+    const std::vector<double>&qa = c.from == kV ? v_ : w_, &qb = c.to == kV ? v_ : w_;
+    return channel_flow<double>(c, u_[c.a], qa[c.a], c.b < 0 ? efm_l_ : c.b >= num_nodes() ? efm_r_ : qb[c.b]);
+}
+
+double Solver::crossing(const Channel& c) const {
+    if (cut_ < std::min(c.a, c.b) || cut_ >= std::max(c.a, c.b)) return 0.0;
+    return (c.to == kW && c.from == kW ? 1.0 : -1.0) * (c.b > c.a ? 1.0 : -1.0);
 }
 
 // Menos la derivada del residuo respecto al voltaje [1/V]: lo que mueve al sistema un cambio en
@@ -401,11 +415,16 @@ bool Solver::newton(int max_it, double tol) {
         for (int i = 0; i < nv_ * N; ++i) d[i] = -sys_.F[i];
         sys_.J.solve(d);
 
-        double J = current_now() + current_response(d, rule_.a), dV = 0.0;
+        // Si va despacio, que el paso tenga en cuenta que las barreras de túnel cambian con él.
+        const auto barriers = [&](std::vector<double>& x) { return it < 3 ? 0.0 : follow_barriers(sys_.J, x, 1, 1e-3)[0]; };
+
+        double J = current_now() + barriers(d), dV = 0.0;
+        J += current_response(d, rule_.a);
         if (circuit_.on) {  // el voltaje del dispositivo es una incógnita más
             std::vector<double> e = voltage_column();
             sys_.J.solve(e);
-            const double unit = forward_left_ ? kQ : -kQ, slope = current_response(e, rule_.a);
+            const double extra = barriers(e), slope = extra + current_response(e, rule_.a);
+            const double unit = forward_left_ ? kQ : -kQ;
             dV = (circuit_.gamma - circuit_.alpha * V_ - circuit_.beta * unit * J) /
                  (circuit_.alpha + circuit_.beta * unit * slope);
             for (int i = 0; i < nv_ * N; ++i) d[i] += dV * e[i];
@@ -538,7 +557,11 @@ void Solver::solve_equilibrium() {
         past_[0].ions[k] = past_[0].ions[k + 1] = mat_[iv.mat_l].ions;
     }
     if (!solve_poisson_only(500, 1e-10)) throw std::runtime_error("Poisson no convergió en equilibrio");
-    if (has_ions()) settle_ions();
+    find_junctions();
+    if (has_ions()) {
+        settle_ions();
+        find_junctions();
+    }
     update_channels();
 }
 
@@ -566,7 +589,19 @@ void Solver::solve(double V) {
         set_contacts(inside);  // volver al último estado bueno
         restore(start);
         step *= 0.5;
-        if (std::abs(step) < 1e-4) break;
+        if (std::abs(step) >= 1e-4) continue;
+        // No hay solución vecina, como en el valle de un diodo túnel, donde la curva se dobla: se
+        // deja que el dispositivo evolucione hasta la otra.
+        step = std::copysign(std::min(0.01, std::abs(V - done)), V - done);
+        connect(done + step);
+        relax();
+        if (!attempt()) {
+            set_contacts(inside);
+            restore(start);
+            break;
+        }
+        done = std::abs(V - done) <= std::abs(step) ? V : done + step;
+        if (done == V) return;
     }
 
     // Último recurso: encender la luz poco a poco desde el estado actual.
@@ -617,7 +652,8 @@ std::vector<double> Solver::quantum_efficiency(const std::vector<double>& absorb
             d[row + kW] += absorbed[k * M + j];
         }
         sys_.J.solve(d);
-        qe[k] = (forward_left_ ? -1.0 : 1.0) * current_response(d, 0.0);
+        const double extra = follow_barriers(sys_.J, d, 1, 1e-8)[0];
+        qe[k] = (forward_left_ ? -1.0 : 1.0) * (extra + current_response(d, 0.0));
     }
     return qe;
 }
@@ -635,10 +671,7 @@ double Solver::current_nonuniformity() const {
         }
         for (const Channel& c : channels_) {
             if (int(k) < std::min(c.a, c.b) || int(k) >= std::max(c.a, c.b)) continue;
-            const std::vector<double>&qa = c.from == kV ? v_ : w_, &qb = c.to == kV ? v_ : w_;
-            const double end = c.b < 0 ? efm_l_ : c.b >= num_nodes() ? efm_r_ : qb[c.b];
-            total += (c.to == kW && c.from == kW ? 1.0 : -1.0) * (c.b > c.a ? 1.0 : -1.0) *
-                     channel_flow<double>(c, u_[c.a], qa[c.a], end);
+            total += (c.to == kW && c.from == kW ? 1.0 : -1.0) * (c.b > c.a ? 1.0 : -1.0) * channel_flow(c);
         }
         lo = std::min(lo, total);
         hi = std::max(hi, total);

@@ -73,9 +73,10 @@ std::complex<double> Solver::admittance(double omega) {
     std::vector<double> d(2 * n, 0.0);
     for (int i = 0; i < n; ++i) d[2 * i] = e[i];
     sys.J.solve(d);
+    const std::array<double, 2> extra = follow_barriers(sys.J, d, 2, 1e-8);
     std::vector<C> x(n);
     for (int i = 0; i < n; ++i) x[i] = C(d[2 * i], d[2 * i + 1]);
-    const C y = (forward_left_ ? kQ : -kQ) * current_response(x, rule.a) + Gsh_;
+    const C y = (forward_left_ ? kQ : -kQ) * (current_response(x, rule.a) + C(extra[0], extra[1])) + Gsh_;
     return y / (1.0 + Rs_ * y);  // visto desde los terminales
 }
 
@@ -164,6 +165,32 @@ void Solver::march(double duration, double V, bool open) {
         next_dt_ = dt * std::clamp(0.8 / std::max(bend, 1e-9), 0.3, 2.0);  // BDF2 es estable hasta 1 + sqrt(2)
     }
     circuit_.on = false;
+}
+
+// Deja evolucionar el dispositivo, con los contactos como están, hasta que casi no cambie. Son
+// pasos de Euler hacia atrás cada vez más largos: importa a dónde llega y no el camino.
+void Solver::relax() {
+    const std::vector<double> ions = past_[0].ions;
+    past_[0] = store();
+    for (double dt = 1e-13; dt > 1e-20 && dt < 1e3;) {
+        rule_ = {1 / dt, -1 / dt, 0.0};
+        const State here = state();
+        const double V = V_;
+        bool ok = false;
+        try {
+            ok = newton(20, 1e-7);
+        } catch (const std::runtime_error&) {
+        }
+        if (ok) {
+            past_[0] = store();
+        } else {
+            restore(here);
+            set_contacts(V);
+        }
+        dt *= ok ? 5.0 : 0.1;
+    }
+    rule_ = {};
+    past_[0].ions = ions;
 }
 
 // ---------------------------------------------------------------- iones

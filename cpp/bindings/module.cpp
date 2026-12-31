@@ -52,7 +52,8 @@ PYBIND11_MODULE(_core, m) {
         .def_readwrite("ion_diffusion", &Layer::ion_diffusion)
         .def_readwrite("defects", &Layer::defects)
         .def_readwrite("at", &Layer::at)
-        .def_readwrite("samples", &Layer::samples);
+        .def_readwrite("samples", &Layer::samples)
+        .def_readwrite("kinks", &Layer::kinks);
 
     py::class_<Interface>(m, "Interface")
         .def(py::init<>())

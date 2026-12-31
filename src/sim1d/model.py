@@ -44,14 +44,16 @@ class Defect:
         """Niveles con que se representa el defecto: [(energía, densidad), ...]."""
         if self.distribution == "single" or not self.width > 0:
             return [(self.Et, self.Nt)]
-        low, high, cumulative = DISTRIBUTIONS[self.distribution]
-        # La ocupación cambia en unos pocos kT: con niveles más juntos que eso la suma ya es exacta.
-        n = max(7, math.ceil((high - low) * self.width / (1.5 * KB * T)))
-        z = np.linspace(low, high, n + 1)
-        F = cumulative(z)
-        weight = np.diff(F) / (F[-1] - F[0])
-        energy = self.Et + self.width * 0.5 * (z[1:] + z[:-1])
-        return [(float(e), float(self.Nt * w) if 0 <= e <= Eg else 0.0) for e, w in zip(energy, weight)]
+        low, high, density, total = DISTRIBUTIONS[self.distribution]
+        # Cuadratura de Gauss-Legendre sobre la parte que cae dentro del gap. La ocupación cambia en
+        # unos pocos kT: con un nivel por kT el error de la suma es de una parte en diez mil.
+        n = max(10, math.ceil((high - low) * self.width / (KB * T)))
+        z, weight = np.polynomial.legendre.leggauss(n)
+        low, high = max(low, -self.Et / self.width), min(high, (Eg - self.Et) / self.width)
+        half = 0.5 * max(high - low, 0.0)
+        z = 0.5 * (low + high) + half * z
+        return [(float(self.Et + self.width * a), float(self.Nt * b))
+                for a, b in zip(z, half * weight * density(z) / total)]
 
     def to_core(self, Eg: float, T: float) -> list[_core.Defect]:
         out = []
@@ -63,13 +65,12 @@ class Defect:
         return out
 
 
-_erf = np.vectorize(math.erf, otypes=[float])
-# Límites y función acumulada de cada distribución, en z = (E - Et) / width. Son los de SCAPS-1D.
+# Distribuciones de SCAPS-1D, en z = (E - Et) / width: límites, forma e integral entre ellos.
 DISTRIBUTIONS = {
-    "uniform": (-0.5, 0.5, lambda z: z),
-    "gauss": (-3.0, 3.0, _erf),              # exp(-z^2)
-    "cb_tail": (-7.0, 0.0, np.exp),          # exp(z), cae hacia abajo
-    "vb_tail": (0.0, 7.0, lambda z: -np.exp(-z)),  # exp(-z), cae hacia arriba
+    "uniform": (-0.5, 0.5, np.ones_like, 1.0),
+    "gauss": (-3.0, 3.0, lambda z: np.exp(-z * z), math.sqrt(math.pi) * math.erf(3.0)),
+    "cb_tail": (-7.0, 0.0, np.exp, 1.0 - math.exp(-7.0)),
+    "vb_tail": (0.0, 7.0, lambda z: np.exp(-z), 1.0 - math.exp(-7.0)),
 }
 
 # Propiedades que pueden cambiar con la composición. Las segundas se interpolan en escala
@@ -178,6 +179,7 @@ class Layer:
         if self.grading is not None:
             c.at = self.positions()
             c.samples = [self.at(x).to_core(T) for x in c.at]
+            c.kinks = sorted(p[0] for p in self.grading.profile[1:-1])
         return c
 
 
