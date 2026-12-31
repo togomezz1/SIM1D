@@ -39,11 +39,11 @@ números de la figura~\ref{fig:ventana} se explican en la tabla~\ref{tab:ventana
 segundo después de cada cambio. \\
 3 & Dispositivo y Condiciones & Dos pestañas: de qué está hecha la celda y cómo se la prueba. \\
 4 & Pila de capas & De arriba hacia abajo es de izquierda a derecha en el dispositivo. La letra indica si la capa es tipo \textbf{n},
-\textbf{p} o intrínseca (\textbf{i}). Los contactos y las interfaces también se pueden elegir. \\
+\textbf{p} o intrínseca (\textbf{i}). Los contactos y las interfaces también se pueden elegir. Cada elemento dice si tiene algo especial: composición gradual, túnel o capas ópticas. \\
 5 & Acciones & Agregar, duplicar, mover o eliminar la capa elegida. \\
 6 & Propiedades & Los parámetros del elemento elegido: capa, interfaz o contacto. \\
 7 & Resultados & $\Voc$, $\Jsc$, factor de forma y eficiencia. \\
-8 & Gráficas & Ocho pestañas (figura~\ref{fig:pestanas}). \\
+8 & Gráficas & Nueve pestañas (figura~\ref{fig:pestanas}), y otras cuatro que aparecen cuando se pide lo que muestran (figura~\ref{fig:pestanas2}). \\
 9 & Herramientas de la gráfica & Vista completa, desplazar, ampliar y guardar la imagen. Al mover el cursor sobre la gráfica se leen los
 valores. \\
 10 & Punto de operación & Voltaje al que se dibuja el interior de la celda, desde el equilibrio hasta el último punto calculado.
@@ -74,12 +74,15 @@ sección~\ref{sec:limites}).
 
 \textbf{Recombinación.} Un cero apaga el mecanismo. Los dos tiempos de vida se dan juntos o ninguno.
 
-\textbf{Defectos.} Una fila por nivel. $E_t$ se mide desde la banda de valencia. Un donor es positivo cuando está vacío; un aceptor es negativo
-cuando está ocupado; uno neutro no tiene carga.
+\textbf{Defectos.} $E_t$ se mide desde la banda de valencia. Un donor es positivo cuando está vacío; un aceptor es negativo
+cuando está ocupado; uno neutro no tiene carga. El segundo renglón de cada defecto dice si tiene un solo nivel o cómo se reparten sus niveles en energía
+(sección~\ref{sec:distribuciones}).
 
-\textbf{Absorción de luz.} Cuatro opciones: \menu{Transparente}; \menu{Borde directo}, con la ley $(A+B/h\nu)\sqrt{h\nu-\Eg}$;
-\menu{Silicio cristalino}, con datos medidos; y \menu{Tabla propia}, que lee un archivo de texto con dos columnas, longitud de onda en nm y
-absorción en $\mathrm{cm^{-1}}$. El archivo puede usar espacios, comas o punto y coma, y los encabezados se ignoran.
+\textbf{Absorción de luz.} Cinco opciones: \menu{Transparente}; \menu{Borde directo}, con la ley $(A+B/h\nu)\sqrt{h\nu-\Eg}$;
+\menu{Silicio cristalino}, con datos medidos; \menu{De la biblioteca}, con 18 materiales medidos; y \menu{Tabla propia}, que lee un archivo de texto con la longitud de onda en nm, la
+absorción en $\mathrm{cm^{-1}}$ y, si se conoce, el índice de refracción. El archivo puede usar espacios, comas o punto y coma, y los encabezados se ignoran.
+
+\textbf{Secciones plegadas.} Al final hay tres que se abren con un clic: composición gradual, cambios del gap e iones móviles (sección~\ref{sec:gui_opciones}).
 
 \vspace{0.5em}
 Los campos aceptan notación científica (\code{1e17}). Si se escribe algo que no es un número, o un valor no permitido, el campo se marca en
@@ -111,9 +114,59 @@ pueden agregar defectos. Su densidad va en $\cmsq$ y su energía se mide desde l
 Sin esa opción se escribe la función de trabajo del metal, y si no coincide con la del semiconductor aparece una barrera. $S_n$ y $S_p$ son las
 velocidades de recombinación superficial de electrones y huecos.
 
+\subsection{Opciones de las capas, las interfaces y los contactos}\label{sec:gui_opciones}
+
+Todo lo de esta sección está apagado al crear un dispositivo. La sección~\ref{sec:fisica} explica qué calcula cada opción.
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[t]{0.37\linewidth}
+\vspace{0pt}
+\includegraphics[width=\linewidth]{panel_gradual}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.59\linewidth}
+\vspace{0pt}\small
+\textbf{Composición gradual.} La primera tabla es el perfil: en qué posición de la capa, de 0 a 1, va cada composición $y$. Entre los puntos cambia en línea recta. La segunda tiene los parámetros de los dos materiales puros. La columna
+$y=0$ son los valores de arriba del formulario; en $y=1$ se escriben los del otro, y en \menu{Curvatura}, cuánto se aparta de la línea recta.
+
+\vspace{0.6em}
+\includegraphics[width=0.94\linewidth]{panel_gap}
+
+\textbf{Gap según la temperatura y el dopaje.} Un cero en el primer campo apaga la corrección con la temperatura, y en el tercero, la del dopaje.
+
+\vspace{0.6em}
+\includegraphics[width=0.94\linewidth]{panel_iones}
+
+\textbf{Iones móviles.} Son positivos, y un fondo negativo fijo los compensa. La densidad es el promedio de la capa.
+\end{minipage}
+\caption{Secciones plegables de una capa: el CIGS de \code{cigs\_gradual}, una capa de silicio y la perovskita de \code{perovskita\_iones}.}
+\label{fig:capa_opciones}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[t]{0.40\linewidth}
+\vspace{0pt}
+\includegraphics[width=\linewidth]{panel_capas_tandem}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.56\linewidth}
+\vspace{0pt}\small
+\includegraphics[width=0.94\linewidth]{panel_tunel}
+
+\textbf{Túnel en una interfaz.} \menu{A través de las barreras de esta unión} es para los picos entre dos materiales y para las capas de pocos nanómetros. \menu{De banda a banda} es para la unión túnel de un tándem. Al marcar alguna aparecen las masas de túnel, en masas del electrón.
+
+\vspace{0.6em}
+\includegraphics[width=0.94\linewidth]{panel_optica}
+
+\textbf{Contactos.} También pueden tener túnel a través de su barrera. Las capas ópticas de afuera solo actúan sobre la luz: vidrio, antirreflejo, electrodo transparente o metal. Se elige un material de la biblioteca, o \menu{n y k fijos}.
+\end{minipage}
+\caption{A la izquierda, la pila de \code{tandem\_perovskita\_silicio} con su unión túnel elegida. A la derecha, las propiedades de esa interfaz y las del contacto de \code{perovskita\_iones}.}
+\label{fig:tunel_optica}
+\end{figure}
+
 \subsection{Condiciones de trabajo}
 
-La pestaña \menu{Condiciones} (figura~\ref{fig:condiciones}) fija la temperatura, la luz y los barridos.
+La pestaña \menu{Condiciones} (figura~\ref{fig:condiciones}) fija la temperatura, la luz y los barridos. Más abajo tiene cuatro secciones plegadas, con lo que no hace falta en un cálculo corriente.
 
 \begin{figure}[!htb]
 \centering
@@ -122,7 +175,7 @@ La pestaña \menu{Condiciones} (figura~\ref{fig:condiciones}) fija la temperatur
 \end{minipage}\hfill
 \begin{minipage}[c]{0.56\linewidth}\small
 \textbf{Iluminación.} El espectro es AM1.5G, de $100~\mathrm{mW/cm^2}$, multiplicado por la concentración. La reflectancia es la fracción de
-luz que se pierde en la cara iluminada, igual para todas las longitudes de onda.
+luz que se pierde en la cara iluminada, igual para todas las longitudes de onda. Con \menu{Calcular la reflexión y la interferencia} ya no se escribe: sale de los índices de refracción de todas las capas.
 
 \textbf{Curva J-V.} El barrido a oscuras llega hasta el voltaje final. Con luz se detiene un poco después de $\Voc$, cuando la corriente
 directa pasa del doble de la fotocorriente. El paso solo afecta el dibujo: $\Voc$ y la potencia máxima se buscan aparte, con mucha más
@@ -137,31 +190,68 @@ Si el voltaje final no alcanza a $\Voc$, el programa lo avisa y no informa la ef
 \label{fig:condiciones}
 \end{figure}
 
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[c]{0.40\linewidth}
+\includegraphics[width=\linewidth]{panel_opciones}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.56\linewidth}\small
+\textbf{Resistencias externas.} En serie y en paralelo, en $\mathrm{\Omega\,cm^2}$. Un cero en la segunda quiere decir que no hay fugas.
+
+\textbf{Modelos físicos.} Fermi-Dirac es para dopajes de más de $10^{19}\,\cmcub$. La otra casilla decide si en la curva J-V los iones alcanzan a acomodarse a cada voltaje o se quedan quietos.
+
+\textbf{Capacitancia.} Una curva según el voltaje, a una frecuencia fija, y otra según la frecuencia, a un voltaje fijo.
+
+\textbf{En el tiempo.} \menu{Curva J-V de ida y vuelta}: la celda espera en el voltaje que se indica hasta estabilizarse, baja hasta el voltaje inicial a la rapidez dada y vuelve a subir. \menu{Decaimiento al apagar la luz}: sigue el voltaje a circuito abierto, o la corriente en
+cortocircuito, desde que se apaga.
+
+\vspace{0.5em}
+Cada curva que se marca agrega su propia pestaña a los resultados.
+\end{minipage}
+\caption{Las cuatro secciones plegables de \menu{Condiciones}, abiertas.}
+\label{fig:condiciones_opciones}
+\end{figure}
+
 \subsection{Leer los resultados}
 
 \begin{figure}[p]
 \centering
 \newcommand{\pestana}[2]{\begin{subfigure}[t]{0.485\linewidth}\centering\includegraphics[width=\linewidth]{grafica_#1}\caption{#2}\end{subfigure}}
 \pestana{jv}{Curva J-V}\hfill\pestana{bandas}{Bandas}\\[2mm]
-\pestana{portadores}{Portadores}\hfill\pestana{campo}{Campo eléctrico}\\[2mm]
-\pestana{corrientes}{Corrientes}\hfill\pestana{recombinacion}{Generación y recombinación}\\[2mm]
-\pestana{eqe}{EQE}\hfill\pestana{oscuridad}{J oscura (log)}
-\caption{Las ocho pestañas de resultados, con la celda de perovskita. Los perfiles internos están en cortocircuito y con luz.}
+\pestana{portadores}{Portadores}\hfill\pestana{campo}{Campo}\\[2mm]
+\pestana{corrientes}{Corrientes}\hfill\pestana{recombinacion}{Recombinación}\\[2mm]
+\pestana{eqe}{EQE}\hfill\pestana{oscuridad}{J oscura}
+\caption{Las pestañas de una simulación corriente, con la celda \code{perovskita\_nip}. Los perfiles internos están en cortocircuito y con luz. Falta \menu{Luz}, que está en la figura~\ref{fig:pestanas2}.}
 \label{fig:pestanas}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\newcommand{\pestana}[2]{\begin{subfigure}[t]{0.485\linewidth}\centering\includegraphics[width=\linewidth]{grafica_#1}\caption{#2}\end{subfigure}}
+\pestana{luz}{Luz, con interferencia}\hfill\pestana{histeresis}{Histéresis}\\[2mm]
+\pestana{cv}{C-V}\hfill\pestana{cf}{C-f}\\[2mm]
+\pestana{decaimiento}{Decaimiento}
+\caption{La pestaña \menu{Luz} y las cuatro que aparecen al pedirlas. (a) y (b) son de \code{perovskita\_iones}, (c) y (d) de \code{diodo\_schottky} y (e) de \code{silicio\_homounion}.}
+\label{fig:pestanas2}
 \end{figure}
 
 \begin{itemize}
 \item \textbf{Curva J-V.} Con luz y a oscuras. El punto marca la máxima potencia.
 \item \textbf{Bandas.} $\EC$ y $\EV$ con los dos niveles de cuasi-Fermi. La separación entre los dos niveles es el voltaje que hay disponible en
 cada punto, y su pendiente es la fuerza que mueve la corriente.
-\item \textbf{Portadores.} Densidades de electrones y de huecos.
-\item \textbf{Campo eléctrico.} Muestra dónde cae el voltaje.
+\item \textbf{Portadores.} Densidades de electrones y de huecos, y la de iones móviles si los hay.
+\item \textbf{Campo.} El campo eléctrico, que muestra dónde cae el voltaje.
 \item \textbf{Corrientes.} La de electrones, la de huecos y la suma, que debe ser plana: es una comprobación visual de que el cálculo quedó bien
 resuelto.
-\item \textbf{Generación y recombinación.} Por mecanismo. Si la recombinación se acerca a la generación en alguna zona, ahí se está perdiendo la
+\item \textbf{Recombinación.} Por mecanismo, junto con la generación. Si la recombinación se acerca a la generación en alguna zona, ahí se está perdiendo la
 corriente.
 \item \textbf{EQE.} La curva punteada es la luz absorbida en todo el dispositivo; la distancia entre las dos curvas son las pérdidas.
-\item \textbf{J oscura (log).} En esta escala la pendiente da el factor de idealidad.
+\item \textbf{Luz.} A dónde va cada fotón: a cada capa, reflejado o transmitido.
+\item \textbf{J oscura.} En escala logarítmica, donde la pendiente da el factor de idealidad.
+\item \textbf{Histéresis.} La curva de bajada y la de subida, cada una con su eficiencia, y la estacionaria para comparar.
+\item \textbf{C-V.} La capacitancia y $1/C^2$. Si $1/C^2$ es una recta, se escriben el dopaje y el potencial interno que se leen de ella.
+\item \textbf{C-f.} La capacitancia y $-f\,\dd C/\dd f$, que tiene un máximo en la frecuencia propia de cada defecto.
+\item \textbf{Decaimiento.} El voltaje después de apagar la luz y el tiempo de vida que se deduce de su pendiente.
 \end{itemize}
 
 Los perfiles usan el eje expandido, en el que todas las capas ocupan el mismo ancho aunque unas midan nanómetros y otras micras. Los números

@@ -6,7 +6,7 @@ authors:
   - family-names: "Gómez Zuleta"
     given-names: "Tomás"
     affiliation: "Instituto de Física, Universidad de Antioquia"
-version: 0.1.0
+version: 0.2.0
 date-released: 2026-12-30
 license: MIT
 repository-code: "https://github.com/togomezz1/SIM1D"
@@ -17,4 +17,5 @@ keywords:
   - SCAPS-1D
 abstract: >-
   Programa libre que resuelve en una dimensión la ecuación de Poisson y las de continuidad de electrones y huecos en una celda solar
-  descrita capa por capa. Calcula la curva J-V, la eficiencia, la eficiencia cuántica y los perfiles internos.
+  descrita capa por capa. Calcula la curva J-V, la eficiencia, la eficiencia cuántica, la capacitancia, la respuesta en el tiempo y los
+  perfiles internos. Incluye composición gradual, túnel, interferencia de la luz, estadística de Fermi-Dirac e iones móviles.

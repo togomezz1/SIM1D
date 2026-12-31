@@ -8,12 +8,11 @@ numéricos de las diferencias de constantes. Los datos son de Hamrouni et al. (2
 data/hamrouni_2026/ATTRIBUTION.md.
 
 Las interfaces de estas celdas tienen activado el túnel dentro de cada banda. Solo se nota en la celda con PEDOT:PSS,
-donde una barrera de pocos nanómetros frena a los huecos: sin túnel, su Voc queda 1.1 mV por debajo del de SCAPS.
+donde una barrera de pocos nanómetros frena a los huecos: con las constantes de SCAPS su Voc difiere 0.1 mV, y sin túnel, 1.5 mV.
 """
 
 from __future__ import annotations
 
-import copy
 import csv
 import sys
 from concurrent.futures import ProcessPoolExecutor

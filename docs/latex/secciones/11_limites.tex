@@ -3,39 +3,34 @@
 
 \subsection{Lo que no incluye}
 
-{\small
-\begin{longtable}{@{}P{0.20\linewidth}P{0.37\linewidth}P{0.37\linewidth}@{}}
-\caption{Lo que falta, qué implica y qué se puede hacer mientras tanto.}\label{tab:limites}\\
+\begin{table}[!htb]
+\centering\small
+\caption{Lo que falta, qué implica y qué se puede hacer mientras tanto.}\label{tab:limites}
+\begin{tabularx}{\linewidth}{@{}P{0.21\linewidth}LP{0.35\linewidth}@{}}
 \toprule
 \textbf{Falta} & \textbf{Qué implica} & \textbf{Qué hacer} \\
 \midrule
-\endfirsthead
-\toprule
-\textbf{Falta} & \textbf{Qué implica} & \textbf{Qué hacer} \\
-\midrule
-\endhead
+Dos o tres dimensiones & No hay bordes de grano, contactos que cubran solo una parte ni corriente a lo largo de la capa & Usar propiedades promedio. Las pérdidas en la rejilla van en la resistencia en serie \\
+Superficies texturizadas & La luz cruza capas planas en dirección perpendicular. En el silicio real recorre más camino & Ajustar la reflectancia, o aumentar la absorción \\
+Otros espectros en la ventana & Solo está el AM1.5G, multiplicado por la concentración & Desde Python sirve cualquier luz (sección~\ref{sec:nucleo}) \\
+Túnel hacia defectos & En uniones muy dopadas con muchos defectos, la corriente inversa real es mayor & Subir la sección de captura hasta reproducir la medida \\
+Túnel con fonones & De banda a banda se supone un gap directo. En uno indirecto, como el del silicio, pasa mucha menos corriente & Usar la masa de túnel como parámetro de ajuste \\
+Movilidades variables & No cambian con el dopaje, la temperatura ni el campo & Escribir la que corresponde a cada capa y temperatura \\
+Ionización incompleta & Todos los dopantes dan su portador, también a baja temperatura o con niveles profundos & Escribir la densidad ionizada, o describirlos como defectos \\
+Defectos con varias cargas & Cada defecto es donor, aceptor o neutro. Los anfóteros y los metaestables no están & Poner dos defectos, uno donor y otro aceptor \\
+Reabsorción de la luz emitida & La recombinación radiativa se pierde completa & Usar un $B_{rad}$ menor: el que corresponde a la luz que sí escapa \\
+Excitones & Cada fotón absorbido da un electrón y un hueco libres. No vale en muchas celdas orgánicas & Otro programa. La recombinación de Langevin sí se agrega fácil (sección~\ref{sec:extender}) \\
+Varios iones a la vez & Un solo tipo por capa, positivo, que no sale de ella ni reacciona & Describir el que más se mueve \\
 \bottomrule
-\endfoot
-Dos o tres dimensiones & No hay bordes de grano, texturas ni contactos que cubran solo una parte & Usar propiedades promedio de la capa \\
-Túnel & Una barrera de pocos nanómetros frena más de lo que debería. No se pueden simular uniones túnel, y por tanto tampoco una celda tándem completa & Si el contacto
-real es óhmico gracias al túnel, usar banda plana \\
-Composición gradual & Una capa cuyo gap cambia con la profundidad no se puede escribir directamente & Dividirla en escalones. En una celda tipo CIGS, 20 capas restan 0.06~\% de la
-eficiencia. Más no es mejor: con 400 se pierde 0.24~\%, porque cada interfaz frena un poco \\
-Defectos distribuidos en energía & No hay colas de banda ni distribuciones gaussianas & Poner un nivel en el centro, o varios. En las celdas de artículos, repartir la gaussiana en 25
-niveles cambió la eficiencia 0.1~\% o menos \\
-Resistencias externas & La curva no incluye la rejilla, el vidrio conductor ni los cortocircuitos & Agregarlas después, como en la sección~\ref{sec:resistencias} \\
-Capacitancia y transitorios & No hay C-V, C-f, impedancia ni histéresis & Otro programa. SIMsalabim \cite{koopmans2022}, por ejemplo, simula transitorios e iones móviles \\
-Fermi-Dirac & Con dopajes mayores que $10^{19}\,\cmcub$ las densidades son aproximadas & Desconfiar de los detalles dentro de esas capas (sección~\ref{sec:fisica}) \\
-Óptica de ondas & No hay interferencia, reflexiones internas ni atrapamiento de luz. En películas muy delgadas la corriente real puede ser distinta & Ajustar la reflectancia, o usar una
-absorción efectiva \\
-Gap que depende de $T$ y del dopaje & Solo cambian $\kT$, $N_C$, $N_V$ y las velocidades térmicas & Escribir a mano el valor de $\Eg$ para cada caso \\
-\end{longtable}
-}
+\end{tabularx}
+\end{table}
+
+El que más se nota es el primero, y también el más costoso: con apenas 100 nodos en la segunda dirección, una malla de 500 pasa a 50\,000.
 
 \subsection{Número de capas}
 
 No hay un máximo fijo; se han simulado dispositivos de 100 capas. SCAPS-1D admite 7 \cite{scapsmanual}. El costo es el tiempo, que crece en proporción (sección~\ref{sec:costo}), y que cada interfaz
-agrega una emisión termoiónica.
+agrega una emisión termoiónica. Por eso, si un material cambia poco a poco, es mejor una sola capa de composición gradual que una escalera. En el CIGS de la sección~\ref{sec:ej_cigs}, cuyo gap cae rápido cerca del CdS, una escalera de 20 escalones iguales resta 4.1 puntos de eficiencia, porque los del frente forman barreras, y una de 80 todavía resta 0.2. Con un gradiente suave en toda la capa bastan 40: quedan a 0.03 puntos.
 
 \subsection{Si un cálculo no converge}\label{sec:noconverge}
 
@@ -43,8 +38,10 @@ El programa avisa en qué voltaje se detuvo, y los puntos anteriores son válido
 \begin{enumerate}
 \item \textbf{Unidades.} Es la causa más común. Un espesor en nanómetros o una densidad en $\mathrm{m^{-3}}$ producen dispositivos imposibles.
 \item \textbf{Barreras.} Una capa aislada por barreras de más de unos 1.5~eV casi no intercambia portadores con el resto, y su nivel queda mal definido. Mire el diagrama de bandas en equilibrio.
-\item \textbf{Contactos.} Una función de trabajo lejos de las dos bandas forma una barrera grande. Pruebe primero con banda plana.
+\item \textbf{Contactos.} Una función de trabajo lejos de las dos bandas forma una barrera grande. Pruebe primero con banda plana. Y si las cuatro velocidades de recombinación son cero, los portadores que crea la luz no tienen por dónde salir.
 \item \textbf{Defectos cargados.} Densidades muy superiores al dopaje fijan el nivel de Fermi. Pruebe primero con defectos neutros.
+\item \textbf{Opciones.} Apáguelas todas y vuélvalas a encender de a una.
+\item \textbf{Una unión túnel sola.} Después del pico, la corriente de un diodo túnel baja al subir el voltaje, y la curva puede saltar de un lado a otro, como al medirla con una resistencia en serie. No es un error. Con $R_s=0$ se ve la curva completa.
 \end{enumerate}
 Una buena forma de encontrar el problema es quitar capas hasta que funcione y volverlas a poner de a una.
 
@@ -65,12 +62,12 @@ Por eso conviene:
 
 \subsection{Trabajo futuro}
 
-Lo que más ampliaría el uso del programa, de lo más inmediato a lo más largo:
+De lo más inmediato a lo más largo:
 \begin{enumerate}
-\item Resistencias en serie y en paralelo desde la ventana.
-\item Defectos distribuidos en energía y composición gradual.
-\item Túnel intrabanda en las interfaces, y túnel en los contactos.
-\item Óptica de matriz de transferencia, que incluye la interferencia.
-\item Capacitancia. La EQE ya se calcula como una respuesta lineal (sección~\ref{sec:eqe_num}); la admitancia es el mismo problema con frecuencia.
+\item Elegir el espectro y cargar uno propio desde la ventana.
+\item Movilidades que dependan del dopaje y de la temperatura, con los modelos publicados para el silicio.
+\item Túnel hacia defectos, en las uniones y en las interfaces.
+\item Un modelo sencillo de atrapamiento de luz para superficies texturizadas.
+\item Dos dimensiones, y después tres. Las ecuaciones y los volúmenes finitos son los mismos: la corriente de Scharfetter y Gummel se usa en cada arista de una malla de triángulos \cite{bank1983}. Cambian la malla, el sistema lineal, que deja de ser una banda angosta, y la forma de dibujar el dispositivo.
 \end{enumerate}
 La sección~\ref{sec:extender} muestra cómo empezar. Las contribuciones son bienvenidas en el repositorio.

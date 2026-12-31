@@ -9,32 +9,55 @@ Vasileska y Goodnick \cite{vasileska2006,vasileska2017}.
 
 \begin{itemize}
 \item La celda es uniforme en el plano de las capas: todo depende solo de $x$.
-\item El estado es estacionario y la temperatura, uniforme.
+\item La temperatura es uniforme. El estado es estacionario, salvo en las medidas de la sección~\ref{sec:tiempo}.
 \item Los electrones están en equilibrio entre ellos en la banda de conducción, y los huecos en la de valencia, aunque las dos bandas no estén
 en equilibrio entre sí. Cada población tiene su propio \emph{nivel de cuasi-Fermi}, $\EFn$ y $\EFp$.
-\item Los semiconductores no son degenerados: vale la estadística de Boltzmann.
-\item Los dopantes están completamente ionizados y las movilidades son constantes en cada capa.
+\item Los dopantes están completamente ionizados y las movilidades no dependen del campo ni del dopaje.
 \item Las interfaces son abruptas.
-\item Cada fotón absorbido crea un par electrón-hueco, y la luz no se refleja dentro de la celda.
+\item Cada fotón absorbido por una capa de la celda crea un par electrón-hueco.
 \end{itemize}
+
+Otras simplificaciones son solo el punto de partida, y cada una se puede quitar con una opción. Están apagadas por defecto, porque así calcula también SCAPS-1D y así están
+hechos la mayoría de los artículos (tabla~\ref{tab:opciones}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Lo que se supone por defecto y la opción que lo cambia.}\label{tab:opciones}
+\begin{tabularx}{\linewidth}{@{}LLl@{}}
+\toprule
+\textbf{Por defecto} & \textbf{Con la opción} & \textbf{Sección} \\
+\midrule
+Los semiconductores no son degenerados: estadística de Boltzmann & Estadística de Fermi-Dirac & \ref{sec:fermi} \\
+El gap es fijo & Cambia con la temperatura y con el dopaje & \ref{sec:gap} \\
+Cada defecto tiene un solo nivel & Sus niveles se reparten en energía & \ref{sec:distribuciones} \\
+Cada capa es de un solo material & Su composición cambia con la profundidad & \ref{sec:gradual} \\
+Los portadores pasan por encima de las barreras & También las atraviesan por túnel & \ref{sec:tunel} \\
+La luz se atenúa en línea recta & Se refleja en cada interfaz e interfiere consigo misma & \ref{sec:interferencia} \\
+La curva es la de la celda sola & Incluye resistencias en serie y en paralelo & \ref{sec:circuito} \\
+Todo está quieto & Señal alterna, luz que se apaga, voltaje que cambia e iones que se mueven & \ref{sec:capacitancia}, \ref{sec:tiempo} \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Las ecuaciones}
 
 El sistema fue planteado por Van Roosbroeck en 1950 \cite{vanroosbroeck1950}. Son tres balances. El primero es la ecuación de Poisson: la carga
-curva el potencial electrostático $\phi$. Los otros dos dicen que la corriente de cada portador cambia donde se crean o se pierden portadores.
+curva el potencial electrostático $\phi$. Los otros dos dicen que la corriente de cada portador cambia donde se crean, se pierden o se acumulan portadores.
 
 \begin{equationbox}{Lo que resuelve SIM1D}
 \vspace{-2mm}
 \begin{align}
-\frac{\dd}{\dd x}\!\left(\varepsilon\,\frac{\dd\phi}{\dd x}\right) &= -q\left(p-n+N_D-N_A+\rho_t\right) \label{eq:poisson}\\[2pt]
-\frac{1}{q}\frac{\dd J_n}{\dd x} &= R-G, \qquad\qquad \frac{1}{q}\frac{\dd J_p}{\dd x} = -(R-G) \label{eq:continuidad}\\[2pt]
-J_n &= \mu_n\,n\,\frac{\dd \EFn}{\dd x}, \qquad\quad\;\; J_p = \mu_p\,p\,\frac{\dd \EFp}{\dd x} \label{eq:corrientes}
+\frac{\partial}{\partial x}\!\left(\varepsilon\,\frac{\partial\phi}{\partial x}\right) &= -q\left(p-n+N_D-N_A+\rho_t+c-\bar c\right) \label{eq:poisson}\\[2pt]
+\frac{1}{q}\frac{\partial J_n}{\partial x} &= R_n-G+\frac{\partial n}{\partial t}, \qquad \frac{1}{q}\frac{\partial J_p}{\partial x} = -\left(R_p-G+\frac{\partial p}{\partial t}\right) \label{eq:continuidad}\\[2pt]
+J_n &= \mu_n\,n\,\frac{\partial \EFn}{\partial x}, \qquad\qquad\;\; J_p = \mu_p\,p\,\frac{\partial \EFp}{\partial x} \label{eq:corrientes}
 \end{align}
 \end{equationbox}
 
-Las incógnitas son $\phi(x)$, $\EFn(x)$ y $\EFp(x)$. $G$ es la generación por la luz, $R$ la recombinación neta y $\rho_t$ la carga de los
-defectos dividida por~$q$. Al sumar las dos ecuaciones~\eqref{eq:continuidad} se obtiene que $J=J_n+J_p$ es la misma en todo~$x$: es la corriente
-que se mide por fuera.
+Las incógnitas son $\phi(x)$, $\EFn(x)$ y $\EFp(x)$. $G$ es la generación por la luz; $R_n$ y $R_p$, la recombinación neta de cada portador, y $\rho_t$, la carga de los
+defectos dividida por~$q$. El último término, $c-\bar c$, es la carga de los iones móviles, si los hay (sección~\ref{sec:tiempo}).
+
+En estado estacionario, que es como se calculan casi todas las curvas, las derivadas en el tiempo son cero y se recombinan tantos electrones como huecos, $R_n=R_p=R$. Al sumar las dos
+ecuaciones~\eqref{eq:continuidad} se obtiene entonces que $J=J_n+J_p$ es la misma en todo~$x$: es la corriente que se mide por fuera.
 
 La ecuación~\eqref{eq:corrientes} dice que lo que mueve a los portadores es la pendiente de su cuasi-Fermi. Es otra forma de escribir la suma de
 deriva y difusión. Con $n=N_C\,\ee^{(\EFn-\EC)/\kT}$ y $\EC=-q\phi-\chi$ dentro de una capa uniforme,
@@ -72,8 +95,69 @@ portadores salen sin gastar mucha energía.}
 \label{fig:bandas}
 \end{figure}
 
-La estadística de Boltzmann vale mientras el nivel de Fermi esté a más de unos $3\kT$ de la banda; ahí se equivoca en 2~\%. Cuando la densidad
-iguala a $N_C$, el nivel de Fermi verdadero está 9~meV más arriba. Por eso los dopajes por encima de $\sim10^{19}\,\cmcub$ son aproximados.
+Las ecuaciones~\eqref{eq:densidades} usan la estadística de Boltzmann, que vale mientras el nivel de Fermi esté a más de unos $3\kT$ de la banda; ahí se equivoca en 2~\%. Con dopajes
+por encima de $\sim10^{19}\,\cmcub$ ya no alcanza.
+
+\subsection{Estadística de Fermi-Dirac}\label{sec:fermi}
+
+Dos electrones no pueden ocupar el mismo estado. Si hay pocos, eso no se nota y vale Boltzmann; en una capa muy dopada, los estados de abajo ya están llenos y los
+electrones que siguen tienen que subir. Con bandas parabólicas \cite{blakemore1982},
+
+\begin{equationbox}{Densidades con la estadística de Fermi-Dirac}
+\vspace{-2mm}
+\begin{equation}
+n=N_C\,F_{1/2}(\eta_n), \qquad p=N_V\,F_{1/2}(\eta_p), \qquad F_{1/2}(\eta)=\frac{2}{\sqrt{\pi}}\int_0^\infty\frac{\sqrt{\epsilon}\;\dd\epsilon}{1+\ee^{\epsilon-\eta}},
+\label{eq:fermi}
+\end{equation}
+\end{equationbox}
+
+con $\eta_n=(\EFn-\EC)/\kT$ y $\eta_p=(\EV-\EFp)/\kT$. Conviene escribir $F_{1/2}(\eta)=\gamma\,\ee^{\eta}$: el factor $\gamma$, que nunca pasa de 1, dice cuánto se aparta de Boltzmann
+(figura~\ref{fig:correcciones}(c)). Vale 0.98 a $3\kT$ de la banda, 0.77 en el borde y 0.06 a $5\kT$ dentro de ella. Hay dos consecuencias:
+\begin{itemize}
+\item \textbf{Menos minoritarios.} El producto de las densidades pasa a ser $np=\gamma_n\gamma_p\,n_i^2\,\ee^{(\EFn-\EFp)/\kT}$. En silicio con $10^{20}$ donores por $\cm^3$ baja al 30~\%. La recombinación usa las
+expresiones de siempre con $np-\gamma_n\gamma_p\,n_i^2$ en vez de $np-n_i^2$, para que siga siendo cero en equilibrio.
+\item \textbf{Una difusión más fuerte.} La relación de Einstein pasa a ser $D/\mu=(\kT/q)\,F_{1/2}/F_{1/2}'$, mayor que $\kT/q$. No hay que agregar nada: la ecuación~\eqref{eq:corrientes}, escrita con el
+cuasi-Fermi, ya la contiene.
+\end{itemize}
+
+La opción está en \menu{Condiciones}, \menu{Modelos físicos}. Con dopajes menores que $10^{18}\,\cmcub$ no cambia casi nada; con mayores que $10^{19}$ conviene activarla, y en una unión túnel es indispensable.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{correcciones}
+\caption{Lo que cambia en el silicio con las opciones de las secciones~\ref{sec:fermi} y~\ref{sec:gap}. (a)~El gap según la temperatura: si no se activa, es el que se escribió, a cualquier
+temperatura. (b)~Cuánto lo estrecha el dopaje. (c)~Densidad de electrones según dónde esté su nivel de cuasi-Fermi: dentro de la banda, Boltzmann la exagera.}
+\label{fig:correcciones}
+\end{figure}
+
+\subsection{El gap según la temperatura y el dopaje}\label{sec:gap}
+
+El valor de $\Eg$ que se escribe es el de 300~K en un material poco dopado. Hay dos correcciones, independientes y apagadas por defecto.
+
+\paragraph{Temperatura}
+Al calentarse, la red se dilata y vibra más, y el gap disminuye. Varshni encontró una expresión que describe bien el silicio, el germanio, el GaAs y otros semiconductores \cite{varshni1967}. Aquí se escribe respecto a su valor a 300~K:
+\begin{equation}
+\Eg(T)=\Eg(300)+a\left[\frac{300^2}{300+b}-\frac{T^2}{T+b}\right].
+\label{eq:varshni}
+\end{equation}
+
+\paragraph{Dopaje}
+Con muchos dopantes, los portadores apantallan la red y los niveles de las impurezas forman una banda que se une con la vecina. El gap se estrecha, y con él crece la densidad de minoritarios. SIM1D usa la forma de
+Klaassen, Slotboom y De~Graaff \cite{klaassen1992}, con $N=N_D+N_A$:
+\begin{equation}
+\Delta\Eg=E_b\left[\ln\frac{N}{N_0}+\sqrt{\ln^2\frac{N}{N_0}+\frac12}\,\right].
+\label{eq:bgn}
+\end{equation}
+
+Para el silicio, el botón \menu{Poner los valores del silicio} escribe $a=4.73\times10^{-4}$~eV/K y $b=636$~K \cite{thurmond1975}, $E_b=6.92$~meV y $N_0=1.3\times10^{17}\,\cmcub$ \cite{klaassen1992}. Con ellos el gap
+baja de 1.120 a 1.107~eV entre 300 y 350~K, y un dopaje de $10^{19}\,\cmcub$ le quita 60~meV, que multiplican por diez los minoritarios. El cambio se reparte por igual entre las dos bandas, porque las medidas eléctricas no
+dicen cuánto se mueve cada una.
+
+\begin{purplebox}[title=Con Fermi-Dirac el estrechamiento se corrige solo]
+Lo que se mide es la densidad de minoritarios, y de ella se deduce el estrechamiento suponiendo Boltzmann. Ese valor \emph{aparente} ya incluye el efecto de la degeneración \cite{altermatt2002,yan2013}. Si además se
+activa Fermi-Dirac, se contaría dos veces. Para que el producto $np$ siga siendo el medido, SIM1D le suma al estrechamiento lo que el nivel de Fermi sube respecto al de Boltzmann,
+$k_B\,(300~\mathrm{K})\left[\eta-\ln(N/N_C)\right]$: 3~meV con $10^{19}\,\cmcub$ y 31~meV con $10^{20}$.
+\end{purplebox}
 
 \subsection{Recombinación en el volumen}\label{sec:recombinacion}
 
@@ -131,6 +215,40 @@ cuasi-Fermi están separados. Cada uno deja una huella distinta en la curva a os
 cercano a 2 si domina la recombinación por defectos donde $n\approx p$, como en el interior de una unión \cite{sah1957}, y cercano a 1 si
 los portadores recombinan donde uno de los dos es minoritario.
 
+\subsection{Defectos distribuidos en energía}\label{sec:distribuciones}
+
+En un cristal, un tipo de defecto tiene una sola energía. En un material policristalino o amorfo su entorno cambia de un sitio a otro, y las energías se reparten. Junto a las bandas, además, el
+desorden deja \emph{colas} de estados que decaen exponencialmente. SIM1D tiene las mismas cuatro distribuciones de SCAPS-1D \cite{scapsmanual} (tabla~\ref{tab:distribuciones} y
+figura~\ref{fig:distribuciones}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Distribuciones de defectos. $w$ es la energía característica y $g$, la densidad por unidad de energía, con valor máximo $g_0$. En la ventana se llaman como en la segunda columna.}\label{tab:distribuciones}
+\begin{tabularx}{\linewidth}{@{}lLlll@{}}
+\toprule
+\textbf{\code{distribution}} & \textbf{En la ventana} & \textbf{Forma} & \textbf{Entre} & \textbf{Densidad total} \\
+\midrule
+\code{uniform} & Niveles repartidos & $g=g_0$ & $E_t\pm w/2$ & $N_t=w\,g_0$ \\
+\code{gauss} & Gaussiana & $g=g_0\,\ee^{-(E-E_t)^2/w^2}$ & $E_t\pm3w$ & $N_t=\sqrt\pi\,w\,g_0$ \\
+\code{cb\_tail} & Cola hacia Ec & $g=g_0\,\ee^{(E-E_t)/w}$ & $E_t-7w$ y $E_t$ & $N_t=w\,g_0$ \\
+\code{vb\_tail} & Cola hacia Ev & $g=g_0\,\ee^{-(E-E_t)/w}$ & $E_t$ y $E_t+7w$ & $N_t=w\,g_0$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cada energía recombina y se carga como un defecto independiente, con las mismas secciones de captura:
+\begin{equation}
+R=\int g(E)\,\frac{R_{SRH}(E)}{N_t}\,\dd E .
+\end{equation}
+Para una cola lo usual es poner $E_t$ en el borde de la banda: $E_t=\Eg$ para la de conducción y $E_t=0$ para la de valencia. La parte de la distribución que caiga fuera del gap no se cuenta.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{distribuciones}
+\caption{Las cuatro distribuciones, cada una con $10^{15}\,\cmcub$ defectos en un gap de 1.5~eV. Los círculos son los niveles con que las representa el cálculo (sección~\ref{sec:cuadratura}).}
+\label{fig:distribuciones}
+\end{figure}
+
 \subsection{Carga de los defectos}
 
 Un defecto puede tener carga según esté ocupado o vacío, y esa carga entra en la ecuación de Poisson:
@@ -178,6 +296,97 @@ La teoría cinética da una velocidad efectiva $v/4$, no $v$. SIM1D usa la veloc
 una barrera frena la corriente. Quien prefiera la otra convención puede dividir entre 4 las velocidades térmicas y multiplicar por 4 las secciones
 eficaces.
 
+\subsection{Composición gradual}\label{sec:gradual}
+
+En una aleación como el $\mathrm{Cu(In,Ga)Se_2}$ el gap depende de la proporción de sus componentes, y al cambiarla con la profundidad se le da forma a la celda. En SIM1D la capa es una mezcla de dos materiales, con
+composición $y(x)$ entre 0 y 1. Cada propiedad se interpola entre los valores $P_0$ y $P_1$ de los materiales puros:
+\begin{equation}
+P(y)=P_0(1-y)+P_1\,y-b\,y(1-y) \qquad\text{o}\qquad P(y)=P_0^{\,1-y}\,P_1^{\,y}.
+\label{eq:mezcla}
+\end{equation}
+La primera es para $\Eg$, $\chi$, $\varepsilon_r$, las movilidades y el índice de refracción; $b$ es la curvatura, que en muchas aleaciones es importante para el gap. La segunda es para las cantidades que cambian en
+órdenes de magnitud: $N_C$, $N_V$, dopajes, densidades de defectos, tiempos de vida, coeficientes de recombinación y velocidades térmicas. Es la misma elección de SCAPS-1D \cite{scapsmanual}.
+
+Si $\chi$ y $\Eg$ cambian con $x$, los electrones y los huecos sienten fuerzas distintas. Al derivar las ecuaciones~\eqref{eq:bandas} y~\eqref{eq:densidades} y llevarlas a~\eqref{eq:corrientes} queda deriva y difusión, como
+siempre, pero cada portador con su propio campo \cite{marshak1978}:
+
+\begin{equationbox}{Campos efectivos en una capa gradual}
+\vspace{-2mm}
+\begin{equation}
+\mathcal{E}_n=\mathcal{E}-\frac1q\frac{\dd\chi}{\dd x}-\Vt\,\frac{\dd\ln N_C}{\dd x}, \qquad
+\mathcal{E}_p=\mathcal{E}-\frac1q\frac{\dd(\chi+\Eg)}{\dd x}+\Vt\,\frac{\dd\ln N_V}{\dd x}
+\label{eq:cuasicampos}
+\end{equation}
+\end{equationbox}
+
+En una zona neutra tipo~p los huecos son tantos que la banda de valencia queda plana, y todo el cambio del gap aparece en la de conducción (figura~\ref{fig:gradual}(a)). Un gap que crece hacia atrás es entonces una pendiente que
+empuja a los electrones hacia la unión. Con 0.6~eV en 2.4~\um, son 2.5~kV/cm: de los pares que se crean a 2~\um\ de profundidad se recoge el 58~\%, contra el 7~\% sin gradiente. La sección~\ref{sec:ej_cigs} usa ese efecto para
+diseñar una celda.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{gradual}
+\caption{Una capa de CIGS cuyo gap crece de 1.04~eV, en el primer 20~\% de su espesor, a 1.64~eV en el contacto de atrás. (a)~La banda de valencia queda plana y la de conducción, inclinada. (b)~Probabilidad de recoger un
+electrón según la profundidad a la que se crea, con el gradiente y sin él.}
+\label{fig:gradual}
+\end{figure}
+
+La absorción también cambia. El espectro de cada material puro se estira en longitud de onda hasta que su borde queda en el gap local, dejando quieto el punto de 300~nm, y los dos se promedian en escala logarítmica con pesos $1-y$ e $y$.
+Si solo se conoce la absorción de uno, se usa esa, corrida.
+
+\subsection{Túnel}\label{sec:tunel}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{tunel}
+\caption{Los tres pasos por túnel que calcula SIM1D. (a)~Dentro de una misma banda, a través del pico que deja un escalón o de una capa muy delgada. (b)~Entre un metal y un semiconductor muy dopado. (c)~De la banda de
+conducción de un lado a la de valencia del otro, en una unión muy dopada.}
+\label{fig:tunel}
+\end{figure}
+
+Una barrera delgada no detiene a todos los portadores que tienen menos energía que ella: los electrones son ondas y una parte pasa al otro lado. La probabilidad se calcula con la aproximación WKB,
+\begin{equation}
+\mathcal{T}(E)=\exp\!\left(-2\int\kappa\,\dd x\right), \qquad \kappa=\frac{\sqrt{2m\left[\EC(x)-E\right]}}{\hbar},
+\label{eq:wkb}
+\end{equation}
+donde la integral va por el tramo en que la banda está por encima de la energía $E$ y $m$ es la masa de túnel. Es muy sensible al espesor: con una barrera de 0.4~eV y la masa del electrón libre, cada nanómetro divide la probabilidad por
+unas 650.
+
+\paragraph{Dentro de una banda}
+La corriente es la suma, sobre las energías por debajo de la cima $E_{\max}$, de lo que intenta pasar en un sentido menos lo que intenta pasar en el otro \cite{tsuesaki1973,padovani1966}. Con las constantes de la emisión termoiónica de la
+ecuación~\eqref{eq:termo_n},
+\begin{equation}
+J_n^{\,\text{túnel}}=-q\,A_n\int^{E_{\max}}\mathcal{T}(E)\left[\ee^{(E_{Fn1}-E)/\kT}-\ee^{(E_{Fn2}-E)/\kT}\right]\frac{\dd E}{\kT} .
+\label{eq:tunel}
+\end{equation}
+En un contacto, $A_n=S_nN_C$. Con Fermi-Dirac cada exponencial $\ee^{\,x}$ se cambia por $\ln(1+\ee^{\,x})$. Para los huecos es igual, con la banda de valencia. Los portadores aparecen y desaparecen donde la banda alcanza la energía a la que cruzan, no
+en la interfaz.
+
+Como en SCAPS-1D \cite{verschraegen2007,scapsmanual}, los portadores que pasan a menos de $2\kT$ de la cima no se cuentan desde lejos: llegan hasta la interfaz por deriva y difusión, que las otras ecuaciones ya incluyen, y el túnel solo les facilita cruzarla.
+
+\paragraph{De banda a banda}
+En una unión con los dos lados muy dopados, la banda de valencia del lado p queda por encima de la de conducción del lado n, y un electrón puede pasar de una a la otra. Es el diodo túnel de Esaki \cite{esaki1958}, y lo que une las dos celdas de un
+tándem. Dentro del gap se usa la relación de dos bandas de Kane \cite{kane1961},
+\begin{equation}
+\kappa=\frac{2}{\hbar}\sqrt{\frac{m_r\,(\EC-E)(E-\EV)}{\Eg}}, \qquad \frac1{m_r}=\frac1{m_n}+\frac1{m_p},
+\end{equation}
+y, al sumar los movimientos paralelos al plano,
+\begin{equation}
+J=\frac{q}{36\,\hbar}\int\frac{\mathcal{T}(E)}{\int\dd x/\kappa}\,\left[f(E-\EFp)-f(E-\EFn)\right]\dd E, \qquad f(E)=\frac{1}{1+\ee^{E/\kT}},
+\label{eq:kane}
+\end{equation}
+en valor absoluto, entre las energías en que las dos bandas se traslapan. El número 36 incluye el factor $\pi^2/9$ que separa a la aproximación WKB de la solución de Kane para un campo uniforme, así que en ese caso las dos coinciden.
+
+\begin{purplebox}[title=Cuándo activarlo y qué no incluye]
+\begin{itemize}
+\item \textbf{En una interfaz:} si el diagrama de bandas muestra un pico de pocos nanómetros. Sin túnel, ese pico frena la corriente más de lo que debería.
+\item \textbf{En un contacto:} si la función de trabajo deja una barrera y el semiconductor está muy dopado, que es como funcionan muchos contactos óhmicos reales.
+\item \textbf{De banda a banda:} en la unión túnel de un tándem, siempre junto con Fermi-Dirac.
+\item No está el túnel hacia los defectos de una interfaz, que SCAPS-1D sí tiene, ni el que ayudan los defectos del volumen o los fonones. En el silicio, de gap indirecto, el túnel de banda a banda necesita un fonón: ahí las masas son un parámetro de
+ajuste.
+\end{itemize}
+\end{purplebox}
+
 \subsection{Defectos de interfaz}\label{sec:interfazdefectos}
 
 Un defecto en la frontera intercambia portadores con las cuatro bandas que lo rodean (figura~\ref{fig:recombinacion}(d)). SIM1D usa el modelo de Pauwels y
@@ -215,7 +424,7 @@ J_n=-q\,S_n\,(n-n_0), \qquad J_p=q\,S_p\,(p-p_0),
 y en el izquierdo, con los signos contrarios. $n_0$ y $p_0$ son las densidades que habría en equilibrio con el metal. Con una barrera, esta condición es
 la emisión termoiónica de un diodo Schottky \cite{crowell1966}. El valor por defecto, $10^7~\mathrm{cm/s}$, es del orden de la velocidad
 térmica: el contacto recoge todo lo que le llega. Un contacto que deje pasar un solo tipo de portador se describe con una $S$ pequeña para el
-otro.
+otro. Si la barrera es delgada, los portadores también la cruzan por túnel (sección~\ref{sec:tunel}).
 
 \subsection{Luz}\label{sec:luz}
 
@@ -229,14 +438,43 @@ que se absorbe según la profundidad: la perovskita necesita menos de una micra;
 \end{figure}
 
 El espectro es el AM1.5G de la norma ASTM G173 \cite{astmg173}, de $1000~\mathrm{W/m^2}$. SIM1D convierte la irradiancia en flujo de fotones $\Gamma(\lambda)$ y
-usa las longitudes de onda entre 280 y 2000~nm, de a 2~nm. Dentro de la celda la luz decae según la ley de Beer-Lambert:
+usa las longitudes de onda entre 280 y 2000~nm, de a 2~nm. Por defecto la luz atraviesa la celda una sola vez y decae según la ley de Beer-Lambert:
 \begin{equation}
 G(x)=\int \left(1-\mathcal{R}\right)\Gamma(\lambda)\;\alpha(\lambda,x)\,\exp\!\left(-\int_0^x\alpha(\lambda,x')\,\dd x'\right)\dd\lambda ,
 \label{eq:beer}
 \end{equation}
 donde $\mathcal{R}$ es la reflectancia de la cara iluminada y $x$ se mide desde ella. Los modelos de $\alpha$ están en la tabla~\ref{tab:absorcion}. El borde directo,
 $\alpha\propto\sqrt{h\nu-\Eg}$, es la forma que se espera de una transición directa entre bandas parabólicas. Para el silicio se usan los datos de
-Green y Keevers \cite{green1995}. No se consideran la interferencia ni las reflexiones internas.
+Green y Keevers \cite{green1995}, y 18 materiales más traen los suyos (apéndice~\ref{ap:materiales}).
+
+\subsection{Reflexión e interferencia}\label{sec:interferencia}
+
+En una celda de película delgada las capas miden menos que la longitud de onda. La luz que rebota en cada interfaz se suma con la que llega, y según el espesor se refuerzan o se cancelan. Con la opción \menu{Calcular la reflexión y la
+interferencia}, SIM1D resuelve la onda en toda la pila, incluidas las capas ópticas de afuera \cite{pettersson1999,byrnes2016}.
+
+Cada material tiene un índice complejo $\tilde n=n_r+\mathrm{i}k$, con $k=\alpha\lambda/4\pi$. En la frontera entre dos de ellos se refleja una fracción $r=(\tilde n_1-\tilde n_2)/(\tilde n_1+\tilde n_2)$ del campo eléctrico de la onda. En cada capa hay una onda que avanza y una
+que vuelve; al exigir que los campos sean continuos en todas las fronteras quedan determinadas las dos. Con el campo total $\mathcal{E}_{luz}(x)$, y $\mathcal{E}_0$ el de la luz que llega,
+
+\begin{equationbox}{Generación con interferencia}
+\vspace{-2mm}
+\begin{equation}
+G(x)=\int\Gamma(\lambda)\;\alpha(\lambda,x)\;n_r(\lambda,x)\,\left|\frac{\mathcal{E}_{luz}(\lambda,x)}{\mathcal{E}_0(\lambda)}\right|^2\dd\lambda
+\label{eq:interferencia}
+\end{equation}
+\end{equationbox}
+
+La reflectancia ya no se escribe: es un resultado. Lo que absorben las capas ópticas se pierde, y la pestaña \menu{Luz} muestra a dónde va cada fotón (figura~\ref{fig:interferencia}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{interferencia}
+\caption{Una celda de perovskita entre vidrio con ITO y un contacto de oro. (a)~Lo que absorbe cada capa y lo que se refleja. (b)~La generación oscila porque la luz que vuelve del oro interfiere con la que entra. En total, la celda absorbe
+$23.2\,\mAcm$; con Beer-Lambert y sin ninguna reflexión serían 23.4.}
+\label{fig:interferencia}
+\end{figure}
+
+El modelo supone luz que llega de frente desde el aire, superficies lisas y aire detrás. En una capa de más de 10~\um, como el vidrio o una oblea, las franjas se borran con cualquier variación del espesor o del ángulo: ahí SIM1D suma
+intensidades, con todos sus rebotes, y no campos. No hay texturas ni atrapamiento de luz.
 
 \subsection{Temperatura}\label{sec:temperatura}
 
@@ -244,9 +482,104 @@ Los parámetros se dan a 300~K. A otra temperatura SIM1D ajusta
 \begin{equation}
 N_C,\,N_V\propto\left(\frac{T}{300}\right)^{3/2}, \qquad v_n,\,v_p\propto\left(\frac{T}{300}\right)^{1/2}, \qquad D=\frac{\kT}{q}\,\mu,
 \end{equation}
-además de $\kT$ en todas las exponenciales. El gap, la afinidad, las movilidades, los tiempos de vida y la absorción \textbf{no} cambian: si se conoce su
+además de $\kT$ en todas las exponenciales. El gap y la afinidad cambian solo si se activa la corrección de la sección~\ref{sec:gap}. Las movilidades, los tiempos de vida y la forma de la absorción \textbf{no} cambian: si se conoce su
 dependencia hay que escribir el valor correspondiente. La mayor parte del efecto viene de $n_i^2\propto T^3\,\ee^{-\Eg/\kT}$, que crece muy rápido con $T$ y baja el
 voltaje.
+
+El exponente $3/2$ supone que las masas efectivas son fijas. En el silicio crecen un poco con la temperatura \cite{green1990}; por eso, aun con el gap corregido, el $n_i$ de SIM1D crece entre 250 y 340~K un 7~\% menos que el medido \cite{misiakos1993}.
+
+\subsection{Resistencias externas}\label{sec:circuito}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{circuito}
+\caption{La celda con las dos resistencias. $V$ y $J$ son lo que se mide desde afuera.}
+\label{fig:circuito}
+\end{figure}
+
+La rejilla, el vidrio conductor y los cables se oponen al paso de la corriente: es la resistencia en serie, $R_s$. Los poros y los bordes dejan caminos por donde se devuelve: es la resistencia en paralelo, $R_{sh}$. Las dos van por unidad de área, en
+$\mathrm{\Omega\,cm^2}$, y con ellas (figura~\ref{fig:circuito})
+\begin{equation}
+J = J_{celda}(V_{int}) + \frac{V_{int}}{R_{sh}}, \qquad V = V_{int} + R_s\,J .
+\label{eq:resistencias}
+\end{equation}
+Los voltajes que se piden y las corrientes que se informan son los de afuera. $R_s$ inclina la curva cerca de $\Voc$ sin cambiar su valor, y $R_{sh}$ la inclina cerca de $\Jsc$ (figura~\ref{fig:resistencias}). También cuentan en la
+capacitancia y en las medidas en el tiempo, pero no en la EQE, que se mide en cortocircuito y con muy poca corriente.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{resistencias}
+\caption{La celda de perovskita \code{perovskita\_nip} con resistencias externas. (a)~Con 10~$\mathrm{\Omega\,cm^2}$ en serie, la eficiencia baja de 22.6 a 17.3~\%. (b)~Con 200~$\mathrm{\Omega\,cm^2}$ en paralelo, a 18.0~\%.}
+\label{fig:resistencias}
+\end{figure}
+
+\subsection{Señal alterna y capacitancia}\label{sec:capacitancia}
+
+Si al voltaje se le suma una oscilación muy pequeña, $V+\delta V\,\ee^{\mathrm{i}\omega t}$, todo en la celda oscila con la misma frecuencia. La respuesta es la admitancia,
+\begin{equation}
+Y(\omega)=\frac{\delta J}{\delta V}=\mathcal{G}+\mathrm{i}\,\omega\,C,
+\end{equation}
+donde $\mathcal{G}$ es la conductancia y $C$, la capacitancia, las dos por unidad de área. SIM1D no usa fórmulas aproximadas: linealiza las ecuaciones completas alrededor del estado estacionario \cite{laux1985} (sección~\ref{sec:admitancia}). Incluye así la carga de los
+portadores, la de los defectos, la de los iones y las resistencias externas.
+
+\paragraph{C-V y el dopaje}
+En una unión en inversa casi toda la capacitancia es la de la zona de carga, de ancho $W$: $C=\varepsilon/W$. Al aumentar la inversa la zona se ensancha, y lo que tarda en hacerlo dice cuánto dopaje va encontrando \cite{mott1940,sze2006}:
+\begin{equation}
+\frac1{C^2}=\frac{2}{q\,\varepsilon\,N}\left(V_{bi}-\Vt-V\right), \qquad N(W)=-\frac{2}{q\,\varepsilon}\left[\frac{\dd(1/C^2)}{\dd V}\right]^{-1}.
+\label{eq:mott}
+\end{equation}
+Con dopaje uniforme $1/C^2$ es una recta: la pendiente da el dopaje y el punto donde se anula, el potencial interno. SIM1D ajusta esa recta con los voltajes $V\le0$ y usa la permitividad de la capa más gruesa; si los puntos no forman una recta, no informa ningún valor. El dopaje
+que sale es \emph{aparente}: también cuentan los defectos que alcancen a responder \cite{kimerling1974}.
+
+\paragraph{C-f y los defectos}
+Un defecto atrapa y suelta portadores a un ritmo limitado. Si la señal es lenta, los sigue y su carga suma capacitancia; si es rápida, se queda quieto. El cambio ocurre alrededor de
+\begin{equation}
+f_t=\frac{c_n\,n_t}{\pi}\propto T^2\,\ee^{-(\EC-E_t)/\kT}
+\label{eq:ft}
+\end{equation}
+para un nivel que intercambia electrones con la banda de conducción, y con $c_p\,p_t$ y $E_t-\EV$ si son huecos con la de valencia. En la curva C-f se ve un escalón, y $-f\,\dd C/\dd f$ tiene un máximo en $f_t$. Repetir la medida a varias temperaturas y graficar $\ln(f_t/T^2)$ contra
+$1/T$ da la energía del nivel: es la espectroscopia de admitancia \cite{walter1996}. La sección~\ref{sec:ej_schottky} lo hace paso a paso.
+
+En esta versión un defecto neutro recombina, pero su ocupación no aporta carga ni capacitancia. Para que aparezca en la C-f debe ser donor o aceptor.
+
+\subsection{Medidas en el tiempo e iones móviles}\label{sec:tiempo}
+
+Las ecuaciones~\eqref{eq:continuidad} completas describen cómo pasa la celda de un estado a otro. Cada defecto con carga lleva además su propia ecuación, porque se puede llenar a un ritmo y vaciarse a otro:
+\begin{equation}
+\frac{\partial f}{\partial t}=c_n\left[n\,(1-f)-n_t\,f\right]-c_p\left[p\,f-p_t\,(1-f)\right].
+\label{eq:ocupacion}
+\end{equation}
+Entonces $R_n\neq R_p$, y a la corriente de los portadores se suma la de desplazamiento, $\varepsilon\,\partial\mathcal{E}/\partial t$. La suma de todas sigue siendo la misma en cualquier punto.
+
+\paragraph{Apagar la luz}
+A circuito abierto, los portadores que quedan solo pueden recombinar, y el voltaje baja al ritmo en que desaparecen. Como en la base $\Delta n\propto\ee^{qV/\kT}$, la pendiente da un tiempo de vida aparente:
+\begin{equation}
+\tau_{ap}=\frac{\Vt}{\left|\dd V/\dd t\right|}.
+\label{eq:tau_ap}
+\end{equation}
+Es el verdadero solo en un rango de voltajes. Con voltajes bajos mandan la carga de la unión y las fugas (sección~\ref{sec:ej_decaimiento}). En cortocircuito se sigue la corriente en vez del voltaje.
+
+\paragraph{Iones móviles}
+En las perovskitas, una parte de los iones de la red se puede mover. Se cree que son sobre todo vacantes de yodo \cite{eames2015}: tienen carga positiva, son muchas y se mueven del orden de $10^{12}$ veces más despacio que los electrones. Al cambiar el voltaje tardan segundos o minutos en acomodarse, y
+mientras tanto su carga deforma el campo. Por eso la curva J-V depende de la rapidez y del sentido en que se mida: es la histéresis \cite{snaith2014,richardson2016}.
+
+SIM1D las describe con una ecuación más, de deriva y difusión. Su densidad es $c$, positiva, sobre un fondo negativo fijo $\bar c$ que las compensa en promedio:
+
+\begin{equationbox}{Iones móviles}
+\vspace{-2mm}
+\begin{equation}
+\frac{\partial c}{\partial t}=\frac{\partial}{\partial x}\left[D_c\left(\frac{\partial c}{\partial x}+\frac{c}{\Vt}\frac{\partial\phi}{\partial x}\right)\right]
+\label{eq:iones}
+\end{equation}
+\end{equationbox}
+
+Los iones no salen de su capa ni recombinan, así que su número no cambia. En estado estacionario se acumulan contra los bordes hasta que anulan casi todo el campo en el centro de la capa. Hay tres maneras de usarlos:
+\begin{itemize}
+\item \textbf{Curva J-V estacionaria.} Por defecto los iones se acomodan a cada voltaje, como en una medida muy lenta. Si se desmarca \menu{En la curva J-V, los iones se acomodan a cada voltaje}, se quedan donde estaban en equilibrio, como en una medida muy
+rápida desde la oscuridad.
+\item \textbf{Curva de ida y vuelta.} La celda espera en un voltaje alto hasta estabilizarse, baja a la rapidez que se le diga y vuelve a subir. Es la que muestra la histéresis.
+\item \textbf{Capacitancia y decaimiento.} Los iones se mueven con la señal, o después de apagar la luz. En la EQE se quedan quietos.
+\end{itemize}
 
 \subsection{De la curva a los parámetros de la celda}\label{sec:parametros_celda}
 

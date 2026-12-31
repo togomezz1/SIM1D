@@ -11,7 +11,7 @@ La tabla~\ref{tab:capa} reúne los parámetros de cada capa, y la tabla~\ref{tab
 \begin{table}[!htb]
 \centering\small
 \caption{Parámetros de una capa (\code{Layer}).}\label{tab:capa}
-\begin{tabularx}{\linewidth}{@{}P{0.155\linewidth}P{0.10\linewidth}P{0.115\linewidth}P{0.125\linewidth}L@{}}
+\begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.11\linewidth}P{0.125\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
 \midrule
@@ -143,19 +143,15 @@ Por fuera de cada contacto puede haber capas que solo actúan sobre la luz: el v
 
 \subsection{Condiciones}\label{sec:par_condiciones}
 
-{\small
-\begin{longtable}{@{}P{0.27\linewidth}P{0.10\linewidth}P{0.15\linewidth}P{0.42\linewidth}@{}}
-\caption{Condiciones de simulación (\code{Conditions}).}\label{tab:condiciones}\\
+La tabla~\ref{tab:condiciones} reúne todo lo que no es el dispositivo: cómo se mide, con qué modelos y qué se quiere calcular.
+
+\begin{table}[!htb]
+\centering\small
+\caption{Condiciones de simulación (\code{Conditions}).}\label{tab:condiciones}
+\begin{tabularx}{\linewidth}{@{}P{0.26\linewidth}P{0.09\linewidth}P{0.14\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
 \midrule
-\endfirsthead
-\toprule
-\textbf{Campo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
 \code{T} & K & 300 & Temperatura \\
 \code{illuminated}, \code{suns} & & \code{true}, 1 & Iluminar con AM1.5G, y cuántos soles \\
 \code{light\_side} & & \code{left} & Cara iluminada: \code{left} o \code{right} \\
@@ -165,14 +161,14 @@ Por fuera de cada contacto puede haber capas que solo actúan sobre la luz: el v
 \code{compute\_qe} & & \code{true} & Calcular la EQE \\
 \code{wl\_start}, \code{wl\_stop}, \code{wl\_step} & nm & 300, 1200, 10 & Barrido de longitud de onda \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{Modelos físicos opcionales}} \\*
+\multicolumn{4}{@{}l}{\emph{Modelos físicos opcionales}} \\
 \code{fermi\_dirac} & & \code{false} & Estadística de Fermi-Dirac en vez de la de Boltzmann \\
 \code{interference} & & \code{false} & Calcular la reflexión y la interferencia de la luz \\
 \code{Rs} & $\mathrm{\Omega\,cm^2}$ & 0 & Resistencia en serie \\
 \code{Rsh} & $\mathrm{\Omega\,cm^2}$ & 0 (no hay) & Resistencia en paralelo \\
 \code{ions\_follow} & & \code{true} & En la curva J-V los iones se acomodan a cada voltaje. Con \code{false} se quedan donde estaban en equilibrio \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{Capacitancia}} \\*
+\multicolumn{4}{@{}l}{\emph{Capacitancia}} \\
 \code{compute\_cv} & & \code{false} & Calcular la capacitancia según el voltaje (C-V) \\
 \code{cv\_start}, \code{cv\_stop}, \code{cv\_step} & V & -1, 0.4, 0.05 & Barrido de voltaje de la C-V \\
 \code{cv\_frequency} & Hz & 1e6 & Frecuencia de la C-V \\
@@ -181,15 +177,16 @@ Por fuera de cada contacto puede haber capas que solo actúan sobre la luz: el v
 \code{cf\_start}, \code{cf\_stop} & Hz & 1e2, 1e7 & Frecuencias, de a 10 por década \\
 \code{capacitance\_light} & & \code{false} & Medirla con la luz encendida \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{En el tiempo}} \\*
+\multicolumn{4}{@{}l}{\emph{En el tiempo}} \\
 \code{compute\_scan} & & \code{false} & Curva J-V de ida y vuelta, con el voltaje cambiando a una rapidez dada \\
 \code{scan\_rate} & V/s & 0.1 & Rapidez del barrido \\
 \code{scan\_from} & V & 1.2 & Voltaje donde la celda se estabiliza antes de medir. De ahí baja hasta \code{v\_start} y vuelve a subir \\
 \code{compute\_decay} & & \code{false} & Seguir la celda después de apagar la luz \\
 \code{decay\_open} & & \code{true} & A circuito abierto se sigue el voltaje; con \code{false}, la corriente en cortocircuito \\
 \code{decay\_time} & s & 1e-3 & Durante cuánto tiempo \\
-\end{longtable}
-}
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Formato de archivo}\label{sec:formato}
 

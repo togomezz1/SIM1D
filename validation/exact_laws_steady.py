@@ -11,8 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from exact_laws import EPS0, KB, Q, SI, VT, integral, report, solver
-from light import Light
+from exact_laws import KB, Q, SI, VT, integral, report, solver
 from sim1d import Conditions, Contact, Defect, Device, Layer, _core, load_example, optics
 from sim1d.model import Grading, Interface, OpticalLayer
 

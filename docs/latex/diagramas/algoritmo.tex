@@ -3,16 +3,16 @@
 \begin{document}
 \begin{tikzpicture}[node distance=6.5mm and 20mm]
   \node[suave, text width=50mm] (eq) {\textbf{Equilibrio}\\[1pt]\footnotesize solo Poisson, desde cada capa neutra};
-  \node[suave, text width=50mm, below=of eq] (luz) {\textbf{Encender la luz}\\[1pt]\footnotesize generación de Beer--Lambert};
-  \node[caja, text width=50mm, below=of luz] (paso) {\textbf{Avanzar el voltaje, hasta 0.1 V}\\[1pt]\footnotesize el cambio se reparte según\\la resistencia de cada zona};
+  \node[suave, text width=50mm, below=of eq] (luz) {\textbf{Encender la luz}\\[1pt]\footnotesize generación de cada media caja};
+  \node[caja, text width=50mm, below=of luz] (paso) {\textbf{Avanzar el voltaje, hasta 0.1 V}\\[1pt]\footnotesize 0.05 V si hay una unión túnel; se\\reparte según la resistencia local};
   \node[fuerte, text width=50mm, below=of paso] (newton) {\textbf{Newton acoplado}\\[1pt]\footnotesize hasta 40 iteraciones};
-  \node[decision, below=6mm of newton] (c1) {¿converge?};
+  \node[decision, below=6mm of newton] (c1) {¿solución válida?};
   \node[caja, text width=44mm, right=30mm of c1] (gummel) {\textbf{Gummel y otra vez Newton}\\[1pt]\footnotesize hasta 30 ciclos y 60 iteraciones};
-  \node[decision] (c2) at ($(gummel)+(0,21mm)$) {¿converge?};
+  \node[decision] (c2) at ($(gummel)+(0,21mm)$) {¿válida?};
   \node[caja, text width=44mm] (mitad) at (gummel |- paso) {\textbf{Volver al último estado}\\[1pt]\footnotesize y partir el paso por la mitad};
   \node[decision, below=7mm of c1] (c3) {¿llegó a $V$?};
   \node[fuerte, text width=50mm, below=6mm of c3] (fin) {\textbf{Corriente y perfiles}};
-  \node[suave, text width=44mm] (rampa) at (gummel |- luz) {\textbf{Último recurso}\\[1pt]\footnotesize subir la luz por décadas;\\si falla, avisar};
+  \node[suave, text width=44mm] (rampa) at (gummel |- luz) {\textbf{Últimos recursos}\\[1pt]\footnotesize dejar evolucionar en el tiempo;\\subir la luz por décadas; avisar};
   \draw[flecha] (eq) -- (luz);
   \draw[flecha] (luz) -- (paso);
   \draw[flecha] (paso) -- (newton);

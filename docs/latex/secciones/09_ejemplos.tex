@@ -2,7 +2,31 @@
 \section{Ejemplos de aplicación}\label{sec:ejemplos}
 
 Cada ejemplo parte de uno de los dispositivos incluidos y responde una pregunta concreta. Los parámetros de esos dispositivos son
-representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}.
+representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}. Los siete últimos usan las opciones de la tabla~\ref{tab:opciones}.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}P{0.085\linewidth}LP{0.30\linewidth}P{0.22\linewidth}@{}}
+\toprule
+\textbf{Sección} & \textbf{Pregunta} & \textbf{Dispositivo} & \textbf{Opción que usa} \\
+\midrule
+\ref{sec:ej_pn} & ¿Qué tan buenas son las fórmulas de los cursos? & \code{union\_pn\_didactica} & \\
+\ref{sec:ej_silicio} & ¿Qué espesor de oblea conviene? & \code{silicio\_homounion} & \\
+\ref{sec:ej_cdte} & ¿Qué pasa con un mal contacto trasero? & \code{cds\_cdte} & \\
+\ref{sec:ej_mapa} & ¿Película más gruesa o con menos defectos? & \code{perovskita\_nip} & \\
+\ref{sec:ej_alineacion} & ¿Dónde debe quedar la banda de la capa de electrones? & \code{perovskita\_nip} & \\
+\ref{sec:ej_temperatura} & ¿Cuánto se pierde al calentarse? & los tres anteriores & Gap según $T$ \\
+\midrule
+\ref{sec:ej_emisor} & ¿Cuánto dopar el emisor? & \code{silicio\_homounion} & Fermi-Dirac, gap según el dopaje \\
+\ref{sec:ej_antirreflejo} & ¿De qué espesor hacer el antirreflejo? & \code{silicio\_homounion} & Interferencia \\
+\ref{sec:ej_cigs} & ¿Cómo repartir el gap en la profundidad? & \code{cigs\_gradual} & Composición gradual \\
+\ref{sec:ej_tandem} & ¿Qué necesita la unión entre dos celdas? & \code{tandem\_perovskita\_silicio} & Túnel de banda a banda \\
+\ref{sec:ej_schottky} & ¿Qué dice la capacitancia de un defecto? & \code{diodo\_schottky} & C-V y C-f \\
+\ref{sec:ej_histeresis} & ¿Por qué la curva depende del sentido? & \code{perovskita\_iones} & Iones móviles, ida y vuelta \\
+\ref{sec:ej_decaimiento} & ¿Qué se lee al apagar la luz? & \code{silicio\_homounion} & Decaimiento \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
 \subsection{Una unión p-n: teoría y simulación}\label{sec:ej_pn}
 
@@ -87,8 +111,7 @@ la longitud de difusión, $L=\sqrt{D\tau}$: 180, 560 y 1800~\um{} para los tres 
 100~\textmu s, de 300~\um; con 1~ms la eficiencia sigue subiendo hasta el mayor espesor probado, 500~\um. El voltaje cuenta la misma historia: con mal
 material cae al engrosar la oblea, y con buen material apenas cambia.
 
-SIM1D no simula superficies texturizadas ni la reflexión en la cara trasera. Con ellas la luz recorre más camino dentro del silicio, y el espesor
-óptimo real es menor.
+SIM1D no simula superficies texturizadas. Con ellas la luz recorre más camino dentro del silicio, y el espesor óptimo real es menor.
 
 \subsection{CdS/CdTe: el contacto trasero}\label{sec:ej_cdte}
 
@@ -186,11 +209,11 @@ from sim1d import load_example, run
 
 celda, condiciones = load_example("perovskita_nip")
 tio2, perovskita = celda.layers[0], celda.layers[1]
-celda.interfaces[0][0].Nt = 1e11
+celda.interfaces[0].defects[0].Nt = 1e11
 for escalon in (-0.6, -0.3, 0.0, 0.3, 0.6):
     tio2.chi = perovskita.chi - escalon
     m = run(celda, condiciones).metrics
-    print(f"{escalon:+.1f} eV: Voc = {m.Voc:.3f} V, FF = {m.FF:.1f} %, {m.eta:.1f} %")
+    print(f"{escalon:+.1f} eV: {m.Voc:.3f} V, FF = {m.FF:.1f} %, {m.eta:.1f} %")
 \end{python}
 
 \begin{figure}[!htb]
@@ -207,7 +230,7 @@ con los huecos de la perovskita (sección~\ref{sec:interfazdefectos}). Cae el vo
 \item \textbf{Escalón positivo mayor que 0.4~eV.} Aparece una barrera que los electrones no alcanzan a saltar. Cae el factor de forma y después la
 corriente.
 \end{itemize}
-Entre 0 y $+0.3$~eV la celda tolera incluso una interfaz mala. Ese es también el intervalo óptimo que encontraron Minemoto y Murata para celdas de
+Entre 0 y $+0.3$~eV se pierde poco aun con una interfaz mala: con $10^{13}\,\cmsq$ quedan entre 19.4 y 22.2~\%. Ese es también el intervalo óptimo que encontraron Minemoto y Murata para celdas de
 perovskita \cite{minemoto2015}.
 
 \subsection{Temperatura}\label{sec:ej_temperatura}
@@ -250,4 +273,232 @@ Cambio de la eficiencia (\%/K, relativo) & $-0.36$ & $-0.29$ & $-0.21$ \\
 La fórmula supone idealidad 1 en toda la celda; por eso acierta mejor en el silicio. En el laboratorio se hace lo contrario: se mide $\Voc$ contra la temperatura
 y se extrapola a 0~K. Si el resultado es el gap, la recombinación ocurre dentro del absorbedor; si es menor, ocurre en una interfaz.
 
-Recuerde que SIM1D no cambia el gap con la temperatura (sección~\ref{sec:temperatura}). En los materiales reales también cambia, y ese efecto se suma al de aquí.
+Aquí el gap se dejó fijo. En los materiales reales cambia, y ese efecto se suma. Con la corrección de Varshni en las tres capas de silicio (sección~\ref{sec:gap}), la pendiente pasa de $-1.84$ a $-2.08$~mV/K. La fórmula también lo dice, si en ella se
+pone el gap extrapolado en línea recta de 300 a 0~K, 1.196~eV: da $-2.07$.
+
+\subsection{Silicio: ¿cuánto dopar el emisor?}\label{sec:ej_emisor}
+
+Un emisor más dopado conduce mejor hacia los lados y ayuda al contacto. Pero la recombinación Auger crece con el cuadrado del dopaje, y además el gap se estrecha.
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+condiciones.fermi_dirac = True
+for capa in celda.layers:
+    capa.varshni_a, capa.varshni_b = 4.73e-4, 636
+    capa.bgn_energy, capa.bgn_density = 6.92e-3, 1.3e17
+for Nd in (1e18, 1e19, 1e20):
+    celda.layers[0].Nd = Nd
+    m = run(celda, condiciones).metrics
+    print(f"{Nd:.0e} cm-3: {m.Voc:.4f} V, {m.Jsc:.2f} mA/cm2, {m.eta:.2f} %")
+\end{python}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{emisor}
+\caption{La celda de silicio según el dopaje de su emisor, sin las opciones y con Fermi-Dirac y los cambios del gap en todas las capas.}
+\label{fig:emisor}
+\end{figure}
+
+La eficiencia es casi plana entre $10^{18}$ y $3\times10^{19}\,\cmcub$, con el máximo cerca de $10^{19}$. Más allá cae sobre todo la corriente: los portadores que crea la luz azul, que se absorbe en el emisor, recombinan antes de llegar a la unión.
+
+Las opciones no mueven el óptimo, pero sí el resultado: con $10^{19}\,\cmcub$ quitan 27~mV y 1.1 puntos de eficiencia. La mayor parte no viene del emisor. El campo trasero, con $5\times10^{18}\,\cmcub$, también tiene el gap más estrecho y frena peor a los electrones: él solo quita 22~mV; el emisor solo, 9~mV.
+
+\subsection{Silicio: el espesor del antirreflejo}\label{sec:ej_antirreflejo}
+
+El silicio pulido refleja más de un tercio de la luz. Una capa de nitruro de silicio lo remedia si la luz que rebota en sus dos caras se cancela, lo que ocurre cuando su espesor es la cuarta parte de la longitud de onda dentro de ella, $d=\lambda/4n_r$.
+\begin{python}
+from sim1d import OpticalLayer, load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+condiciones.interference = True
+celda.right_optics = [OpticalLayer("Aluminio", 1.0, "Al")]    # espesor en µm
+for nm in (0, 50, 75, 100, 150):
+    celda.left_optics = [OpticalLayer("Nitruro", nm / 1000, "Si3N4")] if nm else []
+    m = run(celda, condiciones).metrics
+    print(f"{nm:3d} nm: Jsc = {m.Jsc:.2f} mA/cm2, eficiencia = {m.eta:.2f} %")
+\end{python}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{antirreflejo}
+\caption{(a)~Luz que refleja la celda, desnuda y con nitruro. (b)~Corriente de cortocircuito según el espesor de la capa.}
+\label{fig:antirreflejo}
+\end{figure}
+
+Con 75~nm la corriente pasa de 25.7 a $36.0\,\mAcm$ y la eficiencia, de 13.8 a 19.6~\% (figura~\ref{fig:antirreflejo}). La reflexión casi desaparece en 625~nm, que es lo que da la fórmula con el índice del nitruro. No conviene ajustarla al azul ni al infrarrojo: lo que cuenta es el promedio
+sobre los fotones que la celda aprovecha. El máximo es ancho: entre 70 y 80~nm se pierde menos de 0.5~\%.
+
+Por encima de 1000~nm la reflexión vuelve a crecer aunque haya antirreflejo. Es luz que atravesó la oblea, rebotó en el aluminio y volvió a salir.
+
+\subsection{CIGS: ¿cómo repartir el gap en la profundidad?}\label{sec:ej_cigs}
+
+El gap del $\mathrm{Cu(In,Ga)Se_2}$ se ajusta con la cantidad de galio. Un gap pequeño absorbe más luz; uno grande da más voltaje. Las mejores celdas no eligen: lo cambian con la profundidad. Atrás el gap crece, para alejar a los electrones del contacto, y en la unión también, para que recombinen menos. El modelo es el de la
+tesis de Gloeckler \cite{gloeckler2005}.
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("cigs_gradual")
+cigs = celda.layers[-1]
+for minimo in (0.1, 0.2, 0.3, 0.5):    # µm desde el CdS
+    cigs.grading.profile = [[0, 0.47], [minimo / cigs.thickness_um, 0], [1, 0.94]]
+    m = run(celda, condiciones).metrics
+    print(f"{minimo} µm: {m.Voc:.3f} V, FF = {m.FF:.1f} %, {m.eta:.1f} %")
+\end{python}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Perfil} & $\Voc$ (V) & $\Jsc$ ($\mAcm$) & \textbf{FF (\%)} & $\eta$ (\%) \\
+\midrule
+Uniforme, 1.04 eV & 0.522 & 38.5 & 74.5 & 15.0 \\
+Creciente hacia atrás, hasta 1.64 eV & 0.551 & 38.7 & 74.7 & 15.9 \\
+Doble: además sube a 1.34 eV en la unión & 0.578 & 37.7 & 77.5 & 16.9 \\
+Uniforme, 1.30 eV & 0.773 & 29.3 & 78.6 & 17.8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{cigs}
+\caption{(a)~Los cuatro perfiles de gap; en los graduales, el mínimo está a 0.18~\um\ del CdS. (b)~Sus curvas J-V. (c)~Eficiencia del doble gradiente según la profundidad del mínimo.}
+\label{fig:cigs}
+\end{figure}
+
+El gradiente de atrás da 28~mV y casi no toca la corriente. El de adelante agrega 27~mV, a cambio de $1\,\mAcm$. Entre los dos suben la eficiencia 1.9 puntos sin perder la luz infrarroja, que un gap uniforme de 1.30~eV deja pasar. Ese otro gana aquí en eficiencia porque se le supuso el mismo tiempo de vida, que en la
+práctica depende de la composición.
+
+El lugar del mínimo es delicado (figura~\ref{fig:cigs}(c)). Mientras quede dentro de la zona de carga, de unos 0.25~\um, el campo eléctrico vence la subida de la banda. Más adentro, los electrones quedan atrapados en el pozo: el factor de forma baja de 77 a 55~\% y se pierde todo lo ganado.
+
+\subsection{Tándem de perovskita y silicio: la unión túnel}\label{sec:ej_tandem}
+
+Una celda de perovskita encima de una de silicio aprovecha mejor el espectro: la primera absorbe los fotones azules y deja pasar los rojos. Quedan en serie, así que por las dos pasa la misma corriente y los voltajes se suman. Pero entre ellas aparece una unión p-n al revés. Para que la corriente
+pase, esa unión debe ser tan dopada que los electrones la crucen por túnel.
+\begin{python}
+from sim1d import load_example, run
+
+celda, condiciones = load_example("tandem_perovskita_silicio")
+condiciones.compute_dark = condiciones.compute_qe = False
+for N in (1e19, 3e19, 5e19, 1e20):
+    celda.layers[3].Na = celda.layers[4].Nd = N    # los dos lados de la unión túnel
+    m = run(celda, condiciones).metrics
+    print(f"{N:.0e} cm-3: {m.Voc:.3f} V, {m.Jsc:.2f} mA/cm2, {m.eta:.1f} %")
+\end{python}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{tandem}
+\caption{(a)~Curva del tándem y de cada celda por separado, con la luz que le llega. Los círculos son la suma de sus voltajes a la misma corriente. (b)~Eficiencia según el dopaje de los dos lados de la unión túnel.}
+\label{fig:tandem}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{tandem_bandas}
+\caption{Bandas del tándem en el punto de máxima potencia. En la unión p++/n++ la banda de valencia de un lado queda por encima de la de conducción del otro. El electrón que llega del silicio pasa a la banda de valencia y se encuentra con el hueco de la perovskita.}
+\label{fig:tandem_bandas}
+\end{figure}
+
+Con $10^{20}\,\cmcub$ la unión se comporta como un cable: el tándem da 2.009~V, a menos de 2~mV de la suma de sus dos celdas, y 32.3~\% de eficiencia. Las dos celdas producen casi la misma corriente, 18.8 y $18.7\,\mAcm$, porque el espesor de la perovskita, 0.35~\um, se eligió para eso. Con una más delgada limita la de arriba, y
+con una más gruesa, la de abajo.
+
+Con $3\times10^{19}\,\cmcub$ o menos la unión no alcanza: por túnel deja pasar a lo sumo $2.8\,\mAcm$, y la celda pide 18.7. Se comporta como un diodo en contra, se queda con 0.65~V y la eficiencia cae a 21.7~\%. Con $3.5\times10^{19}$ ya admite $32\,\mAcm$, y con $10^{20}$, $760~\mathrm{A/cm^2}$. Crece tan
+rápido porque las bandas se traslapan más y la barrera se adelgaza, y la probabilidad de cruzarla depende exponencialmente de su ancho.
+
+\begin{purplebox}[title=La EQE de un tándem]
+En cortocircuito, la EQE calculada es la de la celda que limita la corriente, que aquí es la de silicio: la luz que solo llega a la otra no cambia nada. En el laboratorio se mide cada una iluminando a la otra con luz adicional \cite{burdick1986}. La pestaña \menu{Luz} sí muestra lo que absorbe cada capa.
+\end{purplebox}
+
+\subsection{Diodo Schottky: un defecto visto con la capacitancia}\label{sec:ej_schottky}
+
+El dispositivo \code{diodo\_schottky} es silicio tipo n con $10^{16}$ donores por $\cm^3$, una barrera metálica y un defecto conocido: $2\times10^{15}\,\cmcub$ aceptores a 0.35~eV de la banda de conducción. ¿Se puede encontrar el defecto con medidas eléctricas?
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{schottky}
+\caption{(a)~$1/C^2$ a 1~MHz y su recta. (b)~Capacitancia según la frecuencia a cinco temperaturas. (c)~Gráfica de Arrhenius con la frecuencia de cada escalón.}
+\label{fig:schottky}
+\end{figure}
+
+\paragraph{Dopaje}
+La recta de Mott-Schottky da $9.57\times10^{15}\,\cmcub$: entre los donores, $10^{16}$, y los donores menos el defecto, $8\times10^{15}$. El defecto está vacío cerca del metal y lleno en el resto. Por lo mismo, el potencial interno que se lee, 0.662~V, es mayor que el verdadero, 0.589~V. Sin el defecto, el método
+acierta en los dos: $1.000\times10^{16}\,\cmcub$ y 0.595~V.
+
+\paragraph{Energía}
+Con frecuencias bajas el defecto responde y la capacitancia es mayor. El escalón está en 0.11~MHz a 300~K, y se corre con la temperatura (figura~\ref{fig:schottky}(b)). La ecuación~\eqref{eq:ft} permite sacar la energía de ahí:
+\begin{python}
+import numpy as np
+from sim1d import load_example, run
+
+celda, condiciones = load_example("diodo_schottky")
+condiciones.compute_cv = False
+T, f = np.array([260.0, 280, 300, 320, 340]), []
+for condiciones.T in T:
+    cf = run(celda, condiciones).cf
+    x, y = np.log(cf.x), cf.step()
+    k = y.argmax()    # el máximo, afinado con una parábola por tres puntos
+    a, b, _ = np.polyfit(x[k-1:k+2], y[k-1:k+2], 2)
+    f.append(np.exp(-b / (2 * a)))
+pendiente = np.polyfit(1 / T, np.log(f / T**2), 1)[0]
+print(f"Energía del defecto: {-8.617e-5 * pendiente:.3f} eV")
+\end{python}
+Da 0.343~eV, contra los 0.35 que se pusieron. Con datos medidos el camino es el mismo.
+
+\subsection{Perovskita con iones: ¿por qué la curva depende del sentido?}\label{sec:ej_histeresis}
+
+En \code{perovskita\_iones} hay $1.6\times10^{19}$ vacantes de yodo por $\cm^3$, que se mueven despacio. El programa de la sección~\ref{sec:python_opciones} mide su curva a distintas velocidades.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{histeresis}
+\caption{(a)~Curva medida a 0.1~V/s, bajando y subiendo el voltaje. (b)~Campo eléctrico en el centro de la perovskita durante la misma medida; positivo ayuda a sacar los portadores. (c)~Eficiencia que se leería según la velocidad.}
+\label{fig:histeresis}
+\end{figure}
+
+A 0.1~V/s la eficiencia es 21.4~\% bajando y 14.9~\% subiendo; la verdadera, en estado estacionario, es 20.6~\%. La figura~\ref{fig:histeresis}(b) dice por qué. Antes de bajar, la celda espera a 1.2~V y los iones se acomodan para anular el campo a ese voltaje. Mientras el voltaje baja no alcanzan a seguirlo, y dejan un campo que
+ayuda a los portadores a salir. Al subir ocurre lo contrario: los iones ya se corrieron, el campo queda en contra y los portadores recombinan.
+
+La velocidad decide cuánto se nota (figura~\ref{fig:histeresis}(c)):
+\begin{itemize}
+\item \textbf{Muy lento,} a menos de 1~mV/s: los iones siguen al voltaje y las dos curvas coinciden con la estacionaria.
+\item \textbf{Muy rápido,} a más de 1~V/s: los iones se quedan donde estaban al empezar y las dos curvas coinciden otra vez, pero en un valor que \emph{no} es el estacionario: 21.8~\%.
+\item \textbf{Entre los dos,} la diferencia llega a 11 puntos, cerca de 0.2~V/s.
+\end{itemize}
+
+Que las dos curvas coincidan no demuestra que no haya iones. Por eso conviene informar la velocidad y el sentido de la medida, o la potencia estabilizada \cite{snaith2014}.
+
+\subsection{Silicio: ¿qué se lee al apagar la luz?}\label{sec:ej_decaimiento}
+
+El tiempo de vida se suele medir dejando la celda a circuito abierto, apagando la luz y siguiendo el voltaje.
+\begin{python}
+import numpy as np
+from sim1d import load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+condiciones.compute_dark = condiciones.compute_qe = False
+condiciones.compute_decay = True
+base = celda.layers[1]
+for tau in (20e-6, 100e-6, 500e-6):
+    base.tau_n = base.tau_p = tau
+    condiciones.decay_time = 10 * tau
+    d = run(celda, condiciones).decay
+    vida = 1e6 * d.lifetime(condiciones.T)    # en µs, mientras el voltaje baja
+    a, b = np.interp([-0.55, -0.45], -d.y, vida)
+    print(f"{1e6 * tau:3.0f} µs: se leen {a:.0f} µs a 0.55 V y {b:.0f} µs a 0.45 V")
+\end{python}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{decaimiento}
+\caption{(a)~Voltaje de la celda de silicio después de apagar la luz, con tres tiempos de vida en la base. (b)~Tiempo de vida aparente que se deduce de la pendiente. Las líneas punteadas son los valores que se pusieron.}
+\label{fig:decaimiento}
+\end{figure}
+
+Lo que se lee no siempre es lo que hay (figura~\ref{fig:decaimiento}(b)):
+\begin{itemize}
+\item \textbf{Con 20~\textmu s} se leen 19: la base manda.
+\item \textbf{Con 100 y 500~\textmu s} se leen 74 y 170. El material es tan bueno que los portadores alcanzan a llegar a los contactos y a las capas muy dopadas, y recombinan allá. El valor es el de la celda completa, no el de la base.
+\item \textbf{Por debajo de 0.5~V} el valor crece sin parar. Ya casi no quedan portadores en la base, y lo que sostiene el voltaje es la carga de la unión, que se vacía cada vez más despacio.
+\end{itemize}

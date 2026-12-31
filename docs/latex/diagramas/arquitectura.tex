@@ -8,14 +8,14 @@
   \node[suave, text width=24mm, left=17mm of model] (json) {\textbf{Archivo}\\[1pt]\footnotesize\texttt{.json}};
   \node[caja, text width=33mm, below=of model] (sim) {\textbf{Barridos y parámetros}\\[1pt]\footnotesize\texttt{simulation.py}};
   \node[caja, text width=24mm, left=17mm of sim] (opt) {\textbf{Óptica}\\[1pt]\footnotesize\texttt{optics.py}};
-  \node[fuerte, text width=33mm, below=11mm of sim] (core) {\textbf{Núcleo numérico}\\[1pt]\footnotesize\texttt{solver.cpp}};
+  \node[fuerte, text width=33mm, below=11mm of sim] (core) {\textbf{Núcleo numérico}\\[1pt]\footnotesize\texttt{cpp/src/}};
   \node[caja, text width=33mm, right=17mm of sim] (res) {\textbf{Resultados}\\[1pt]\footnotesize\texttt{Result}};
   \node[suave, text width=33mm, right=17mm of model] (out) {\textbf{Gráficas y CSV}\\[1pt]\footnotesize\texttt{gui/plots.py}};
   \draw[flecha] (gui) -- (model);
   \draw[flecha] (py) -- (model);
   \draw[flecha, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (json) -- (model);
   \draw[flecha] (model) -- (sim);
-  \draw[flecha] (opt) -- node[above, nota] {$\Gamma,\ \alpha$} (sim);
+  \draw[flecha] (opt) -- node[above, nota] {$G$, EQE} (sim);
   \draw[flecha, {Stealth[length=2.2mm]}-{Stealth[length=2.2mm]}] (sim) -- (core);
   \draw[flecha] (sim) -- (res);
   \draw[flecha] (res) -- (out);

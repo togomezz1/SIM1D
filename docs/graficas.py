@@ -459,7 +459,6 @@ def temperatura():
 
 def sq():
     from exact_laws import shockley_queisser
-    wl = np.linspace(280.0, 2480.0, 1200)
     h, c = 4.135667696e-15, 2.99792458e10
     Eg = np.linspace(0.6, 2.4, 181)
     eta = []

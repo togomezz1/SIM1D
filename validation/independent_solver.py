@@ -23,7 +23,7 @@ from scipy.integrate import solve_bvp
 from scipy.interpolate import CubicSpline
 
 from light import Light
-from sim1d import Contact, Defect, Device, Layer, _core
+from sim1d import Defect, Device, Layer, _core
 
 KB, Q, EPS0 = 8.617333262e-5, 1.602176634e-19, 8.8541878128e-14
 J0 = 1e-2  # unidad de corriente [A/cm^2]

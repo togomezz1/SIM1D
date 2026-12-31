@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "sim1d"
-version = "0.1.0"
+version = "0.2.0"
 description = "Simulador 1D de celdas solares: Poisson y deriva-difusión, con interfaz gráfica"
 readme = "README.md"
 license = { file = "LICENSE" }

@@ -21,7 +21,7 @@ El resultado es
 \begin{consola}
 Voc = 0.653 V, Jsc = 36.51 mA/cm2, FF = 83.3 %, eficiencia = 19.86 %
 \end{consola}
-Los ejemplos se llaman \code{silicio\_homounion}, \code{cds\_cdte}, \code{perovskita\_nip} y \code{union\_pn\_didactica}. Un dispositivo propio, guardado
+Los otros ejemplos se llaman \code{cds\_cdte}, \code{perovskita\_nip}, \code{perovskita\_iones}, \code{cigs\_gradual}, \code{tandem\_perovskita\_silicio}, \code{diodo\_schottky} y \code{union\_pn\_didactica} (apéndice~\ref{sec:parametros_ejemplos}). Un dispositivo propio, guardado
 desde la ventana, se abre con \code{load("mi\_celda.json")}.
 
 La curva se dibuja con cualquier biblioteca; con Matplotlib, que ya queda instalada:
@@ -57,8 +57,8 @@ resultado = run(celda, condiciones)
 print(resultado.metrics)
 save("mi_celda.json", celda, condiciones)    # también se puede abrir en la ventana
 \end{python}
-Los parámetros que no se escriben toman el valor por defecto de las tablas de la sección~\ref{sec:parametros}. \code{interfaces} es una lista con una
-lista de defectos por cada par de capas vecinas.
+Los parámetros que no se escriben toman el valor por defecto de las tablas de la sección~\ref{sec:parametros}. \code{interfaces} lleva un elemento por cada par de capas vecinas: su lista de defectos, o un objeto
+\code{Interface} si además tiene túnel.
 
 \subsection{Barrer un parámetro}
 
@@ -96,7 +96,7 @@ if __name__ == "__main__":    # indispensable en Windows y macOS
 
 \begin{center}
 \small
-\begin{tabularx}{\linewidth}{@{}lL@{}}
+\begin{tabularx}{\linewidth}{@{}P{0.25\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Contenido} \\
 \midrule
@@ -105,13 +105,18 @@ if __name__ == "__main__":    # indispensable en Windows y macOS
 \code{J\_light}, \code{J\_dark} & Curva con luz y a oscuras; \code{None} si no se pidió. Con luz puede ser más corta que \code{V}. \\
 \code{profiles} & Diccionario: a cada voltaje le corresponde el interior de la celda. \\
 \code{equilibrium} & El interior en equilibrio, a 0 V y a oscuras. \\
-\code{wavelength}, \code{eqe}, \code{absorbed} & Longitudes de onda en nm; EQE y luz absorbida, en \%. \\
+\code{wavelength}, \code{eqe}, \code{absorbed}, \code{reflected} & Longitudes de onda en nm; EQE, luz absorbida por la celda y luz reflejada, en \%. \\
+\code{light\_budget} & Diccionario: qué porcentaje de la luz queda en cada capa, se refleja o se transmite, a cada longitud de onda. \\
 \code{built\_in} & Diferencia entre las funciones de trabajo de los contactos, en V. \\
 \code{J\_generated} & Corriente que daría toda la luz absorbida. \\
+\code{cv}, \code{cf} & Capacitancia según el voltaje y según la frecuencia. Cada una tiene \code{x}, en V o en Hz, \code{C}, en $\mathrm{nF/cm^2}$, y \code{G}, la conductancia en $\mathrm{S/cm^2}$. \\
+\code{scan} & Curva de ida y vuelta: \code{V}, \code{J\_down}, \code{J\_up} y los parámetros de cada una, \code{down} y \code{up}. \\
+\code{decay} & Decaimiento: el tiempo \code{t} y el voltaje o la corriente, \code{y}. \\
 \code{warnings} & Avisos: qué no se pudo calcular y por qué. Conviene revisarlos siempre. \\
 \bottomrule
 \end{tabularx}
 \end{center}
+Lo que no se pidió vale \code{None}.
 
 Cada perfil es un diccionario de arreglos con un valor por nodo de la malla:
 
@@ -123,7 +128,7 @@ Cada perfil es un diccionario de arreglos con un valor por nodo de la malla:
 \midrule
 \code{x} & Posición, en cm. En una interfaz se repite: un valor por cada lado. \\
 \code{Ec}, \code{Ev}, \code{EFn}, \code{EFp} & Bandas y niveles de cuasi-Fermi, en eV. \\
-\code{n}, \code{p}, \code{rho} & Electrones, huecos y carga neta dividida por $q$, en $\cmcub$. \\
+\code{n}, \code{p}, \code{ions}, \code{rho} & Electrones, huecos, iones móviles y carga neta dividida por $q$, en $\cmcub$. \\
 \code{field} & Campo eléctrico, en V/cm. \\
 \code{Jn}, \code{Jp} & Corrientes hacia $+x$, en $\mathrm{A/cm^2}$. \\
 \code{G}, \code{R\_srh}, \code{R\_rad}, \code{R\_aug} & Generación y recombinación por mecanismo, en $\mathrm{cm^{-3}\,s^{-1}}$. \\
@@ -142,41 +147,134 @@ i = abs(p["x"] - centro).argmin()
 print(f"EFn - EFp = {p['EFn'][i] - p['EFp'][i]:.3f} eV")
 \end{python}
 
-\subsection{Resistencias serie y paralelo}\label{sec:resistencias}
+\subsection{Usar las opciones}\label{sec:python_opciones}
 
-SIM1D calcula la celda sin resistencias externas. Se agregan después, sin volver a simular. Si $V_{int}$ es el voltaje de la celda y $J$ la
-corriente total,
-\begin{equation}
-J = J_{celda}(V_{int}) + \frac{V_{int}}{R_{sh}}, \qquad V = V_{int} + R_s\,J .
-\label{eq:resistencias}
-\end{equation}
+Las opciones de la ventana son campos de los mismos objetos (tablas~\ref{tab:capa} a~\ref{tab:condiciones}).
+
+\paragraph{Resistencias externas y modelos físicos}
+La celda de silicio con todas las correcciones:
 \begin{python}
-def con_resistencias(r, Rs, Rsh):
-    """Curva J-V medida desde afuera. Rs y Rsh en ohm cm2; corriente en mA/cm2."""
-    V_int = r.V[:len(r.J_light)]
-    J = r.J_light + 1e3 * V_int / Rsh
-    return V_int + Rs * J / 1e3, J
+celda, condiciones = load_example("silicio_homounion")
+condiciones.Rs, condiciones.Rsh = 1.0, 2000.0    # ohm cm2
+condiciones.fermi_dirac = True
+for capa in celda.layers:
+    capa.varshni_a, capa.varshni_b = 4.73e-4, 636          # gap según la temperatura
+    capa.bgn_energy, capa.bgn_density = 6.92e-3, 1.3e17    # y según el dopaje
 
-V, J = con_resistencias(resultado, Rs=2.0, Rsh=1000.0)
-print(f"sin resistencias: {resultado.metrics.eta:.1f} %")
-print(f"con resistencias: {(-V * J).max():.1f} %")
+m = run(celda, condiciones).metrics
+print(f"{m.Voc:.4f} V, FF = {m.FF:.1f} %, eficiencia = {m.eta:.2f} %")
 \end{python}
-La eficiencia sale directa porque a 1 sol la potencia incidente es $100~\mathrm{mW/cm^2}$. Con un barrido de 20~mV el máximo queda dentro de
-unas centésimas; un paso menor lo afina.
+
+\paragraph{Composición gradual}
+Una capa de CIGS con el gap mínimo al 10~\% de su espesor:
+\begin{python}
+from sim1d import Grading
+
+cigs = Layer("CIGS", thickness_um=2.0, Eg=1.04, chi=4.61, eps=13.6, Na=2e16,
+             Nc=2.2e18, Nv=1.8e19, mu_n=100, mu_p=25, tau_n=1e-8, tau_p=1e-8)
+cigs.grading = Grading(
+    profile=[[0, 0.3], [0.1, 0], [1, 0.8]],    # posición y composición
+    end={"Eg": 1.68, "chi": 3.97},             # el otro material puro
+    bowing={"Eg": 0.21, "chi": -0.21})         # solo se curva la banda Ec
+print(f"El gap va de {cigs.at(0.0).Eg:.3f} a {cigs.at(1.0).Eg:.3f} eV")
+\end{python}
+
+\paragraph{Interferencia y capas ópticas}
+Un antirreflejo sobre el vidrio, y a dónde va la luz de 550~nm:
+\begin{python}
+from sim1d import OpticalLayer
+
+celda, condiciones = load_example("perovskita_iones")    # ya usa la interferencia
+condiciones.compute_scan = False
+celda.left_optics.insert(0, OpticalLayer("Antirreflejo", 0.1, "MgF2"))    # en µm
+
+r = run(celda, condiciones)
+i = list(r.wavelength).index(550)
+for donde, parte in r.light_budget.items():
+    if parte[i] > 0.05:
+        print(f"{donde:14s} {parte[i]:5.1f} %")
+\end{python}
+\begin{consola}
+Antirreflejo     0.1 %
+Vidrio           0.1 %
+ITO              1.1 %
+CH3NH3PbI3      89.8 %
+Au               0.5 %
+Reflejada        8.4 %
+\end{consola}
+
+\paragraph{Capacitancia}
+Cada curva sabe sacar lo que se suele leer de ella:
+\begin{python}
+celda, condiciones = load_example("diodo_schottky")
+r = run(celda, condiciones)
+
+union = r.cv.junction(celda.layers[0].eps, condiciones.T)    # Mott-Schottky
+print(f"dopaje {union.doping:.2e} cm-3, potencial interno {union.built_in:.3f} V")
+f = r.cf.x[r.cf.step().argmax()]    # el máximo de -f dC/df
+print(f"el defecto deja de responder cerca de {f:.1e} Hz")
+\end{python}
+\begin{consola}
+dopaje 9.57e+15 cm-3, potencial interno 0.662 V
+el defecto deja de responder cerca de 1.0e+05 Hz
+\end{consola}
+
+\paragraph{Curva de ida y vuelta}
+La misma celda, medida a tres velocidades:
+\begin{python}
+celda, condiciones = load_example("perovskita_iones")
+condiciones.compute_dark = condiciones.compute_qe = False
+for rapidez in (0.01, 0.1, 1.0):    # V/s
+    condiciones.scan_rate = rapidez
+    curva = run(celda, condiciones).scan
+    baja, sube = curva.down.eta, curva.up.eta
+    print(f"{rapidez:4} V/s: {baja:.1f} % bajando, {sube:.1f} % subiendo")
+\end{python}
+\begin{consola}
+0.01 V/s: 21.7 % bajando, 20.0 % subiendo
+ 0.1 V/s: 21.4 % bajando, 14.9 % subiendo
+ 1.0 V/s: 21.8 % bajando, 21.7 % subiendo
+\end{consola}
 
 \subsection{Control directo del núcleo}\label{sec:nucleo}
 
 \code{run} hace los barridos usuales. Para otros recorridos se puede manejar el objeto \code{Solver} de C++, que recuerda el último estado y parte de él:
 \begin{python}
-from sim1d import _core
-from sim1d.simulation import solar_illumination
+from sim1d import _core, optics
 
+celda, condiciones = load_example("perovskita_nip")
 s = _core.Solver(celda.to_core(T=300.0))
 s.solve_equilibrium()
-s.set_illumination(solar_illumination(celda, condiciones))
+s.set_generation(optics.solar_generation(celda, condiciones, s))    # la luz
 for V in (0.0, 0.5, 1.0):
     s.solve(V)
-    J = 1e3 * s.current()
-    print(f"{V} V: {J:+.3f} mA/cm2, {s.newton_iterations} iteraciones de Newton")
+    J, vueltas = 1e3 * s.current(), s.newton_iterations
+    print(f"{V} V: {J:+.3f} mA/cm2, {vueltas} iteraciones de Newton")
 \end{python}
+La luz puede ser otra. Un LED de 650~nm, por ejemplo:
+\begin{python}
+import numpy as np
+
+led = optics.spread_light(celda, condiciones, s, np.array([650.0]))    # nm
+s.set_generation(1e17 * led.absorbed[0])    # 1e17 fotones por cm2 y por segundo
+s.solve(0.0)
+print(f"{1e3 * s.current():.2f} mA/cm2")    # -14.92, de 16.02 posibles
+\end{python}
+El \code{Solver} también puede seguir cualquier historia en el tiempo. Por ejemplo, cómo cae la corriente si la luz se apaga de golpe en cortocircuito:
+\begin{python}
+s.set_generation(optics.solar_generation(celda, condiciones, s))
+s.solve(0.0)
+s.set_dark()
+antes = 0.0
+for t in (1e-10, 1e-9, 1e-8, 1e-7):    # segundos
+    s.evolve(t - antes, V=0.0)
+    antes = t
+    print(f"{t:.0e} s: {1e3 * s.current():+.3f} mA/cm2")
+\end{python}
+\begin{consola}
+1e-10 s: -21.683 mA/cm2
+1e-09 s: -11.167 mA/cm2
+1e-08 s: -3.714 mA/cm2
+1e-07 s: -0.000 mA/cm2
+\end{consola}
 La tabla~\ref{tab:solver} lista todos sus métodos.

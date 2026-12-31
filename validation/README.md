@@ -6,13 +6,19 @@ usan el mismo núcleo y dan los mismos Voc, Jsc y FF.
 
 | Contra qué | Casos | Mayor diferencia |
 |---|---|---|
-| Fórmulas con solución exacta | 34 | 0.9 % |
+| Fórmulas con solución exacta, modelo básico | 34 | 0.9 % |
+| Fórmulas con solución exacta, opciones | 45 | 1.9 %; en una, 7 %, por un límite del modelo |
 | Otra solución numérica de las mismas ecuaciones | 48 dispositivos al azar y 56 celdas de artículos | 0.005 mA/cm² en régimen fotovoltaico; 0.17 % en directa fuerte |
 | SCAPS-1D, archivos originales | 226 resultados de 214 celdas distintas | 1.3 mV en Voc, 1.4 % en Jsc, 0.2 puntos en FF |
 | SCAPS-1D, artículos de revista | 65 resultados de 60 celdas distintas | 41 dentro de 4 % en eficiencia; ver abajo los demás |
 | [Sesame](https://github.com/usnistgov/sesame) (NIST) | 2 heterouniones | 0.3 % en corriente, 1 mV en Voc |
+| [IonMonger](https://github.com/PerovskiteSCModelling/IonMonger), iones móviles | Una curva de ida y vuelta | 0.013 mA/cm² y 0.04 mV en Voc |
+| [tmm](https://pypi.org/project/tmm/), interferencia | 120 pilas de capas al azar | 2·10⁻⁷ de la luz |
+| [Tesis de Gloeckler](https://mountainscholar.org/bitstreams/5c444f91-5471-4e22-bcc7-d8928d77ffbe/download), CIGS gradual | 7 celdas | 0.2 puntos en eficiencia |
 
 ## 1. Fórmulas exactas
+
+### Modelo básico
 
 `python validation/exact_laws.py`
 
@@ -30,6 +36,42 @@ usan el mismo núcleo y dan los mismos Voc, Jsc y FF.
 
 \* En los tres casos de la prueba. La diferencia crece con el voltaje y llega a 1.5 % a 10 V. Es error de malla: con pasos
 cuatro veces más finos baja a 0.1 %.
+
+### Opciones
+
+`python validation/exact_laws_steady.py`
+
+| Ley | Con qué se compara | Mayor diferencia |
+|---|---|---|
+| Gap según la temperatura | Crecimiento medido de ni en el silicio, de 250 a 340 K ([Misiakos y Tsamakis, 1993](https://doi.org/10.1063/1.354551)) | 6.9 % |
+| Gap según el dopaje | Minoritarios con la fórmula de [Klaassen](https://doi.org/10.1016/0038-1101%2892%2990051-D) | < 0.0001 % |
+| Fermi-Dirac | Nivel de Fermi, minoritarios y producto np con la integral F½ | < 0.0001 % |
+| Barra degenerada | Resistencia de la barra aunque haya un campo interno | 0.04 % |
+| Composición gradual | Recolección con un cuasi-campo constante | 0.11 % |
+| Defectos distribuidos | Integral de SRH sobre la energía | 0.0003 % |
+| Resistencias externas | Ley de Ohm y de Kirchhoff | < 0.0001 % |
+| Túnel en un contacto | Integral de Tsu-Esaki | 0.07 % |
+| Barrera de 2 nm | La misma integral, más lo que pasa por encima | 0.006 % |
+| Túnel de banda a banda | Fórmula de Kane en un campo uniforme | 0.02 % |
+| Tándem | Suma de los voltajes de sus dos celdas | < 0.0001 % |
+| Interferencia | Placa gruesa, fórmula de Airy, cuarto de onda y Beer-Lambert | 0.002 % |
+
+`python validation/exact_laws_dynamic.py`
+
+| Ley | Con qué se compara | Mayor diferencia |
+|---|---|---|
+| Mott-Schottky | El dopaje y el potencial interno que se pusieron | 0.31 % |
+| Defecto profundo | Capacitancia a baja frecuencia y frecuencia del escalón | 1.04 % |
+| Capacitancia según la frecuencia | Transformada de Fourier de la respuesta a un escalón de voltaje | 0.03 % |
+| Conductancia a 1 Hz | Pendiente de la curva J-V, con túnel | 0.03 % |
+| Portadores al apagar la luz | Primer modo de difusión | 0.006 % |
+| Voltaje al apagar la luz | Recta de pendiente -kT/qτ | 1.9 % |
+| Doble capa iónica | Poisson-Boltzmann para iones | 0.09 % |
+| Relajación de los iones | Tiempo de cargar las dos capas de Debye | 0.67 % |
+| Número de iones | No cambia | exacto |
+
+Donde la diferencia pasa de 0.2 % la causa está en la fórmula, que es aproximada, y no en el cálculo. La mayor, 6.9 %, es un límite del
+modelo: las masas efectivas del silicio crecen con la temperatura, y SIM1D, como SCAPS, solo usa Nc y Nv proporcionales a T^1.5.
 
 ## 2. Otra solución de las mismas ecuaciones
 
@@ -70,12 +112,12 @@ Al poner las dos constantes de SCAPS queda la diferencia numérica:
 
 | Conjunto | Voc [mV] | Jsc [%] | FF [puntos] |
 |---|---|---|---|
-| Hamrouni et al. | 0.17 (1.51 con PEDOT:PSS) | 0.19 | 0.21 |
+| Hamrouni et al. | 0.17 | 0.19 | 0.21 |
 | Grupo de V. M. Le Corre | 0.13 | 0.02 | 0.04 |
 | S. Patel | 0.38 | 0.02 | 0.03 |
 
-- **PEDOT:PSS.** Una barrera de pocos nanómetros frena a los huecos, y esa celda tiene activado el túnel intrabanda,
-  que SIM1D no incluye.
+- **PEDOT:PSS.** Las celdas de Hamrouni tienen activado el túnel dentro de cada banda. Solo se nota en esta, donde una
+  barrera de pocos nanómetros frena a los huecos: la diferencia en Voc es 0.10 mV, y sin túnel sería 1.51 mV.
 - **Patel.** El Voc que imprime SCAPS está interpolado entre puntos cada 20 mV. Interpolando mejor esos mismos puntos
   da 1.235731 V, y SIM1D da 1.235724 V.
 - **Curvas completas.** En las cuatro celdas base de Hamrouni la curva J-V coincide dentro de 0.022 mA/cm² y la EQE
@@ -139,16 +181,37 @@ publicado no se puede confirmar:
   la publicada, incluso con el espectro de SCAPS. No está explicado. No viene de la ley de absorción: con ella SIM1D
   reproduce la generación de un archivo original de SCAPS (el de Patel) con 0.02 % de diferencia.
 
-## 5. Robustez y portabilidad
+## 5. Otros programas
 
-- **Convergencia:** ningún fallo en 83 dispositivos al azar de materiales creíbles, con 7 a 60 capas. Con parámetros
-  deliberadamente extremos falló en 0 de 65 con 5 capas, 3 de 23 con 10 y 4 de 11 con 20. El programa avisa.
+- **Sesame** (`tests/test_sesame.py`). No incluye emisión termoiónica en las interfaces, así que en SIM1D se puso una velocidad térmica muy
+  grande para que esa barrera desapareciera. En dos heterouniones, las curvas a oscuras y con luz coinciden dentro de 0.3 %, y Voc, dentro de 1 mV.
+- **IonMonger** (`python validation/ionmonger.py simulation_2.0.mat`). Simula en MATLAB celdas de perovskita con vacantes móviles, con otro método en el espacio
+  y otro en el tiempo. Se repite la simulación de referencia de su repositorio, un barrido de 1.2 V a 0 y de vuelta a 0.1 V/s:
+
+  | | Bajando, SIM1D | Bajando, IonMonger | Subiendo, SIM1D | Subiendo, IonMonger |
+  |---|---|---|---|---|
+  | Voc (V) | 1.08157 | 1.08157 | 1.01281 | 1.01277 |
+  | Potencia máxima (mW/cm²) | 21.0452 | 21.0443 | 14.4832 | 14.4852 |
+  | Mayor diferencia de corriente (mA/cm²) | 0.0028 | | 0.0132 | |
+
+  La densidad de vacantes se comparó en los 120 099 puntos del archivo: la mayor diferencia es 0.07 %.
+- **tmm** (`python validation/interference.py`). Calcula la óptica de capas con otro planteamiento. En 60 pilas al azar de capas delgadas, la reflexión, la transmisión y
+  la absorción de cada capa coinciden en 14 cifras. En otras 60 con capas gruesas, dentro de 2·10⁻⁷ de la luz.
+- **Tesis de Gloeckler** (`python validation/cigs_gloeckler.py`). Siete celdas de CIGS, cuatro de ellas con el gap cambiando con la profundidad. La eficiencia coincide dentro de 0.2 puntos donde la
+  tesis la da. Dos datos de entrada no están completos en ella, y el programa dice cómo se fijaron: uno, un tiempo de vida, se ajustó con las dos primeras celdas uniformes.
+
+## 6. Robustez y portabilidad
+
+- **Convergencia:** ningún fallo en 134 dispositivos al azar de materiales creíbles, con 7 a 60 capas. Tampoco en otros 164, de 4 a 15 capas, con túnel,
+  gradientes, defectos distribuidos, estrechamiento del gap y Fermi-Dirac puestos al azar. Con parámetros deliberadamente extremos falló en 0 de 65
+  con 5 capas, 1 de 24 con 10 y 3 de 12 con 20. El programa avisa.
 - **Malla:** en 57 dispositivos al azar, frente a mallas mucho más finas, el 95 % queda dentro de 0.07 mV en Voc,
   0.007 mA/cm² en Jsc y 0.4 % en corriente oscura.
-- **Procesador y compilador:** el núcleo da los mismos resultados compilado para Apple Silicon y para Intel/AMD
-  (diferencia relativa menor que 1e-13), con Clang y con GCC 15. No hubo errores con los detectores de memoria y de
-  comportamiento indefinido.
-- **Sistemas:** GitHub instala SIM1D, corre las 121 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
+- **Procesador y compilador:** los ocho ejemplos y doce dispositivos al azar, con todas las opciones, se corrieron en el núcleo compilado para Apple Silicon
+  y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre
+  la marcha, en cuatro, salvo corrientes menores que 10⁻⁹ A/cm².
+- **Memoria:** ningún error con los detectores de Clang (AddressSanitizer y UndefinedBehaviorSanitizer).
+- **Sistemas:** GitHub instala SIM1D, corre las 201 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
   ([resultados](https://github.com/togomezz1/SIM1D/actions)).
 
 ## Errores que encontró esta validación
@@ -160,6 +223,11 @@ Ya están corregidos.
 - Las gráficas de corriente mostraban un pico falso en las interfaces con defectos.
 - La emisión termoiónica usaba un cuarto de la velocidad térmica. Es lo que da la teoría cinética, pero SCAPS usa la
   velocidad completa. Ahora SIM1D también, para que los resultados sean comparables.
+- El estrechamiento del gap se sumaba completo con la estadística de Fermi-Dirac. El valor publicado ya incluye la degeneración, así que se
+  contaba dos veces: 31 meV con 10²⁰ cm⁻³.
+- La corriente de túnel de banda a banda saltaba hasta 45 % en voltajes aislados, porque las energías se sumaban en puntos que se movían con las bandas.
+- En un tándem, el cálculo podía pasarse a otra solución de las ecuaciones, con la unión túnel bloqueada, y reportar sus parámetros.
+- Con túnel entre capas de gap ancho se perdían cifras al resolver el sistema lineal, y algunos dispositivos no convergían.
 
 ## Datos y licencias
 
@@ -168,4 +236,6 @@ Ya están corregidos.
 - Los archivos de [Le Corre](https://github.com/VMLC-PV/PVLC) y
   [Patel](https://github.com/sunraj-patel/perovskite-agents) no declaran licencia. Solo se citan; hay que descargarlos
   de su sitio.
-- De los artículos se tomaron valores numéricos, citando la fuente.
+- El archivo de referencia de IonMonger está en [su repositorio](https://github.com/PerovskiteSCModelling/IonMonger), en `Code/Tests/Data`. No se incluye
+  porque su licencia es otra, AGPL-3.0.
+- De los artículos y de la tesis se tomaron valores numéricos, citando la fuente.

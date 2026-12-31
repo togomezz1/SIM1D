@@ -22,7 +22,7 @@
     \textbf{Profesor:} & Jorge Mario Osorio Guillen \\
     \textbf{Afiliación:} & Instituto de física, Universidad de Antioquia U de A, calle 70 No. 52-21, Medellín, Colombia. \\
     \textbf{Fecha:} & Diciembre de 2026 \\
-    \textbf{Programa:} & SIM1D 0.1.0, licencia MIT. \url{https://github.com/togomezz1/SIM1D}
+    \textbf{Programa:} & SIM1D 0.2.0, licencia MIT. \url{https://github.com/togomezz1/SIM1D}
 \end{tabularx}
 
 \vspace{0.3cm}
@@ -30,10 +30,11 @@
 \small\itshape
 \textbf{\color{mainpurple}Resumen.} SIM1D es un programa libre que calcula cómo funciona una celda solar descrita capa por capa. Resuelve
 en una dimensión la ecuación de Poisson y las de continuidad de electrones y huecos, y entrega la curva J-V, la eficiencia, la
-eficiencia cuántica y lo que ocurre dentro del dispositivo: bandas, portadores, campo, corrientes y recombinación. El cálculo está
-escrito en C++, con volúmenes finitos y el esquema de Scharfetter y Gummel; la interfaz y las gráficas, en Python. Frente a 214 celdas
-calculadas con SCAPS-1D, leídas de sus archivos originales, las mayores diferencias son 1.3 mV en el voltaje, 1.4 \% en la corriente y
-0.2 puntos en el factor de forma. Este documento reúne la teoría, los métodos numéricos, el manual para Windows, Linux y macOS, ejemplos
+eficiencia cuántica y lo que ocurre dentro del dispositivo: bandas, portadores, campo, corrientes y recombinación. También admite
+composición gradual, túnel, interferencia de la luz, estadística de Fermi-Dirac e iones móviles, y calcula la capacitancia y la respuesta en el tiempo. El núcleo está
+escrito en C++, con volúmenes finitos y el esquema de Scharfetter y Gummel; la interfaz y las gráficas, en Python. Frente a 226 resultados
+de SCAPS-1D, con las celdas leídas de sus archivos originales, las mayores diferencias son 1.3 mV en el voltaje, 1.4 \% en la corriente y
+0.2 puntos en el factor de forma; las opciones se comprueban con 45 casos de solución conocida y con otros programas. Este documento reúne la teoría, los métodos numéricos, el manual para Windows, Linux y macOS, ejemplos
 de aplicación y la validación, incluido lo que no coincide.
 \end{quote}
 

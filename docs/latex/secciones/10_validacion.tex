@@ -11,13 +11,17 @@ sean los que uno cree. Cada comparación de esta sección ataca una de ellas.
 \toprule
 \textbf{Contra qué} & \textbf{Casos} & \textbf{Mayor diferencia} \\
 \midrule
-Fórmulas con solución exacta & 34 & 0.9~\% \\
+Fórmulas exactas, modelo básico & 34 & 0.9~\% \\
+Fórmulas exactas, opciones & 45 & 1.9~\%; en una, 7~\%, por un límite del modelo \\
 Otra solución numérica de las mismas ecuaciones & 48 dispositivos al azar y 56 celdas de artículos & $0.005\,\mAcm$ en régimen fotovoltaico; 0.17~\% en
 directa fuerte \\
 SCAPS-1D, archivos originales & 226 resultados de 214 celdas distintas & 1.3~mV en $\Voc$, 1.4~\% en $\Jsc$, 0.2 puntos en FF \\
 SCAPS-1D, artículos de revista & 65 resultados de 60 celdas distintas & 41 dentro de 4~\% en eficiencia; los demás se discuten en la
 sección~\ref{sec:val_articulos} \\
 Sesame & 2 heterouniones & 0.3~\% en corriente, 1~mV en $\Voc$ \\
+IonMonger, iones móviles & Una curva de ida y vuelta & $0.013\,\mAcm$ y 0.04~mV en $\Voc$ \\
+\code{tmm}, interferencia & 120 pilas de capas al azar & $2\times10^{-7}$ de la luz \\
+Tesis de Gloeckler, CIGS gradual & 7 celdas & 0.2 puntos en eficiencia \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -27,11 +31,11 @@ mismos números.
 
 \subsection{Fórmulas exactas}\label{sec:val_exactas}
 
-Hay situaciones en las que las ecuaciones sí tienen solución conocida. Se eligieron nueve leyes que, entre todas, tocan cada parte del modelo.
+Hay situaciones en las que las ecuaciones sí tienen solución conocida. Las leyes de la tabla~\ref{tab:exactas} tocan, entre todas, cada parte del modelo básico.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Leyes exactas. Las fórmulas se evalúan aparte, sin usar el núcleo de SIM1D.}\label{tab:exactas}
+\caption{Leyes exactas del modelo básico. Las fórmulas se evalúan aparte, sin usar el núcleo de SIM1D.}\label{tab:exactas}
 \begin{tabularx}{\linewidth}{@{}LP{0.47\linewidth}cc@{}}
 \toprule
 \textbf{Ley} & \textbf{Fórmula} & \textbf{Casos} & \textbf{Diferencia} \\
@@ -64,6 +68,73 @@ volumen y en las dos interfaces. Relaciona dos cálculos que no comparten nada, 
 En la carga espacial la diferencia crece con el voltaje y llega a 1.5~\% a 10~V, más allá de los tres casos de la tabla. Es error de malla: con pasos cuatro veces más
 finos baja a 0.1~\%.
 
+\subsection{Fórmulas exactas para las opciones}\label{sec:val_opciones}
+
+Cada opción de la tabla~\ref{tab:opciones} tiene su propia prueba (tablas~\ref{tab:exactas_estacionarias} y~\ref{tab:exactas_dinamicas}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Leyes exactas de las opciones, en estado estacionario.}\label{tab:exactas_estacionarias}
+\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth}Lcc@{}}
+\toprule
+\textbf{Ley} & \textbf{Con qué se compara} & \textbf{Casos} & \textbf{Diferencia} \\
+\midrule
+Gap según la temperatura & Crecimiento medido de $n_i$ en el silicio, de 250 a 340~K \cite{misiakos1993} & 1 & 6.9~\% \\
+Gap según el dopaje & Minoritarios con la fórmula de Klaassen \cite{klaassen1992}, a 250 y 400~K & 2 & $<0.0001$~\% \\
+Fermi-Dirac & Nivel de Fermi, minoritarios y producto $np$ con la integral $F_{1/2}$, hasta $10^{21}\,\cmcub$ & 4 & $<0.0001$~\% \\
+Barra degenerada & Resistencia $d/(q\mu N)$ aunque haya un campo interno & 1 & 0.04~\% \\
+Composición gradual & Recolección con un cuasi-campo constante: solución de $f''-af'-f/L^2=0$ & 3 & 0.11~\% \\
+Defectos distribuidos & Integral de SRH sobre la energía, para las cuatro formas & 4 & 0.0003~\% \\
+Resistencias externas & Ecuación~\eqref{eq:resistencias} & 1 & $<0.0001$~\% \\
+Túnel en un contacto & Integral de Tsu-Esaki \cite{tsuesaki1973} con la misma barrera & 2 & 0.07~\% \\
+Barrera de 2~nm & La misma integral, más lo que pasa por encima & 1 & 0.006~\% \\
+Túnel de banda a banda & Fórmula de Kane \cite{kane1961} en un campo uniforme & 2 & 0.02~\% \\
+Tándem & Suma de los voltajes de sus dos celdas a la misma corriente & 2 & $<0.0001$~\% \\
+Interferencia & Placa gruesa, lámina delgada (Airy), cuarto de onda y Beer-Lambert & 5 & 0.002~\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Leyes exactas de las opciones, en frecuencia y en el tiempo.}\label{tab:exactas_dinamicas}
+\begin{tabularx}{\linewidth}{@{}P{0.30\linewidth}Lcc@{}}
+\toprule
+\textbf{Ley} & \textbf{Con qué se compara} & \textbf{Casos} & \textbf{Diferencia} \\
+\midrule
+Mott-Schottky & Dopaje y potencial interno que se pusieron, con la ecuación~\eqref{eq:mott} & 2 & 0.31~\% \\
+Defecto profundo & Capacitancia a baja frecuencia \cite{kimerling1974} y frecuencia del escalón & 2 & 1.04~\% \\
+Capacitancia según la frecuencia & Transformada de Fourier de la corriente después de un escalón de voltaje & 3 & 0.03~\% \\
+Conductancia a 1~Hz & Pendiente de la curva J-V, en tres dispositivos con túnel & 3 & 0.03~\% \\
+Portadores al apagar la luz & Primer modo de difusión, $\tan(\beta d/2)=S/(\beta D)$ & 2 & 0.006~\% \\
+Voltaje al apagar la luz & Recta de pendiente $-\Vt/\tau$ & 1 & 1.9~\% \\
+Doble capa iónica & Poisson-Boltzmann para iones sobre un fondo fijo & 2 & 0.09~\% \\
+Relajación de los iones & Tiempo $L_D\,d/(2D)$, el de cargar las dos capas de Debye & 1 & 0.67~\% \\
+Número de iones & No cambia & 1 & exacto \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Donde la diferencia pasa de 0.2~\% la causa está en la fórmula, no en el cálculo:
+\begin{itemize}
+\item \textbf{$n_i$ del silicio.} El gap sigue bien a la temperatura. Lo que falta es que las masas efectivas del silicio también crecen, y SIM1D, como SCAPS-1D, solo usa $N_C,N_V\propto T^{1.5}$.
+\item \textbf{Mott-Schottky y defecto profundo.} Las fórmulas suponen que la zona de carga termina de golpe y que el defecto pasa de vacío a lleno en un solo punto.
+\item \textbf{Voltaje al apagar la luz.} La recta supone que el voltaje lo sostienen solo los portadores de la base. También lo sostiene la carga de la unión, que ahí equivale al 2.2~\% de la otra, y por eso baja un poco más despacio.
+\item \textbf{Relajación de los iones.} La fórmula vale para capas de Debye mucho más delgadas que la película.
+\end{itemize}
+
+La figura~\ref{fig:val_opciones} muestra tres comparaciones más amplias. En la primera, el contacto con $10^{18}\,\cmcub$ da hasta 1.1~\% menos corriente que la teoría; con 10 y 100 veces más dopaje la diferencia no pasa de 0.07~\%. La causa más probable es que el túnel solo actúa cuando la barrera mide más de $2\,\kT$, como en
+SCAPS-1D (sección~\ref{sec:tunel}).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_opciones}
+\caption{Opciones contra teoría. Líneas: teoría en (a) y (c), señal alterna en (b). Puntos: SIM1D; en (b), la transformada de un escalón de voltaje. (a)~Túnel en un contacto Schottky con tres dopajes. (b)~Capacitancia de un diodo con un defecto profundo. (c)~Reflectancia de dos láminas delgadas.}
+\label{fig:val_opciones}
+\end{figure}
+
+La comparación entre frecuencia y tiempo es la más exigente de este grupo. Un cálculo resuelve un sistema de números complejos y el otro avanza paso a paso. Coinciden dentro de 0.03~\% entre 100~Hz y 10~GHz.
+
 \subsection{Otra solución de las mismas ecuaciones}\label{sec:val_independiente}
 
 Las leyes exactas solo cubren dispositivos sencillos. Para los demás, las ecuaciones se programaron por segunda vez sin reutilizar el núcleo, y se resolvieron con un método
@@ -83,7 +154,7 @@ Esto muestra que las ecuaciones están bien resueltas. Que sean las mismas de SC
 \subsection{SCAPS-1D, con los archivos originales}\label{sec:val_scaps}
 
 Es la comparación más limpia. El programa \archivo{validation/scaps_files.py} lee la definición que guardó SCAPS, SIM1D la calcula y el resultado se compara con el que SCAPS
-imprimió. Nadie copia parámetros a mano ni supone nada.
+imprimió. Nadie copia parámetros a mano ni supone nada. El lector también activa el túnel, las resistencias y los defectos distribuidos si la definición los tiene.
 
 \begin{table}[!htb]
 \centering\small
@@ -97,14 +168,11 @@ imprimió. Nadie copia parámetros a mano ni supone nada.
 \textbf{Conjunto} & \textbf{Versión} & \textbf{Celdas} & $\Voc$ & $\Jsc$ & FF & & $\Voc$ & $\Jsc$ & FF \\
  & & & mV & \% & puntos & & mV & \% & puntos \\
 \midrule
-Hamrouni y otros \cite{hamrouni2026} & 3.3.12 & 176 & 1.32 & 0.48 & 0.17 & & 0.17* & 0.19 & 0.21 \\
+Hamrouni y otros \cite{hamrouni2026} & 3.3.12 & 176 & 1.32 & 0.48 & 0.17 & & 0.17 & 0.19 & 0.21 \\
 Grupo de Le Corre \cite{pvlc} & 3.3.07 & 37 & 1.02 & 0.11 & 0.06 & & 0.13 & 0.02 & 0.04 \\
 Patel \cite{patel} & 3.3.09 & 1 & 1.33 & 1.37 & 0.01 & & 0.38 & 0.02 & 0.03 \\
 \bottomrule
 \end{tabular}
-
-\vspace{1mm}
-{\footnotesize * Salvo una celda con PEDOT:PSS, que da 1.51~mV: tiene activado el túnel intrabanda, que SIM1D no incluye.}
 \end{table}
 
 \begin{figure}[!htb]
@@ -129,6 +197,8 @@ Al poner en SIM1D esas dos constantes queda la diferencia numérica entre los pr
 \caption{Diferencia entre SIM1D y SCAPS-1D en todas las celdas, tal como se instala y con las dos constantes de SCAPS.}
 \label{fig:scaps_dif}
 \end{figure}
+
+Las celdas de Hamrouni y otros tienen activado el túnel dentro de cada banda. Solo se nota en una, con PEDOT:PSS, donde una barrera de pocos nanómetros frena a los huecos. Con las constantes de SCAPS la diferencia en $\Voc$ es 0.10~mV; sin túnel sería 1.51~mV. Así, estos archivos también validan esa parte.
 
 En la celda de Patel el $\Voc$ impreso por SCAPS está interpolado entre puntos separados 20~mV. Al interpolar mejor esos mismos puntos se obtiene 1.235731~V, y SIM1D da 1.235724~V.
 
@@ -207,17 +277,76 @@ La tabla de parámetros de un artículo no siempre alcanza para repetirlo. Si pu
 abrir.
 \end{purplebox}
 
-\subsection{Sesame}
+\subsection{Otros programas}\label{sec:val_otros}
 
+\paragraph{Sesame: heterouniones}
 Sesame \cite{gaury2019} es un simulador de código abierto del NIST. No incluye emisión termoiónica en las interfaces, así que en SIM1D se puso una velocidad térmica muy grande para que esa barrera desapareciera.
 En dos heterouniones, una con escalón hacia arriba y otra hacia abajo, las curvas a oscuras y con luz coinciden dentro de 0.3~\%, y $\Voc$, dentro de 1~mV.
+
+\paragraph{IonMonger: iones móviles}
+IonMonger \cite{courtier2019,clarke2022} simula en MATLAB celdas de perovskita con vacantes móviles, con otro método en el espacio y otro en el tiempo. Su repositorio trae una simulación de referencia: el voltaje baja de 1.2~V a 0 y vuelve a subir, a 0.1~V/s. SIM1D la repite con los mismos parámetros
+(figura~\ref{fig:ionmonger}).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Bajando}} & \multicolumn{2}{c}{\textbf{Subiendo}} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+ & SIM1D & IonMonger & SIM1D & IonMonger \\
+\midrule
+$\Voc$ (V) & 1.08157 & 1.08157 & 1.01281 & 1.01277 \\
+Potencia máxima ($\mathrm{mW/cm^2}$) & 21.0452 & 21.0443 & 14.4832 & 14.4852 \\
+Mayor diferencia de corriente ($\mAcm$) & \multicolumn{2}{c}{0.0028} & \multicolumn{2}{c}{0.0132} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_ionmonger}
+\caption{La simulación de referencia de IonMonger. (a)~Curvas de SIM1D. (b)~Diferencia con las de IonMonger.}
+\label{fig:ionmonger}
+\end{figure}
+
+También se comparó la densidad de vacantes en los 120~099 puntos que trae el archivo. La mayor diferencia es 0.07~\%, y la mediana, 0.005~\%.
+
+\paragraph{\code{tmm}: interferencia}
+El paquete \code{tmm} \cite{byrnes2016} calcula la óptica de capas con otro planteamiento, el de matrices de transferencia. Se hicieron 120 pilas al azar de una a siete capas, la mitad con capas gruesas, entre 350 y 1100~nm. Sin capas gruesas, la reflexión, la transmisión y la absorción de cada capa coinciden en
+14 cifras. Con ellas, dentro de $2\times10^{-7}$ de la luz incidente.
+
+\paragraph{Tesis de Gloeckler: CIGS de composición gradual}
+La tesis doctoral de Gloeckler \cite{gloeckler2005} estudia cómo conviene repartir el gap en una celda de CIGS. Allá el gradiente se aproxima con 10 a 25 capas uniformes; aquí es continuo.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l*{4}{cc}@{}}
+\toprule
+ & \multicolumn{2}{c}{$\Voc$ (V)} & \multicolumn{2}{c}{$\Jsc$ ($\mAcm$)} & \multicolumn{2}{c}{\textbf{FF (\%)}} & \multicolumn{2}{c}{$\eta$ (\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+\textbf{Celda} & tesis & SIM1D & tesis & SIM1D & tesis & SIM1D & tesis & SIM1D \\
+\midrule
+Base & 0.64 & 0.640 & 34.6 & 35.0 & 79.5 & 79.1 & 17.7 & 17.7 \\
+Uniforme, 1.04 eV & 0.53 & 0.522 & 38 & 38.5 & 75 & 74.5 & 15.1 & 15.0 \\
+Uniforme, 1.15 eV & & 0.629 & & 34.8 & & 76.8 & 16.8 & 16.8 \\
+Uniforme, 1.35 eV & & 0.822 & & 28.0 & & 78.8 & 18.3 & 18.1 \\
+Crece 0.4 eV hacia atrás, desde 0.25 \um & 0.54 & 0.542 & 39 & 39.2 & 75.4 & 74.9 & & 15.9 \\
+Crece 0.4 eV hacia atrás, desde 0.4 \um & & 0.536 & 39.5 & 39.3 & 75.4 & 74.9 & & 15.8 \\
+Doble: 0.3 y 0.6 eV, desde 0.18 \um & & 0.578 & & 37.7 & 77 & 77.5 & 17 & 16.9 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Los espacios vacíos son datos que la tesis no da. Dos datos de entrada tampoco están completos en ella. La absorción del CIGS es una tabla medida, y aquí se usó la ley de la raíz. Y no dice cuántos centros de recombinación agregó: se ajustó un solo número, un tiempo de vida de 10~ns, con las dos primeras celdas uniformes.
 
 \subsection{Robustez y portabilidad}
 
 \begin{itemize}
-\item \textbf{Convergencia.} Ningún fallo en 83 dispositivos al azar hechos con materiales creíbles, de 7 a 60 capas. Con parámetros deliberadamente extremos falló en 0 de 65 con 5 capas, en 3 de 23
-con 10 y en 4 de 11 con 20. Cuando falla, el programa lo dice.
-\item \textbf{Procesador y compilador.} El núcleo da los mismos resultados compilado para Apple Silicon y para Intel/AMD (diferencia relativa menor que $10^{-13}$), y con Clang, GCC y Visual C++. Las pruebas pasan en macOS, Linux y Windows (sección~\ref{sec:pruebas}).
+\item \textbf{Convergencia.} Ningún fallo en 134 dispositivos al azar hechos con materiales creíbles, de 7 a 60 capas. Tampoco en otros 164, de 4 a 15 capas, con túnel, gradientes, defectos distribuidos, estrechamiento del gap y Fermi-Dirac puestos al azar. Con parámetros deliberadamente extremos falló en 0 de 65 con 5 capas, en 1 de 24
+con 10 y en 3 de 12 con 20. Cuando falla, el programa lo dice.
+\item \textbf{Procesador y compilador.} Se corrieron los ocho ejemplos y doce dispositivos al azar, con todas las opciones, en el núcleo compilado para Apple Silicon y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre la marcha, en cuatro, salvo corrientes menores que
+$10^{-9}~\mathrm{A/cm^2}$. Las pruebas automáticas pasan en macOS, Linux y Windows (sección~\ref{sec:pruebas}).
 \item \textbf{Errores de memoria.} Ninguno con los detectores de Clang (\emph{AddressSanitizer} y \emph{UndefinedBehaviorSanitizer}).
 \end{itemize}
 
@@ -229,19 +358,28 @@ Validar sirvió: estos errores existían y ya están corregidos.
 \item En dispositivos con un solo tipo de portador la corriente tenía hasta 1.5~\% de error de redondeo.
 \item Las gráficas de corriente mostraban un pico falso en las interfaces con defectos.
 \item La emisión termoiónica usaba un cuarto de la velocidad térmica. No es un error físico, pero hacía que los resultados no fueran comparables con los de SCAPS.
+\item El estrechamiento del gap se sumaba completo con la estadística de Fermi-Dirac. El valor publicado ya incluye la degeneración, así que se contaba dos veces: 31~meV con $10^{20}\,\cmcub$.
+\item La corriente de banda a banda saltaba hasta 45~\% en voltajes aislados, porque las energías se sumaban en puntos que se movían con las bandas.
+\item En un tándem, el cálculo podía pasarse a otra solución de las ecuaciones, con la unión túnel bloqueada, y reportar sus parámetros.
+\item Con túnel entre capas de gap ancho se perdían cifras al resolver el sistema lineal, y algunos dispositivos no convergían.
 \end{itemize}
 
 \subsection{Cómo repetirlo}\label{sec:repetir}
 
 Con el código descargado e instalado para desarrollar (sección~\ref{sec:instalacion}):
 \begin{terminal}
-python validation/exact_laws.py                  # fórmulas exactas
+python validation/exact_laws.py                  # fórmulas exactas, modelo básico
+python validation/exact_laws_steady.py           # las de las opciones
+python validation/exact_laws_dynamic.py          # y las de frecuencia y tiempo
 python validation/independent_solver.py          # dispositivos al azar
 python validation/independent_solver.py articulos
 python validation/scaps_hamrouni.py              # SCAPS, con los datos incluidos
 python validation/articles.py                    # artículos
+python validation/interference.py                # interferencia, contra tmm
+python validation/cigs_gloeckler.py              # CIGS gradual
 git clone https://github.com/VMLC-PV/PVLC
-python validation/scaps_lecorre.py PVLC          # SCAPS, datos del grupo de Le Corre
+python validation/scaps_lecorre.py PVLC          # SCAPS, grupo de Le Corre
+python validation/ionmonger.py simulation_2.0.mat    # iones móviles
 \end{terminal}
 
 Para comparar una celda propia de SCAPS-1D, guarde la definición y la curva J-V desde ese programa y ejecute
@@ -249,4 +387,4 @@ Para comparar una celda propia de SCAPS-1D, guarde la definición y la curva J-V
 python validation/scaps_compare.py CELDA.def CURVA.iv
 \end{terminal}
 Si la celda usa algo que SIM1D no modela, lo dice en vez de ignorarlo. Los datos de Hamrouni y otros se incluyen con su licencia, CC~BY~4.0. Los de Le Corre y Patel no declaran licencia, así que hay que
-descargarlos de su sitio.
+descargarlos de su sitio. El archivo de IonMonger está en su repositorio, en \archivo{Code/Tests/Data}; tampoco se incluye porque su licencia, AGPL-3.0, es distinta.

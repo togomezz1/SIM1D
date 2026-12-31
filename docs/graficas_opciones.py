@@ -8,10 +8,10 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from estilo import (AMBAR, FONDO, GRIS, HERE, KB, MORADO, NARANJA, OUT, RAMPA, TINTA, TURQUESA, VT, bands, expand, figure, fine_mesh,
+from estilo import (AMBAR, FONDO, GRIS, HERE, KB, MORADO, NARANJA, RAMPA, TINTA, TURQUESA, bands, expand, figure, fine_mesh,
                     layer_axis, metrics, panel, save, solver)
 from sim1d import Contact, Defect, Device, Layer, _core, load_example, optics, run
-from sim1d.model import Grading, Interface, OpticalLayer
+from sim1d.model import OpticalLayer
 
 DASH, DOTS = (0, (4, 2)), (0, (2, 2))
 
@@ -42,12 +42,11 @@ def correcciones():
     b.set(xlabel="Dopaje (cm$^{-3}$)", ylabel="Estrechamiento del gap (meV)", xlim=(1e15, 1e21), ylim=(0, 140), xticks=[1e15, 1e17, 1e19, 1e21])
     panel(b, "b", "Gap y dopaje")
     eta = np.linspace(-6, 12, 181)
-    c.semilogy(eta, np.exp(eta), color=NARANJA, ls=DASH, lw=1.2)
-    c.semilogy(eta, fermi_half(eta), color=MORADO)
-    c.text(4.1, 90, "Boltzmann", fontsize=8, ha="right")
-    c.text(6.6, 5.5, "Fermi–Dirac", fontsize=8)
+    c.semilogy(eta, np.exp(eta), color=NARANJA, ls=DASH, lw=1.2, label="Boltzmann")
+    c.semilogy(eta, fermi_half(eta), color=MORADO, label="Fermi–Dirac")
     c.axvline(0, color=GRIS, lw=0.7, ls=DOTS)
-    c.text(0.4, 4e-3, "borde de\nla banda", fontsize=7.5, color=GRIS, linespacing=1.2)
+    c.text(-0.4, 25, "borde de\nla banda", fontsize=7.5, color=GRIS, ha="right", linespacing=1.2)
+    c.legend(loc="lower right", handlelength=1.4)
     c.set(xlabel=r"$(E_{Fn}-E_C)/k_BT$", ylabel="$n/N_C$", xlim=(-6, 12), ylim=(2e-3, 200), xticks=[-6, 0, 6, 12])
     panel(c, "c", "Estadística")
     save(fig, "correcciones")
@@ -127,7 +126,7 @@ def gradual():
         b.plot(x * 1e4, 100 * prob, color=color, ls=style, label=name)
         out.append(f"{name}: a 1 y 2 um {np.interp([1e-4, 2e-4], x, 100 * prob).round(1)}, {run(d, cond).metrics}")
     b.set(xlabel="Profundidad en el CIGS (µm)", ylabel="Portadores recogidos (%)", xlim=(0, 3), ylim=(0, 103))
-    b.legend(loc="lower left")
+    b.legend(loc="upper right")
     panel(b, "b", "Recolección según la profundidad")
     save(fig, "gradual")
     return "gradual: " + "; ".join(out)
@@ -148,7 +147,7 @@ def interferencia():
     fig, (a, b) = figure(1, 2, height=6.4)
     a.stackplot(wl, [y for _, y, _ in stack], colors=[c for *_, c in stack], lw=0.6, edgecolor="white")
     a.text(520, 40, "perovskita", color="white", ha="center", fontsize=9)
-    a.text(812, 70, "reflejada", ha="center", fontsize=8)
+    a.text(826, 55, "reflejada", ha="center", va="center", rotation=90, fontsize=8.5)
     handles = [a.fill_between([0, 0], 0, 0, color=c) for *_, c in stack[1:5]]
     fig.legend(handles, ["TiO$_2$" if n.startswith("TiO") else n for n, *_ in stack[1:5]], loc="outside lower left", ncol=4, handlelength=1.0, columnspacing=1.2)
     a.set(xlabel="Longitud de onda (nm)", ylabel="Fotones incidentes (%)", xlim=(300, 850), ylim=(0, 100))
@@ -287,7 +286,7 @@ def _cigs(front, back, notch, Eg=1.04):
 def cigs():
     cases = (("uniforme, 1.04 eV", _cigs(0, 0, 0), RAMPA[0], DASH), ("uniforme, 1.30 eV", _cigs(0, 0, 0, 1.30), GRIS, DASH),
              ("creciente hacia atrás", _cigs(0, 0.6, 0.18), RAMPA[1], "-"), ("doble gradiente", _cigs(0.3, 0.6, 0.18), RAMPA[4], "-"))
-    notch = np.array([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0])
+    notch = np.array([0.05, 0.075, 0.1, 0.125, 0.15, 0.175, 0.2, 0.225, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.8, 1.0])
     V = np.arange(0.0, 0.8001, 0.01)
     with ProcessPoolExecutor() as pool:
         curves = list(pool.map(_curve, [(*job, V) for _, job, *_ in cases]))

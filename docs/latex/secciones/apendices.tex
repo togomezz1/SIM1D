@@ -47,6 +47,22 @@ $V_{mp}$, $J_{mp}$ & Voltaje y corriente de máxima potencia & V, $\mAcm$ \\
 $\FF$, $\eta$ & Factor de forma y eficiencia & \% \\
 $u$, $v$, $w$ & $\phi/\Vt$, $\EFn/\kT$ y $\EFp/\kT$ & sin unidad \\
 $\Bern(x)$ & Función de Bernoulli, $x/(\ee^x-1)$ & sin unidad \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{\color{mainpurple}De las opciones}} \\
+$R_s$, $R_{sh}$ & Resistencias en serie y en paralelo & $\mathrm{\Omega\,cm^2}$ \\
+$V_{int}$, $J_{celda}$ & Voltaje y corriente de la celda sin las resistencias & V, $\mathrm{A/cm^2}$ \\
+$y$; $P_0$, $P_1$, $b$ & Composición; valor de una propiedad en $y=0$ y en $y=1$, y su curvatura & sin unidad; la de la propiedad \\
+$g(E)$, $w$ & Densidad de defectos por energía y ancho de la distribución & $\mathrm{cm^{-3}\,eV^{-1}}$, eV \\
+$\eta_n$, $\eta_p$; $F_{1/2}$; $\gamma$ & Distancia del nivel de Fermi a la banda entre $\kT$; integral de Fermi-Dirac; factor de degeneración & sin unidad \\
+$a$, $b$; $E_b$, $N_0$ & Parámetros de Varshni y del estrechamiento por dopaje & eV/K, K; eV, $\cmcub$ \\
+$\mathcal{T}(E)$, $\kappa$ & Probabilidad de túnel y ritmo con que decae la onda en la barrera & sin unidad, $\cm^{-1}$ \\
+$m_n$, $m_p$, $m_r$ & Masas de túnel y masa reducida & masa del electrón \\
+$\tilde n=n_r+ik$ & Índice de refracción complejo & sin unidad \\
+$Y$, $\mathcal{G}$, $C$ & Admitancia, conductancia y capacitancia por área & $\mathrm{S/cm^2}$, $\mathrm{S/cm^2}$, $\mathrm{F/cm^2}$ \\
+$\omega$, $f$ & Frecuencia angular y frecuencia & rad/s, Hz \\
+$W$ & Ancho de la zona de carga & cm \\
+$f_t$, $\tau_{ap}$ & Frecuencia característica de un defecto y tiempo de vida aparente & Hz, s \\
+$c$, $\bar c$, $D_c$ & Densidad de iones, su promedio y su coeficiente de difusión & $\cmcub$, $\cmcub$, $\mathrm{cm^2/s}$ \\
 \end{longtable}
 }
 
@@ -84,7 +100,14 @@ Absorción por defecto & $A=10^5~\mathrm{cm^{-1}\,eV^{-1/2}}$ con $\sqrt{h\nu-\E
 Opción \emph{Eg-sqrt} & $\alpha_0=1.095\times10^{5}~\cm^{-1}$, con $\sqrt{h\nu/\Eg-1}$ & Es \code{sqrt} con $A=\alpha_0/\sqrt{\Eg}$ \\
 $\kT$ a 300~K & 0.0259~eV & 0.025852~eV \\
 Espectro & AM1.5G antiguo, 120 puntos & ASTM G173 \\
-Resistencias externas & En la ventana principal & Se agregan después (sección~\ref{sec:resistencias}) \\
+Resistencias externas & Afectan J-V, C-V y C-f, no la EQE & Igual (sección~\ref{sec:circuito}) \\
+Defecto distribuido & En el \archivo{.def}, $N_t$ total en las capas y valor del pico en las interfaces & $N_t$ total en las dos \\
+Composición gradual & Varias leyes para cada propiedad & Lineal o con curvatura, según la composición; el perfil se escribe por puntos \\
+Túnel & También hacia los defectos de una interfaz. No entra en la capacitancia & No hacia defectos. Sí entra en la capacitancia y en la EQE \\
+Estadística & Boltzmann & Boltzmann o Fermi-Dirac \\
+Temperatura & Cambian $\kT$, $N_C$, $N_V$ y las velocidades térmicas & Igual y, si se pide, también el gap \\
+Óptica & Beer-Lambert, con reflexión en las dos caras & Beer-Lambert, o interferencia con vidrio, antirreflejo y metal \\
+En el tiempo & No & Barrido de ida y vuelta, decaimiento e iones móviles \\
 Capas & Hasta 7 & Sin máximo fijo \\
 Archivo & \archivo{.def}, en unidades del SI & \archivo{.json}, en las unidades de la tabla~\ref{tab:capa} \\
 \bottomrule
@@ -107,8 +130,8 @@ condiciones = Conditions(v_stop=1.3, light_side=caso.light_side,
                          reflectance=1 - caso.transmission)
 save("celda.json", caso.device, condiciones)
 \end{python}
-Si la celda usa algo que SIM1D no modela, \code{read\_definition} se detiene y dice qué es. El túnel intrabanda viene activado en muchas celdas donde no influye; con
-\code{read\_definition("CELDA.def", ignore\_intraband=True)} se acepta la celda sin él. Las resistencias externas no se guardan en el \archivo{.json}: quedan en \code{caso.Rs} y \code{caso.Gsh}.
+El lector entiende el túnel dentro de una banda, el de los contactos y los defectos uniformes o gaussianos. Si la celda usa algo que no sabe traducir, como una composición gradual, se detiene y dice qué es, para no comparar cosas distintas. Las resistencias quedan en \code{caso.Rs}, en
+$\mathrm{\Omega\,cm^2}$, y \code{caso.Gsh}, en $\mathrm{S/cm^2}$. Para guardarlas, páselas a \code{condiciones.Rs} y, si no es cero, a \code{condiciones.Rsh = 1 / caso.Gsh}.
 
 \section{Parámetros de los ejemplos}\label{sec:parametros_ejemplos}
 
@@ -165,8 +188,106 @@ $\sigma_p$ ($\mathrm{cm^2}$) & $10^{-15}$ & $10^{-12}$ & $10^{-14}$ & $10^{-15}$
 \end{tabular}
 \end{table}
 
-Las seis capas usan la absorción de borde directo con $A=10^5~\mathrm{cm^{-1}\,eV^{-1/2}}$. Cada interfaz con defectos tiene $N_t=10^{10}\,\cmsq$, neutros, con secciones de $10^{-15}~\mathrm{cm^2}$: la de CdS/CdTe a 0.75~eV y las dos de la
+Las seis capas de la tabla~\ref{tab:ej_pelicula} usan la absorción de borde directo con $A=10^5~\mathrm{cm^{-1}\,eV^{-1/2}}$. Cada interfaz con defectos tiene $N_t=10^{10}\,\cmsq$, neutros, con secciones de $10^{-15}~\mathrm{cm^2}$: la de CdS/CdTe a 0.75~eV y las dos de la
 perovskita a 0.6~eV. Entre SnO\textsubscript{2} y CdS no hay. Los contactos son de banda plana con $S=10^7$~cm/s, salvo el derecho del CdTe, que es un metal con $\Phi=5.0$~eV. La luz entra por la izquierda; en CdS/CdTe se refleja el 10~\%.
+
+\begin{table}[!htb]
+\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{El CIGS gradual y la perovskita con iones. En el CIGS, los valores separados por una flecha son los de los dos extremos de la composición.}\label{tab:ej_gradual}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\code{cigs\_gradual}} & \multicolumn{3}{c}{\code{perovskita\_iones}} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & \textbf{ZnO} & \textbf{CdS} & \textbf{Cu(In,Ga)Se\textsubscript{2}} & \textbf{TiO\textsubscript{2}} & \textbf{MAPbI\textsubscript{3}} & \textbf{Spiro-OMeTAD} \\
+\midrule
+Espesor (\um) & 0.2 & 0.05 & 3 & 0.1 & 0.4 & 0.2 \\
+$\Eg$ (eV) & 3.3 & 2.4 & $1.04\to1.68$ & 3.2 & 1.6 & 3 \\
+$\chi$ (eV) & 4.4 & 4.2 & $4.61\to3.97$ & 4 & 3.8 & 2.1 \\
+$\varepsilon_r$ & 9 & 10 & 13.6 & 10 & 24.1 & 3 \\
+$N_C$ ($\cmcub$) & $2.2\times10^{18}$ & $2.2\times10^{18}$ & $2.2\times10^{18}$ & $5\times10^{19}$ & $8.1\times10^{18}$ & $5\times10^{19}$ \\
+$N_V$ ($\cmcub$) & $1.8\times10^{19}$ & $1.8\times10^{19}$ & $1.8\times10^{19}$ & $5\times10^{19}$ & $5.8\times10^{18}$ & $5\times10^{19}$ \\
+$\mu_n$, $\mu_p$ ($\mathrm{cm^2/(V\,s)}$) & 100, 25 & 100, 25 & 100, 25 & 3.9 & 66 & 0.39 \\
+$N_D$ ($\cmcub$) & $10^{18}$ & $1.1\times10^{18}$ & -- & $10^{18}$ & -- & -- \\
+$N_A$ ($\cmcub$) & -- & -- & $2\times10^{16}$ & -- & -- & $10^{18}$ \\
+$\tau_n$, $\tau_p$ (s) & -- & -- & $10^{-8}$ & -- & $3\times10^{-9}$, $3\times10^{-7}$ & -- \\
+Defecto gaussiano & donor & aceptor & donor & -- & -- & -- \\
+$N_t$ ($\cmcub$) & $10^{17}$ & $10^{18}$ & $10^{14}$ & -- & -- & -- \\
+$E_t$ (eV) & 1.65 & 1.2 & 0.52 & -- & -- & -- \\
+$\sigma_n$ ($\mathrm{cm^2}$) & $10^{-12}$ & $10^{-17}$ & $5\times10^{-13}$ & -- & -- & -- \\
+$\sigma_p$ ($\mathrm{cm^2}$) & $10^{-15}$ & $10^{-12}$ & $10^{-15}$ & -- & -- & -- \\
+Iones ($\cmcub$) & -- & -- & -- & -- & $1.6\times10^{19}$ & -- \\
+$D_c$ ($\mathrm{cm^2/s}$) & -- & -- & -- & -- & $10^{-13}$ & -- \\
+Absorción & \code{sqrt}, $10^5$ & $1.45\times10^5$ & $8.5\times10^4$ & \code{material} & \code{material} & no absorbe \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{CIGS con doble gradiente} Es la celda de la tesis de Gloeckler \cite{gloeckler2005} con el gap mínimo de 1.04~eV a 0.18~\um\ del CdS, que sube 0.3~eV hacia él y 0.6~eV hacia el fondo: la composición vale $y=0.47$, 0 y 0.94. La absorción y los tiempos de vida se fijaron como dice la sección~\ref{sec:val_otros}. Los defectos tienen un ancho de 0.1~eV. El contacto izquierdo es de banda plana; el derecho, un metal con $\Phi=5.45$~eV. Se refleja el 5~\%.
+
+\paragraph{Perovskita con iones móviles} Las densidades, las movilidades, los tiempos de vida, los iones y la recombinación en las interfaces son los de la simulación de referencia de IonMonger \cite{courtier2019,clarke2022}, redondeados. Cambian el gap de la perovskita, de 1.7 a 1.6~eV, y la luz: aquí cruza 1~mm de vidrio y 150~nm de ITO, y detrás hay 80~nm de oro.
+El Spiro-OMeTAD tiene $n_r=1.65$. Los dos contactos son de banda plana. Cada interfaz tiene $10^{10}~\cmsq$ defectos neutros a 1~eV: junto al TiO\textsubscript{2}, con
+$\sigma_n=10^{-10}$ y $\sigma_p=10^{-14}~\mathrm{cm^2}$; junto al Spiro-OMeTAD, con $\sigma_n=10^{-16}$ y $\sigma_p=10^{-10}$.
+
+\begin{table}[!htb]
+\centering\small
+\caption{El tándem, de arriba abajo en el orden en que entra la luz. Las cinco capas de silicio comparten las demás propiedades con la tabla~\ref{tab:ej_silicio}.}\label{tab:ej_tandem}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Capa} & \textbf{Espesor (\um)} & \textbf{Dopaje ($\cmcub$)} & $\mu_n$, $\mu_p$ ($\mathrm{cm^2/(V\,s)}$) & $\tau_n=\tau_p$ (s) & $\Eg$, $\chi$ (eV) \\
+\midrule
+SnO\textsubscript{2} & 0.03 & n, $2\times10^{18}$ & 20, 10 & -- & 3.6, 4.0 \\
+Perovskita & 0.35 & -- & 10, 10 & $5\times10^{-7}$ & 1.68, 3.9 \\
+Capa de huecos & 0.03 & p, $2\times10^{18}$ & 1, 1 & -- & 3.0, 2.55 \\
+Si p++ & 0.02 & p, $10^{20}$ & 100, 50 & $10^{-8}$ & 1.12, 4.05 \\
+Si n++ & 0.02 & n, $10^{20}$ & 100, 50 & $10^{-8}$ & 1.12, 4.05 \\
+Si n+, emisor & 0.2 & n, $10^{19}$ & 110, 70 & $10^{-6}$ & 1.12, 4.05 \\
+Si p, base & 180 & p, $10^{16}$ & 1200, 420 & $10^{-3}$ & 1.12, 4.05 \\
+Si p+, BSF & 1 & p, $5\times10^{18}$ & 180, 90 & $10^{-6}$ & 1.12, 4.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Tándem perovskita/silicio} El túnel de banda a banda está en la interfaz entre Si p++ y Si n++, con masas de 0.2, y se usa la estadística de Fermi-Dirac. $\varepsilon_r$ vale 9, 22 y 3.5 en las tres primeras capas, y $N_C$ y $N_V$, $2.2\times10^{18}$ y $1.8\times10^{19}~\cmcub$, salvo en la perovskita, donde las dos son
+$2.2\times10^{18}$. El SnO\textsubscript{2} y la perovskita usan \code{sqrt} con $A=10^5$, y la capa de huecos no absorbe. Los contactos son de banda plana. Se refleja el 4~\%.
+
+\paragraph{Diodo Schottky} Son 3~\um\ de silicio con $N_D=10^{16}~\cmcub$, $\mu_n=1200$ y $\mu_p=450~\mathrm{cm^2/(V\,s)}$, sin más recombinación que la de un aceptor a 0.77~eV sobre la banda de valencia: $N_t=2\times10^{15}~\cmcub$, $\sigma_n=10^{-15}$ y $\sigma_p=10^{-19}~\mathrm{cm^2}$. A la izquierda hay un metal con $\Phi=4.85$~eV, y a la derecha, un contacto de banda plana. Está a oscuras.
+
+En los cuatro, las velocidades de recombinación de los contactos son $10^7$~cm/s.
+
+\section{Materiales de la biblioteca}\label{ap:materiales}
+
+Son mediciones publicadas de $n_r$ y $k$, tomadas de la base de datos refractiveindex.info \cite{polyanskiy2024}, que las ofrece como dominio público (CC0). No se suavizaron. Se recortaron entre 250 y 2500~nm, se quitaron los puntos separados por menos de 2~nm y, en la perovskita, se puso $k=0$ por encima de 800~nm, donde ya no debería absorber. Fuera del intervalo de la tabla se repite el último valor.
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lLr@{\,--\,}lc@{}}
+\toprule
+\textbf{Nombre} & \textbf{Material} & \multicolumn{2}{c}{\textbf{Intervalo (nm)}} & \textbf{Fuente} \\
+\midrule
+\code{Ag} & Plata & 255 & 1937 & \cite{johnson1972} \\
+\code{Al} & Aluminio evaporado & 310 & 2480 & \cite{rakic1995} \\
+\code{Au} & Oro & 255 & 1937 & \cite{johnson1972} \\
+\code{AZO} & ZnO con 2~\% de aluminio & 300 & 900 & \cite{treharne2011} \\
+\code{CdS} & Sulfuro de cadmio & 301 & 1498 & \cite{treharne2011} \\
+\code{CdTe} & Telururo de cadmio & 301 & 1498 & \cite{treharne2011} \\
+\code{Cu} & Cobre & 255 & 1937 & \cite{johnson1972} \\
+\code{GaAs} & Arseniuro de galio & 260 & 1879 & \cite{papatryfonos2021} \\
+\code{ITO} & Óxido de indio y estaño & 252 & 998 & \cite{konig2014} \\
+\code{MAPbI3} & Perovskita CH\textsubscript{3}NH\textsubscript{3}PbI\textsubscript{3} & 300 & 1501 & \cite{phillips2015} \\
+\code{MgF2} & Fluoruro de magnesio, película evaporada & 251 & 2002 & \cite{rodriguez2017} \\
+\code{Mo} & Molibdeno & 261 & 2480 & \cite{werner2009} \\
+\code{PEDOT-PSS} & Polímero conductor PEDOT:PSS & 302 & 1097 & \cite{chen2015} \\
+\code{Si} & Silicio cristalino & 250 & 1450 & \cite{green2008} \\
+\code{Si3N4} & Nitruro de silicio, antirreflejo de celdas & 250 & 1700 & \cite{vogt2015} \\
+\code{SiO2} & Sílice fundida & 250 & 2500 & \cite{malitson1965} \\
+\code{TiO2} & Dióxido de titanio, película & 300 & 1690 & \cite{sarkar2019} \\
+\code{Vidrio} & Vidrio sodocálcico con poco hierro & 310 & 2500 & \cite{rubin1985} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Cada archivo de \archivo{src/sim1d/data/nk/} trae en sus primeras líneas la cita y el enlace a la fuente. Para agregar un material basta poner ahí otro archivo con el mismo formato: longitud de onda en nm, $n_r$ y $k$. Aparecerá en las listas de la ventana.
 
 \section{Rehacer las gráficas y este documento}\label{sec:regenerar}
 
@@ -177,6 +298,8 @@ python docs/graficas.py silicio sq       # solo las que se nombren
 python docs/capturas.py                  # las imágenes de la ventana
 python docs/validacion_datos.py          # repite la comparación con SCAPS-1D
 \end{terminal}
+\archivo{estilo.py} define los colores y los tamaños, y \archivo{graficas\_opciones.py} contiene las gráficas de las opciones. \archivo{validacion_datos.py} usa solo los datos incluidos; con las opciones de la sección~\ref{sec:repetir} suma los que hay que descargar aparte.
+
 
 El documento está en \archivo{docs/latex/}. Si tiene LaTeX instalado, lo compila
 \begin{terminal}

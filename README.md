@@ -26,11 +26,26 @@ sin dependencias; la interfaz y las gráficas, en Python.
 **Calcula**
 
 - la curva J-V con luz y a oscuras, con Voc, Jsc, factor de forma y eficiencia;
-- la eficiencia cuántica externa (EQE);
-- a cada voltaje, el diagrama de bandas, los portadores, el campo, las corrientes, la generación y la recombinación.
+- la eficiencia cuántica externa (EQE) y a dónde va cada fotón;
+- a cada voltaje, el diagrama de bandas, los portadores, el campo, las corrientes, la generación y la recombinación;
+- la capacitancia según el voltaje y la frecuencia (C-V y C-f);
+- la curva J-V de ida y vuelta, con su histéresis, y lo que pasa al apagar la luz.
 
 **Incluye** recombinación por defectos (con su carga), radiativa y Auger; heterouniones con emisión termoiónica; defectos de interfaz;
 contactos de banda plana o con barrera; y el espectro AM1.5G de la norma ASTM G173.
+
+**Opciones**, apagadas al empezar:
+
+| Opción | Para qué |
+|---|---|
+| Resistencias en serie y en paralelo | Rejilla, vidrio conductor y cortocircuitos |
+| Defectos distribuidos en energía | Colas de banda y distribuciones uniformes o gaussianas |
+| Composición gradual | Un gap que cambia con la profundidad, como en el CIGS |
+| Túnel | Picos delgados en una interfaz, contactos muy dopados y uniones túnel para celdas tándem |
+| Interferencia óptica | Vidrio, antirreflejo y metal, con 18 materiales medidos |
+| Estadística de Fermi-Dirac | Capas muy dopadas |
+| Gap según la temperatura y el dopaje | Varshni y estrechamiento del gap |
+| Iones móviles | Histéresis de las perovskitas |
 
 *In English: SIM1D is an open-source 1D solar cell simulator (drift-diffusion, similar in scope to SCAPS-1D) with a C++ core and a Python GUI.
 The interface and the documentation are in Spanish.*
@@ -102,8 +117,8 @@ La sección 2 de la [documentación](docs/SIM1D_documentacion.pdf) explica cómo
 
 ## Usar
 
-La ventana abre con una celda de silicio cargada: pulse **Simular** y debe obtener 19.86 % de eficiencia. En **Ejemplos** hay otros tres
-dispositivos: CdS/CdTe, perovskita y una unión p-n.
+La ventana abre con una celda de silicio cargada: pulse **Simular** y debe obtener 19.86 % de eficiencia. En **Ejemplos** hay otros siete
+dispositivos: CdS/CdTe, CIGS gradual, perovskita, perovskita con iones móviles, un tándem de perovskita y silicio, un diodo Schottky y una unión p-n.
 
 También se puede usar [desde Python](#con-python), por ejemplo para barrer un parámetro:
 
@@ -119,13 +134,14 @@ for espesor in (0.2, 0.4, 0.6, 0.8):
 
 ## Validación
 
-SIM1D se comparó con 34 fórmulas exactas, con una segunda solución independiente de las mismas ecuaciones, con [Sesame](https://github.com/usnistgov/sesame)
-(NIST), con diez artículos y con 214 celdas calculadas en SCAPS-1D, leídas de sus archivos originales:
+SIM1D se comparó con 79 casos de solución exacta, con una segunda solución independiente de las mismas ecuaciones y con diez artículos. También con otros
+programas: [Sesame](https://github.com/usnistgov/sesame) (NIST), [IonMonger](https://github.com/PerovskiteSCModelling/IonMonger) para los iones móviles y
+[tmm](https://pypi.org/project/tmm/) para la interferencia. Y con 226 resultados de SCAPS-1D, con las celdas leídas de sus archivos originales:
 
 | Mayor diferencia con SCAPS-1D | Voc | Jsc | FF |
 |---|---|---|---|
 | Tal como se instala | 1.3 mV | 1.4 % | 0.2 puntos |
-| Con el kT y el espectro solar de SCAPS | 0.4 mV (1.5 mV en una celda con túnel) | 0.2 % | 0.2 puntos |
+| Con el kT y el espectro solar de SCAPS | 0.4 mV | 0.2 % | 0.2 puntos |
 
 SCAPS usa kT = 0.0259 eV a 300 K (el valor correcto es 0.02585) y un espectro más viejo. SIM1D no los copia, y por eso su Voc sale cerca de 1 mV más
 alto y su corriente puede diferir hasta 3 % según el gap.
@@ -136,15 +152,15 @@ El detalle, incluido lo que no coincide, está en [validation/README.md](validat
 
 ## Lo que no incluye
 
-Túnel, composición gradual, resistencias externas en la ventana, C-V y C-f, óptica con interferencia, defectos distribuidos en energía,
-estadística de Fermi-Dirac ni defectos metaestables. La sección 11 de la documentación explica qué implica cada ausencia y cómo suplir algunas.
+Dos y tres dimensiones, superficies texturizadas, túnel hacia defectos, movilidades que cambien con el dopaje, ni defectos anfóteros o metaestables. La sección 11 de
+la documentación explica qué implica cada ausencia y qué hacer mientras tanto.
 
-No hay un número máximo de capas. Una simulación completa tarda menos de un segundo con 7 capas y de 5 a 9 s con 100 (medido en un Mac con Apple Silicon).
+No hay un número máximo de capas. Una simulación completa tarda cerca de 1 s con 7 capas y de 7 a 10 s con 100 (medido en un Mac con Apple Silicon).
 
 ## Documentación
 
 [**SIM1D_documentacion.pdf**](docs/SIM1D_documentacion.pdf) reúne la instalación, el manual, la teoría física, los métodos numéricos, la explicación del
-código, seis ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
+código, trece ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
 se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.githubusercontent.com/togomezz1/SIM1D/main/docs/SIM1D_overleaf.zip)
 (pide iniciar sesión).
 
@@ -154,8 +170,8 @@ se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.
 |---|---|
 | [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
 | [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
-| [`tests/`](tests) | 121 pruebas automáticas |
-| [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros métodos, con sus datos |
+| [`tests/`](tests) | 201 pruebas automáticas |
+| [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros programas, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
 | [`instaladores/`](instaladores) | Cómo se arma el programa para Windows, Linux y macOS |
 
@@ -174,7 +190,7 @@ físico. Los errores y las propuestas se reciben en [Issues](https://github.com/
 
 ## Citar
 
-> T. Gómez Zuleta, *SIM1D: simulador de celdas solares en una dimensión*, versión 0.1.0, 2026. https://github.com/togomezz1/SIM1D
+> T. Gómez Zuleta, *SIM1D: simulador de celdas solares en una dimensión*, versión 0.2.0, 2026. https://github.com/togomezz1/SIM1D
 
 GitHub da la cita en otros formatos con el botón *Cite this repository*. SIM1D forma parte del trabajo de grado en Física de Tomás Gómez Zuleta en la
 Universidad de Antioquia.
@@ -183,4 +199,5 @@ Universidad de Antioquia.
 
 El programa tiene licencia [MIT](LICENSE). Los datos de `validation/data/hamrouni_2026/` son de R. Hamrouni y otros, con licencia CC BY 4.0 y su
 [propia atribución](validation/data/hamrouni_2026/ATTRIBUTION.md). El espectro solar viene de la norma ASTM G173 (SMARTS, NREL) y la absorción del silicio, de Green y
-Keevers, *Prog. Photovolt.* 3, 189 (1995). Las demás fuentes están citadas en la documentación.
+Keevers, *Prog. Photovolt.* 3, 189 (1995). Los índices de refracción son de [refractiveindex.info](https://refractiveindex.info), de dominio público (CC0); cada archivo de
+`src/sim1d/data/nk/` cita su medición. Las demás fuentes están en la documentación.
