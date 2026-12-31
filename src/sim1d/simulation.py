@@ -34,6 +34,16 @@ class Metrics:
 
 
 @dataclass
+class Junction:
+    """Recta ajustada a 1/C^2, y lo que dice de la unión."""
+
+    slope: float      # [cm^4/(F^2 V)]
+    intercept: float  # voltaje donde la recta se anula [V]
+    doping: float     # [1/cm^3]
+    built_in: float   # potencial interno [V]
+
+
+@dataclass
 class Capacitance:
     x: np.ndarray  # voltaje [V] o frecuencia [Hz]
     C: np.ndarray  # [nF/cm^2]
@@ -46,6 +56,20 @@ class Capacitance:
         with np.errstate(divide="ignore", invalid="ignore"):
             doping = -2.0 / (optics.Q * eps * EPS0 * np.gradient(inverse, self.x))
         return inverse, 1e4 * eps * EPS0 * np.sqrt(inverse), doping
+
+    def junction(self, eps: float, T: float) -> Junction | None:
+        """Dopaje y potencial interno por el método de Mott y Schottky, con los puntos de voltaje cero o
+        negativo. None si ahí 1/C^2 no es una recta que baja: no hay una zona de carga que leer."""
+        use = self.x <= 1e-9 if (self.x <= 1e-9).sum() >= 3 else np.ones(len(self.x), bool)
+        if use.sum() < 3:
+            return None
+        x, y = self.x[use], (1e-9 * self.C[use]) ** -2.0
+        slope, start = np.polyfit(x, y, 1)
+        spread = np.sum((y - y.mean()) ** 2)
+        if slope >= 0 or np.sum((y - slope * x - start) ** 2) > 2e-3 * spread:
+            return None
+        intercept = -start / slope
+        return Junction(slope, intercept, -2.0 / (optics.Q * eps * EPS0 * slope), intercept + KB * T)
 
     def step(self) -> np.ndarray:
         """-f dC/df [nF/cm^2]: tiene un máximo en la frecuencia a la que deja de responder cada defecto."""

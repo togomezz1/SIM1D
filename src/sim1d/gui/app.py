@@ -230,9 +230,15 @@ class MainWindow(QMainWindow):
         answer = box.exec()
         return self.save() if answer == B.Save else answer == B.Discard
 
+    def _show_tabs(self) -> None:
+        """Deja a la vista las gráficas de lo que se pidió calcular."""
+        for i in range(self.tabs.count()):
+            self.tabs.setTabVisible(i, self.tabs.widget(i).wanted(self.panel.conditions))
+
     def _load(self, device: model.Device, conditions: model.Conditions, path: Path | None) -> None:
         self._path = path
         self.panel.set_model(device, conditions)
+        self._show_tabs()
         self.setWindowModified(False)
         self._title()
         self._result = None
@@ -312,6 +318,7 @@ class MainWindow(QMainWindow):
 
     def _on_edit(self) -> None:
         self.setWindowModified(True)
+        self._show_tabs()
         if self._auto.isChecked():
             self._auto_timer.start()
         elif self._result is not None:

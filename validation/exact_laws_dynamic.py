@@ -1,19 +1,19 @@
-"""Leyes exactas para las funciones avanzadas: gap, interferencia, capacitancia, transitorios e iones móviles.
+"""Leyes exactas para la respuesta en frecuencia y en el tiempo: capacitancia, transitorios e iones móviles.
 
-    python validation/advanced_laws.py
+    python validation/exact_laws_dynamic.py
 
 Como en exact_laws.py, cada caso devuelve (valor teórico, valor de SIM1D) y la teoría se evalúa aquí con numpy.
-tests/test_advanced.py exige que cada uno quede dentro de su tolerancia.
+tests/test_exact_laws.py exige que cada uno quede dentro de su tolerancia.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from exact_laws import EPS0, KB, NI2, Q, SI, VT, integral, solver
-from light import Light
-from sim1d import Conditions, Contact, Defect, Device, Layer, _core, optics
-from sim1d.model import OpticalLayer
+from exact_laws import EPS0, NI2, Q, SI, VT, integral, report, solver
+from exact_laws_steady import KANE, fermi_dirac, root
+from sim1d import Contact, Defect, Device, Layer
+from sim1d.model import Interface
 
 CASES = []  # (nombre, función, tolerancia relativa)
 
@@ -23,102 +23,6 @@ def case(name, tol, *args):
         CASES.append((name, lambda: f(*args), tol))
         return f
     return add
-
-
-def root(f, a, b, tol=1e-14):
-    """Raíz de f entre a y b por bisección."""
-    fa = f(a)
-    for _ in range(200):
-        c = 0.5 * (a + b)
-        fc = f(c)
-        if fc == 0 or b - a < tol * max(1.0, abs(c)):
-            break
-        a, b, fa = (c, b, fc) if fc * fa > 0 else (a, c, fa)
-    return c
-
-
-# ------------------------------------------------------------------ gap según la temperatura y el dopaje
-
-SI_GAP = dict(varshni_a=4.73e-4, varshni_b=636.0)       # silicio: Eg(T) = 1.17 - 4.73e-4 T^2 / (T + 636)
-SI_NARROWING = dict(bgn_energy=6.92e-3, bgn_density=1.3e17)
-
-
-def intrinsic_growth():
-    """Cuánto crece ni del silicio de 250 a 340 K, frente a la medida de Misiakos y Tsamakis (1993):
-    ni = 5.29e19 (T/300)^2.54 exp(-6726/T)."""
-    def ni(T):
-        p = solver(Device("Si", [Layer("i", 10.0, **{**SI, "Eg": 1.1245}, **SI_GAP)]), T).profile()
-        k = len(p["x"]) // 2
-        return np.sqrt(p["n"][k] * p["p"][k])
-    measured = lambda T: 5.29e19 * (T / 300) ** 2.54 * np.exp(-6726 / T)
-    return measured(340) / measured(250), ni(340.0) / ni(250.0)
-
-
-case("Crecimiento de ni del silicio de 250 a 340 K, según medidas", 0.05)(intrinsic_growth)
-
-
-def narrowed_minority(T, N):
-    """Minoritarios de un semiconductor dopado: n p = Nc Nv exp(-Eg/kT) con el gap ya corregido."""
-    p = solver(Device("Si p", [Layer("p", 10.0, Na=N, **SI, **SI_GAP, **SI_NARROWING)]), T).profile()
-    k, x = len(p["x"]) // 2, np.log(N / 1.3e17)
-    Eg = SI["Eg"] + 4.73e-4 * (300**2 / 936 - T**2 / (T + 636)) - 6.92e-3 * (x + np.sqrt(x * x + 0.5))
-    return SI["Nc"] * SI["Nv"] * (T / 300) ** 3 * np.exp(-Eg / (KB * T)) / N, p["n"][k]
-
-
-for T, N in ((250.0, 1e16), (400.0, 1e19)):
-    case(f"Minoritarios con el gap corregido, T = {T:g} K y Na = {N:.0e} cm-3", 1e-6, T, N)(narrowed_minority)
-
-
-# ------------------------------------------------------------------ interferencia de la luz
-
-def glass(n):
-    """Reflectancia de una sola cara de vidrio, y de una placa gruesa con los rebotes entre sus dos caras."""
-    face = ((n - 1) / (n + 1)) ** 2
-    return face, 2 * face / (1 + face)
-
-
-def optical(layers, wl, outside=(), side="left", **cond):
-    """Reparto de la luz en un dispositivo de silicio transparente u opaco, sin resolver sus portadores."""
-    d = Device("óptica", layers, left_optics=list(outside))
-    s = _core.Solver(d.to_core(300.0))
-    return optics.spread_light(d, Conditions(interference=True, light_side=side, **cond), s, np.asarray(wl, dtype=float))
-
-
-CLEAR = dict(absorption={"model": "none"}, **SI)
-
-
-def thick_plate():
-    """Una placa gruesa y transparente refleja 2 r / (1 + r), con r la reflectancia de una cara."""
-    return glass(1.5)[1], optical([Layer("placa", 500.0, refractive_index=1.5, **CLEAR)], [600.0]).reflected[0]
-
-
-def thin_film(d_nm):
-    """Lámina delgada en el aire (Airy): R = F sin^2(d) / (1 + F sin^2(d)), con F = 4 r / (1 - r)^2."""
-    n, wl = 2.4, 600.0
-    r = glass(n)[0]
-    F, phase = 4 * r / (1 - r) ** 2, 2 * np.pi * n * d_nm / wl
-    return F * np.sin(phase) ** 2 / (1 + F * np.sin(phase) ** 2), optical([Layer("lámina", 1e-3 * d_nm, refractive_index=n, **CLEAR)], [wl]).reflected[0]
-
-
-def antireflection():
-    """Un cuarto de onda sobre un material opaco: R = ((ns - n^2) / (ns + n^2))^2."""
-    n, ns, wl = 2.0, 3.5, 700.0
-    absorber = Layer("opaco", 300.0, refractive_index=ns, absorption={"model": "table", "wavelength_nm": [100, 5000], "alpha": [300, 300]}, **SI)
-    coat = OpticalLayer("antirreflejo", 1e-3 * wl / (4 * n), "", n, 0.0)
-    return ((ns - n * n) / (ns + n * n)) ** 2, optical([absorber], [wl], [coat]).reflected[0]
-
-
-def no_contrast():
-    """Con el mismo índice del aire no hay reflexiones, y queda la ley de Beer-Lambert."""
-    a = {"model": "table", "wavelength_nm": [100, 5000], "alpha": [1e3, 1e3]}
-    return 1 - np.exp(-0.9), optical([Layer("película", 9.0, refractive_index=1.0, absorption=a, **SI)], [550.0]).absorbed.sum()
-
-
-case("Placa gruesa de vidrio: rebotes entre sus dos caras", 1e-12)(thick_plate)
-for d in (60.0, 175.0):
-    case(f"Interferencia en una lámina de {d:g} nm (Airy)", 1e-12, d)(thin_film)
-case("Antirreflejo de un cuarto de onda", 2e-3)(antireflection)
-case("Interferencia sin cambio de índice: Beer-Lambert", 1e-4)(no_contrast)
 
 
 # ------------------------------------------------------------------ capacitancia
@@ -223,6 +127,29 @@ def step_response(f):
 
 for f in (1e3, 1e6, 1e10):
     case(f"Capacitancia a {f:.0e} Hz frente a la respuesta a un escalón", 1e-3, f)(step_response)
+
+
+TUNNELS = {
+    "contacto Schottky": Device("Schottky", [Layer("n", 0.4, Nd=1e19, tau_n=1e-7, tau_p=1e-7, **SI)], [], Contact(False, 4.75, 2.7e6, 2.7e6, True, 0.3, 0.3)),
+    "pico de una heterounión": Device("pico", [Layer("n1", 0.3, Nd=1e18, **{**SI, "Eg": 1.6, "chi": 3.75}), Layer("n2", 0.3, Nd=1e17, **SI)],
+                                      [Interface([], True, False, 0.1, 0.1)]),
+    "diodo túnel": Device("diodo túnel", [Layer("p", 0.05, Na=5e19, **KANE), Layer("n", 0.08, Nd=5e19, **KANE)], [Interface([], False, True, 0.04, 0.04)]),
+}
+
+
+def slow_signal(name, V, h):
+    """A frecuencia casi cero la conductancia es la pendiente de la curva J-V, también con túnel."""
+    s = fermi_dirac(TUNNELS[name])
+    J = []
+    for v in (V - 2 * h, V - h, V + h, V + 2 * h):
+        s.solve(v)
+        J.append(s.current())
+    s.solve(V)
+    return (J[0] - 8 * J[1] + 8 * J[2] - J[3]) / (12 * h), s.admittance(2 * np.pi).real
+
+
+for name, V, h, tol in (("contacto Schottky", 0.1, 1e-3, 1e-5), ("pico de una heterounión", 0.05, 1e-3, 1e-5), ("diodo túnel", 0.05, 2e-4, 2e-3)):
+    case(f"Conductancia a 1 Hz y pendiente de la curva J-V: {name}", tol, name, V, h)(slow_signal)
 
 
 def _decay_mode(d, D, tau, S):
@@ -342,7 +269,4 @@ case("Conservación del número de iones", 1e-10)(ion_conservation)
 
 
 if __name__ == "__main__":
-    print(f"{'caso':78s} {'teoría':>12s} {'SIM1D':>12s} {'diferencia':>11s}")
-    for name, f, tol in CASES:
-        t, v = f()
-        print(f"{name:78s} {t:12.6g} {v:12.6g} {100 * (v / t - 1):+10.4f} %{'' if abs(v / t - 1) < tol else '   <-- fuera de tolerancia'}", flush=True)
+    report(CASES)

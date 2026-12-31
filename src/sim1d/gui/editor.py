@@ -11,9 +11,16 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QComboBox,
                                QLineEdit, QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout,
                                QWidget)
 
-from ..model import Conditions, Contact, Defect, Device, Layer
+from .. import optics
+from ..model import Conditions, Contact, Defect, Device, Grading, Interface, Layer
 from . import theme
-from .widgets import DefectTable, Elided, Form, NumberEdit, fmt
+from .widgets import DefectTable, Elided, Form, GradingTable, NumberEdit, OpticsTable, ProfileTable, fmt
+
+
+ABSORPTION = (("none", "Transparente"), ("sqrt", "Borde directo"), ("silicon", "Silicio cristalino"),
+              ("material", "De la biblioteca"), ("table", "Tabla propia"))
+# Thurmond (1975) para la temperatura y Klaassen et al. (1992) para el dopaje.
+SILICON_GAP = {"varshni_a": 4.73e-4, "varshni_b": 636.0, "bgn_energy": 6.92e-3, "bgn_density": 1.3e17}
 
 
 def doping_type(L: Layer) -> tuple[str, float]:
@@ -23,6 +30,17 @@ def doping_type(L: Layer) -> tuple[str, float]:
 
 def thickness_text(um: float) -> str:
     return f"{fmt(um * 1000)} nm" if um < 1 else f"{fmt(um)} µm"
+
+
+def numbers(line: str) -> list[float]:
+    """Hasta tres números al comienzo de un renglón. Los encabezados y comentarios no dan ninguno."""
+    out = []
+    for word in line.replace(";", " ").replace(",", " ").split()[:3]:
+        try:
+            out.append(float(word))
+        except ValueError:
+            break
+    return out
 
 
 class LayerRow(QPushButton):
@@ -44,7 +62,8 @@ class LayerRow(QPushButton):
         chip.setStyleSheet(f"background: {theme.tint(color, 0.22)}; border-radius: 4px; font-weight: 600; font-size: 14px;")
         name = Elided(L.name)
         name.setStyleSheet("font-weight: 600;")
-        detail = QLabel(thickness_text(L.thickness_um) + (f"  ·  {fmt(net)} cm⁻³" if net else ""))
+        detail = QLabel("  ·  ".join([thickness_text(L.thickness_um), *([f"{fmt(net)} cm⁻³"] if net else []),
+                                      *(["gradual"] if L.grading else [])]))
         detail.setObjectName("badge")
         for w in (chip, name, detail):
             w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -84,7 +103,9 @@ class StackView(QWidget):
 
         def contact(side: str, label: str) -> None:
             lit = conditions.illuminated and conditions.light_side == side
-            b = QPushButton(f"Contacto {label}" + ("   ☀ entra la luz" if lit else ""))
+            optical = len(getattr(device, f"{side}_optics")) if conditions.interference else 0
+            b = QPushButton(f"Contacto {label}" + (f"  ·  {optical} capa{'s' * (optical > 1)} óptica{'s' * (optical > 1)}" if optical else "")
+                            + ("   ☀ entra la luz" if lit else ""))
             b.setObjectName("iface")
             b.setFixedHeight(26)
             add(b, ("contact", side))
@@ -94,8 +115,9 @@ class StackView(QWidget):
         for i, L in enumerate(device.layers):
             add(LayerRow(L, t), ("layer", i))
             if i < len(ifaces):
-                n = len(ifaces[i])
-                b = QPushButton("Interfaz" + (f"  ·  {n} defecto{'s' if n > 1 else ''}" if n else "  ·  sin defectos"))
+                n = len(ifaces[i].defects)
+                tunnel = "  ·  unión túnel" if ifaces[i].band_to_band else "  ·  túnel" if ifaces[i].tunnel else ""
+                b = QPushButton("Interfaz" + (f"  ·  {n} defecto{'s' if n > 1 else ''}" if n else "  ·  sin defectos") + tunnel)
                 b.setObjectName("iface")
                 b.setFixedHeight(22)
                 add(b, ("iface", i))
@@ -114,6 +136,7 @@ class DevicePanel(QWidget):
         super().__init__()
         self.device, self.conditions = Device(), Conditions()
         self._selection: tuple = ("layer", 0)
+        self._open: dict[str, bool] = {}  # secciones plegables que se dejaron abiertas
 
         self.stack = StackView()
         self.stack.selected.connect(self._select)
@@ -237,7 +260,7 @@ class DevicePanel(QWidget):
         self.device.layers.insert(i + 1, layer)
         if len(self.device.layers) > 1:
             # La interfaz que había queda del lado derecho de la capa nueva.
-            self.device.interfaces.insert(max(i, 0), [])
+            self.device.interfaces.insert(max(i, 0), Interface())
         self._structure_changed(i + 1)
 
     def _add(self) -> None:
@@ -270,8 +293,20 @@ class DevicePanel(QWidget):
         elif kind == "iface":
             w = self._interface_form(which)
         else:
-            w = self._contact_form(getattr(self.device, which), "izquierdo" if which == "left" else "derecho")
+            w = self._contact_form(which)
         self._editor_area.setWidget(self._padded(w))
+
+    def _refresh_editor(self) -> None:
+        """Rehace el formulario sin moverse de donde estaba el usuario."""
+        bar = self._editor_area.verticalScrollBar()
+        position = bar.value()
+        self._rebuild_editor()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
+        bar.setValue(position)
+
+    def _fold(self, f: Form, title: str, used: bool) -> Form:
+        """Sección plegable. Se abre sola si algo de ella está en uso."""
+        return f.fold(title, used or self._open.get(title, False), lambda on: self._open.__setitem__(title, on))
 
     @staticmethod
     def _padded(w: QWidget) -> QWidget:
@@ -283,7 +318,14 @@ class DevicePanel(QWidget):
         return holder
 
     def _layer_form(self, L: Layer) -> Form:
-        f, ch = Form(), self._edited
+        f = Form()
+        graded: list[GradingTable] = []
+
+        def ch() -> None:
+            for table in graded:
+                table.refresh()
+            self._edited()
+
         name = QLineEdit(L.name)
 
         def rename() -> None:
@@ -298,7 +340,7 @@ class DevicePanel(QWidget):
         f.number(L, "Nd", "Donores, Nd", "cm⁻³", ch)
         f.number(L, "Na", "Aceptores, Na", "cm⁻³", ch)
         f.section("Bandas")
-        f.number(L, "Eg", "Gap, Eg", "eV", ch)
+        f.number(L, "Eg", "Gap, Eg", "eV", ch, tip="Valor a 300 K y sin el efecto del dopaje")
         f.number(L, "chi", "Afinidad electrónica, χ", "eV", ch)
         f.number(L, "eps", "Permitividad relativa, εr", "", ch)
         f.number(L, "Nc", "Densidad efectiva, Nc", "cm⁻³", ch, tip="Valor a 300 K; escala como T^1.5")
@@ -315,91 +357,155 @@ class DevicePanel(QWidget):
         f.number(L, "Cn_auger", "Auger, Cn", "cm⁶/s", ch)
         f.number(L, "Cp_auger", "Auger, Cp", "cm⁶/s", ch)
         f.section("Defectos")
-        table = DefectTable(L.defects, "cm⁻³", "Energía sobre la banda de valencia", Defect(Et=round(L.Eg / 2, 3)))
+        table = DefectTable(L.defects, "cm⁻³", "Energía sobre la banda de valencia", Defect(Et=round(L.Eg / 2, 3)), L.grading is not None)
         table.changed.connect(ch)
         f.full(table)
         f.section("Absorción de luz")
-        self._absorption_fields(f, L)
+        self._absorption_fields(f, L, "Modelo")
+        self._index_field(f, L)
+        self._grading_fields(self._fold(f, "Composición gradual", L.grading is not None), L, graded, ch)
+
+        gap = self._fold(f, "Gap según la temperatura y el dopaje", bool(L.varshni_a or L.bgn_energy))
+        gap.number(L, "varshni_a", "Varshni, a", "eV/K", ch, tip="Eg(T) = Eg(300 K) + a·[300²/(300 + b) − T²/(T + b)]. 0 = el gap no cambia")
+        gap.number(L, "varshni_b", "Varshni, b", "K", ch)
+        gap.number(L, "bgn_energy", "Estrechamiento, E", "eV", ch,
+                   tip="El dopaje N quita al gap E·[ln(N/N₀) + √(ln²(N/N₀) + ½)]. 0 = no lo cambia")
+        gap.number(L, "bgn_density", "Dopaje de referencia, N₀", "cm⁻³", ch)
+        silicon = QPushButton("Poner los valores del silicio")
+        silicon.clicked.connect(lambda: (L.__dict__.update(SILICON_GAP), ch(), self._refresh_editor()))
+        gap.full(silicon)
+
+        ions = self._fold(f, "Iones móviles", L.ions > 0)
+        ions.number(L, "ions", "Densidad media", "cm⁻³", ch, tip="Iones positivos, sobre un fondo negativo fijo que los compensa. 0 = no hay")
+        ions.number(L, "D_ion", "Coeficiente de difusión", "cm²/s", ch, tip="Movilidad de los iones por kT/q")
         return f
 
-    def _absorption_fields(self, f: Form, L: Layer) -> None:
-        combo = QComboBox()
-        for key, label in (("none", "Transparente"), ("sqrt", "Borde directo"), ("silicon", "Silicio cristalino"),
-                           ("table", "Tabla propia")):
-            combo.addItem(label, key)
-        combo.setCurrentIndex(combo.findData(L.absorption.get("model", "none")))
-        f.field("Modelo", combo, tip="Borde directo: α = (A + B/hν)·√(hν − Eg)")
-        if L.absorption.get("model") == "sqrt":
-            for key, unit in (("A", "cm⁻¹eV⁻½"), ("B", "cm⁻¹eV½")):
-                edit = NumberEdit(L.absorption.get(key, 0.0), 0.0)
-                edit.valueChanged.connect(lambda v, k=key: (L.absorption.__setitem__(k, v), self._edited()))
-                f.field(f"Coeficiente {key}", edit, unit)
-        elif L.absorption.get("model") == "table":
-            wl = L.absorption["wavelength_nm"]
-            info = QLabel(f"{len(wl)} puntos, de {min(wl):g} a {max(wl):g} nm")
-            info.setObjectName("muted")
-            f.full(info)
+    def _grading_fields(self, f: Form, L: Layer, graded: list, ch) -> None:
+        def turn(on: bool) -> None:
+            if on:
+                L.grading = getattr(L, "unused_grading", None) or Grading()
+            else:
+                L.unused_grading, L.grading = L.grading, None  # por si se vuelve a marcar
+            ch()
+            self._refresh_editor()
 
-        def choose() -> None:
-            key = combo.currentData()
+        inner = f.switch("La composición cambia dentro de la capa", L.grading is not None, turn,
+                         "Entre dos materiales: y = 0, que son los valores de arriba, y y = 1")
+        if L.grading is None:
+            return
+        profile = ProfileTable(L.grading.profile)
+        profile.changed.connect(ch)
+        inner.full(profile)
+        table = GradingTable(L)
+        table.changed.connect(ch)
+        graded.append(table)
+        inner.full(table)
+        self._absorption_fields(inner, L.grading, "Absorción en y = 1", follow=True)
+
+    def _index_field(self, f: Form, L: Layer) -> None:
+        model = L.absorption.get("model", "none")
+        if model in ("material", "silicon") or "n" in L.absorption:
+            f.note("El índice de refracción sale de los mismos datos.")
+        else:
+            f.number(L, "refractive_index", "Índice de refracción, n", "", self._edited, tip="Solo se usa al calcular la interferencia")
+
+    def _absorption_fields(self, f: Form, owner: Layer | Grading, title: str, follow: bool = False) -> None:
+        """Campos de `owner.absorption`. Con `follow` se puede dejar sin modelo propio, siguiendo al de la capa."""
+        current = owner.absorption or {"model": "same"}
+        model = current.get("model", "none")
+
+        def choose(key: str) -> None:
             if key == "table":
                 table = self._load_alpha()
                 if table is None:
-                    combo.setCurrentIndex(combo.findData(L.absorption.get("model", "none")))
+                    combo.setCurrentIndex(combo.findData(model))
                     return
-                L.absorption = table
-            elif key == L.absorption.get("model"):
+                owner.absorption = table
+            elif key == model:
                 return
             else:
-                L.absorption = {"model": key, "A": 1e5, "B": 0.0} if key == "sqrt" else {"model": key}
+                owner.absorption = {"same": None, "sqrt": {"model": "sqrt", "A": 1e5, "B": 0.0},
+                                    "material": {"model": "material", "name": "MAPbI3"}}.get(key, {"model": key})
             self._edited()
-            self._rebuild_editor()
+            self._refresh_editor()
 
-        combo.activated.connect(choose)
+        options = ((("same", "Igual que en y = 0"),) if follow else ()) + ABSORPTION
+        combo = f.choice(title, options, model, choose,
+                         "Borde directo: α = (A + B/hν)·√(hν − Eg)" + (". Igual que en y = 0: la de la capa, corrida con el gap" if follow else ""))
+        if model == "sqrt":
+            for key, unit in (("A", "cm⁻¹eV⁻½"), ("B", "cm⁻¹eV½")):
+                edit = NumberEdit(current.get(key, 0.0), 0.0)
+                edit.valueChanged.connect(lambda v, k=key: (current.__setitem__(k, v), self._edited()))
+                f.field(f"Coeficiente {key}", edit, unit)
+        elif model == "material":
+            def pick(name: str) -> None:
+                current["name"] = name
+                source.setText(optics.materials()[name])
+                self._edited()
+
+            f.choice("Material", [(m, m) for m in optics.materials()], current["name"], pick)
+            source = f.note(optics.materials().get(current["name"], ""))
+        elif model == "table":
+            wl = current["wavelength_nm"]
+            f.note(f"{len(wl)} puntos, de {min(wl):g} a {max(wl):g} nm")
 
     def _load_alpha(self) -> dict | None:
-        path, _ = QFileDialog.getOpenFileName(self, "Tabla de absorción: longitud de onda (nm) y α (1/cm)", "",
+        path, _ = QFileDialog.getOpenFileName(self, "Tabla: longitud de onda (nm), α (1/cm) y, si se conoce, índice n", "",
                                               "Datos (*.txt *.csv *.dat *.abs);;Todos (*)")
         if not path:
             return None
         try:
-            rows = []
-            for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
-                parts = line.replace(";", " ").replace(",", " ").split()
-                try:
-                    rows.append((float(parts[0]), float(parts[1])))
-                except (ValueError, IndexError):
-                    continue  # encabezados y comentarios
-            a = np.array(rows)
+            rows = [r for r in map(numbers, Path(path).read_text(encoding="utf-8", errors="replace").splitlines()) if len(r) > 1]
+            columns = min(map(len, rows), default=0)
+            a = np.array([r[:columns] for r in rows])
             if len(a) < 2 or (a[:, 0] <= 0).any() or (a[:, 1] < 0).any():
                 raise ValueError("se necesitan al menos dos filas con longitud de onda positiva y α no negativa")
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "No se pudo leer la tabla", str(e))
             return None
-        return {"model": "table", "wavelength_nm": a[:, 0].tolist(), "alpha": a[:, 1].tolist()}
+        index = {"n": a[:, 2].tolist()} if columns > 2 and (a[:, 2] > 0).all() else {}
+        return {"model": "table", "wavelength_nm": a[:, 0].tolist(), "alpha": a[:, 1].tolist(), **index}
 
     def _interface_form(self, i: int) -> Form:
         f = Form()
-        a, b = self.device.layers[i], self.device.layers[i + 1]
+        a, b, face = self.device.layers[i].at(1.0), self.device.layers[i + 1].at(0.0), self.device.interfaces[i]
         title = QLabel(f"{a.name} / {b.name}")
         title.setObjectName("title")
         title.setWordWrap(True)
         f.full(title)
         dEc, dEv = a.chi - b.chi, (a.chi + a.Eg) - (b.chi + b.Eg)
-        info = QLabel(f"ΔEc = {dEc:+.3f} eV,  ΔEv = {dEv:+.3f} eV (derecha menos izquierda)")
-        info.setObjectName("muted")
-        info.setWordWrap(True)
-        f.full(info)
+        f.note(f"ΔEc = {dEc:+.3f} eV,  ΔEv = {dEv:+.3f} eV (derecha menos izquierda)")
         f.section("Defectos de interfaz")
-        table = DefectTable(self.device.interfaces[i], "cm⁻²", "Energía sobre la banda de valencia más alta de los dos lados",
+        table = DefectTable(face.defects, "cm⁻²", "Energía sobre la banda de valencia más alta de los dos lados",
                             Defect("neutral", 1e10, 0.6, 1e-15, 1e-15))
         table.changed.connect(self._edited)
         f.full(table)
+        self._tunnel_fields(f, face, (("tunnel", "A través de las barreras de esta unión",
+                                       "Túnel dentro de una misma banda: picos entre materiales y capas de pocos nanómetros"),
+                                      ("band_to_band", "De banda a banda (unión túnel)",
+                                       "Entre la banda de valencia de un lado y la de conducción del otro, como en una celda tándem")))
         return f
 
-    def _contact_form(self, c: Contact, side: str) -> Form:
-        f = Form()
-        title = QLabel(f"Contacto {side}")
+    def _tunnel_fields(self, f: Form, owner: Interface | Contact, options) -> None:
+        f.section("Túnel")
+        masses = Form()
+
+        def store(attr: str, on: bool) -> None:
+            setattr(owner, attr, on)
+            masses.setHidden(not any(getattr(owner, key) for key, _, _ in options))
+            self._edited()
+
+        for attr, text, tip in options:
+            f.switch(text, getattr(owner, attr), lambda on, a=attr: store(a, on), tip)
+        f.full(masses)
+        masses.setHidden(not any(getattr(owner, key) for key, _, _ in options))
+        tip = "En masas del electrón. En el túnel de banda a banda se usa la masa reducida de las dos"
+        masses.number(owner, "mass_n", "Masa de túnel, electrones", "m₀", self._edited, tip=tip)
+        masses.number(owner, "mass_p", "Masa de túnel, huecos", "m₀", self._edited, tip=tip)
+
+    def _contact_form(self, side: str) -> Form:
+        f, c = Form(), getattr(self.device, side)
+        title = QLabel(f"Contacto {'izquierdo' if side == 'left' else 'derecho'}")
         title.setObjectName("title")
         f.full(title)
         flat = QCheckBox("Banda plana (contacto óhmico ideal)")
@@ -411,39 +517,87 @@ class DevicePanel(QWidget):
         f.section("Recombinación superficial")
         f.number(c, "Sn", "Electrones, Sn", "cm/s", self._edited)
         f.number(c, "Sp", "Huecos, Sp", "cm/s", self._edited)
+        self._tunnel_fields(f, c, (("tunnel", "A través de la barrera con el metal",
+                                    "Hace óhmico un contacto con barrera si el semiconductor está muy dopado"),))
+        f.section("Capas ópticas por fuera del contacto")
+        f.note(("De afuera hacia la celda. " if side == "left" else "De la celda hacia afuera. ")
+               + "Solo actúan sobre la luz: vidrio, antirreflejo, electrodo transparente o metal."
+               + ("" if self.conditions.interference else " Para que cuenten, active «Calcular la reflexión y la interferencia» en Condiciones."))
+        optical = OpticsTable(getattr(self.device, f"{side}_optics"))
+        optical.changed.connect(self._edited)
+        f.full(optical)
         return f
 
     def _conditions_form(self) -> QWidget:
         f, c = Form(), self.conditions
         ch = self.changed.emit
 
-        def check(attr: str, text: str) -> None:
+        def store(attr: str, redraw: bool = False):
+            return lambda value: (setattr(c, attr, value), redraw and self._rebuild_stack(), ch())
+
+        def check(form: Form, attr: str, text: str, tip: str = "", redraw: bool = False) -> QCheckBox:
             box = QCheckBox(text)
             box.setChecked(getattr(c, attr))
-            box.toggled.connect(lambda on: (setattr(c, attr, on), self._rebuild_stack(), ch()))
-            f.full(box)
+            box.setToolTip(tip)
+            box.toggled.connect(store(attr, redraw))
+            form.full(box)
+            return box
 
-        f.number(c, "T", "Temperatura", "K", ch)
+        def number(form: Form, attr: str, name: str, unit: str, minimum: float | None = 0.0, tip: str = "") -> NumberEdit:
+            return form.number(c, attr, name, unit, ch, minimum, tip)
+
+        number(f, "T", "Temperatura", "K")
         f.section("Iluminación")
-        check("illuminated", "Iluminar con el espectro AM1.5G")
-        f.number(c, "suns", "Concentración", "soles", ch)
-        side = QComboBox()
-        side.addItem("Izquierda", "left")
-        side.addItem("Derecha", "right")
-        side.setCurrentIndex(side.findData(c.light_side))
-        side.activated.connect(lambda: (setattr(c, "light_side", side.currentData()), self._rebuild_stack(), ch()))
-        f.field("La luz entra por la", side)
-        f.number(c, "reflectance", "Reflectancia", "0 a 1", ch, tip="Fracción de la luz que se refleja en la cara iluminada")
+        check(f, "illuminated", "Iluminar con el espectro AM1.5G", redraw=True)
+        number(f, "suns", "Concentración", "soles")
+        f.choice("La luz entra por la", (("left", "Izquierda"), ("right", "Derecha")), c.light_side, store("light_side", True))
+        fringes = check(f, "interference", "Calcular la reflexión y la interferencia", redraw=True,
+                        tip="Con el índice de refracción de cada capa y las capas ópticas de los contactos. Si no, la luz solo se atenúa")
+        reflectance = number(f, "reflectance", "Reflectancia", "0 a 1", tip="Fracción de la luz que se refleja en la cara iluminada")
+        reflectance.setEnabled(not c.interference)
+        fringes.toggled.connect(lambda on: (reflectance.setEnabled(not on), self._selection[0] == "contact" and self._refresh_editor()))
         f.section("Curva J-V")
-        f.number(c, "v_start", "Voltaje inicial", "V", ch, None)
-        f.number(c, "v_stop", "Voltaje final", "V", ch, None)
-        f.number(c, "v_step", "Paso", "V", ch)
-        check("compute_dark", "Calcular también en oscuridad")
+        number(f, "v_start", "Voltaje inicial", "V", None)
+        number(f, "v_stop", "Voltaje final", "V", None)
+        number(f, "v_step", "Paso", "V")
+        check(f, "compute_dark", "Calcular también en oscuridad")
         f.section("Eficiencia cuántica")
-        check("compute_qe", "Calcular la EQE")
-        f.number(c, "wl_start", "Desde", "nm", ch)
-        f.number(c, "wl_stop", "Hasta", "nm", ch)
-        f.number(c, "wl_step", "Paso", "nm", ch)
+        eqe = f.switch("Calcular la EQE", c.compute_qe, store("compute_qe"))
+        number(eqe, "wl_start", "Desde", "nm")
+        number(eqe, "wl_stop", "Hasta", "nm")
+        number(eqe, "wl_step", "Paso", "nm")
+
+        circuit = self._fold(f, "Resistencias externas", c.Rs > 0 or c.Rsh > 0)
+        number(circuit, "Rs", "En serie, Rs", "Ω·cm²", tip="Rejilla, electrodos y cables. Los voltajes de las curvas son los de afuera")
+        number(circuit, "Rsh", "En paralelo, Rsh", "Ω·cm²", tip="Fugas. 0 = no hay")
+
+        physics = self._fold(f, "Modelos físicos", c.fermi_dirac or not c.ions_follow)
+        check(physics, "fermi_dirac", "Estadística de Fermi-Dirac",
+              "Para dopajes de más de 1e19 cm⁻³. Si no, se usa la de Boltzmann, como SCAPS-1D")
+        check(physics, "ions_follow", "En la curva J-V, los iones se acomodan a cada voltaje",
+              "Curva lenta, en estado estacionario. Si no, se quedan donde estaban en equilibrio, como en una medida muy rápida")
+
+        capacitance = self._fold(f, "Capacitancia", c.compute_cv or c.compute_cf)
+        cv = capacitance.switch("Según el voltaje (C-V)", c.compute_cv, store("compute_cv"))
+        number(cv, "cv_start", "Voltaje inicial", "V", None)
+        number(cv, "cv_stop", "Voltaje final", "V", None)
+        number(cv, "cv_step", "Paso", "V")
+        number(cv, "cv_frequency", "Frecuencia", "Hz")
+        cf = capacitance.switch("Según la frecuencia (C-f)", c.compute_cf, store("compute_cf"))
+        number(cf, "cf_voltage", "Voltaje", "V", None)
+        number(cf, "cf_start", "Desde", "Hz")
+        number(cf, "cf_stop", "Hasta", "Hz")
+        check(capacitance, "capacitance_light", "Medirla con la luz encendida")
+
+        time = self._fold(f, "En el tiempo", c.compute_scan or c.compute_decay)
+        scan = time.switch("Curva J-V de ida y vuelta (histéresis)", c.compute_scan, store("compute_scan"),
+                           "El voltaje baja desde el de espera y vuelve a subir")
+        number(scan, "scan_rate", "Rapidez", "V/s")
+        number(scan, "scan_from", "Voltaje de espera", "V", tip="La celda se estabiliza aquí antes de empezar")
+        decay = time.switch("Decaimiento al apagar la luz", c.compute_decay, store("compute_decay"))
+        decay.choice("Se sigue", ((True, "Voltaje, en abierto"), (False, "Corriente, en corto")), c.decay_open, store("decay_open"))
+        number(decay, "decay_time", "Durante", "s")
+
         holder = QWidget()
         box = QVBoxLayout(holder)
         box.setContentsMargins(12, 12, 16, 12)

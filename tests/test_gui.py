@@ -43,6 +43,8 @@ def window(monkeypatch):
     w.show()
     yield w
     w.close()
+    w.deleteLater()  # si no, cada ventana nueva se demora en cambiar el estilo de las anteriores
+    app.sendPostedEvents(None, 0)
 
 
 def edit(window, name, text):
@@ -61,11 +63,25 @@ def test_number_format(value, text):
     assert float(fmt(value)) == value
 
 
-def test_simulate_and_show_every_plot(window):
+def visible_tabs(window):
+    return [i for i in range(window.tabs.count()) if window.tabs.isTabVisible(i)]
+
+
+@pytest.mark.parametrize("everything", [False, True])
+def test_simulate_and_show_every_plot(window, everything):
+    if everything:
+        c = window.panel.conditions
+        c.compute_cv = c.compute_cf = c.compute_scan = c.compute_decay = c.interference = True
+        c.scan_from, c.v_step, c.cv_step, c.wl_step = 0.7, 0.05, 0.1, 50.0
+        window.panel.refresh()
+        window._show_tabs()
     QTest.mouseClick(window._run, Qt.MouseButton.LeftButton)
     wait(window)
-    assert window._result.metrics.eta == pytest.approx(19.9, abs=0.2)
-    for i in range(window.tabs.count()):
+    assert not window._result.warnings
+    if not everything:
+        assert window._result.metrics.eta == pytest.approx(19.9, abs=0.2)
+    assert len(visible_tabs(window)) == (13 if everything else 9)
+    for i in visible_tabs(window):
         window.tabs.setCurrentIndex(i)
         for k in (0, 1, window._slider.maximum()):
             window._slider.setValue(k)
@@ -99,11 +115,11 @@ def test_invalid_text_restores_last_value(window):
 def test_layers_and_interfaces_stay_aligned(window):
     p = window.panel
     window.open_path(gui.EXAMPLES / "cds_cdte.json", as_template=True)
-    defect = p.device.interfaces[1][0]          # CdS / CdTe
+    defect = p.device.interfaces[1].defects[0]          # CdS / CdTe
     p._select(("layer", 1))
     p._add()                                    # SnO2, CdS, nueva, CdTe
     assert [L.name for L in p.device.layers] == ["SnO2", "CdS", "Capa nueva", "CdTe"]
-    assert p.device.interfaces == [[], [], [defect]]
+    assert [i.defects for i in p.device.interfaces] == [[], [], [defect]]
     p._delete()
     assert [L.name for L in p.device.layers] == ["SnO2", "CdS", "CdTe"]
     assert len(p.device.interfaces) == 2
@@ -245,7 +261,7 @@ def test_fits_a_laptop_screen(window):
     window.simulate()
     wait(window)
     window.resize(1240, 660)
-    for i in range(window.tabs.count()):
+    for i in visible_tabs(window):
         window.tabs.setCurrentIndex(i)
         spin(20)
         assert window.width() <= 1240 and window.height() <= 660
@@ -259,7 +275,7 @@ def test_fits_a_laptop_screen(window):
     assert len(names) == 3 and all(a.x1 < b.x0 for a, b in zip(names, names[1:])), "los nombres de las capas se enciman"
 
     window.resize(1000, 560)
-    for i in range(window.tabs.count()):
+    for i in visible_tabs(window):
         window.tabs.setCurrentIndex(i)
         spin(20)
         figure = window.tabs.currentWidget().figure

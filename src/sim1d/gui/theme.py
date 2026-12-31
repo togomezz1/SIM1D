@@ -53,6 +53,12 @@ def tint(color: str, alpha: float) -> str:
     return f"rgba({c.red()}, {c.green()}, {c.blue()}, {alpha})"
 
 
+def mix(color: str, background: str, share: float) -> str:
+    """Color opaco: `share` de `color` sobre el fondo."""
+    a, b = QColor(color), QColor(background)
+    return QColor(*(round(share * x + (1 - share) * y) for x, y in zip(a.getRgb()[:3], b.getRgb()[:3]))).name()
+
+
 def apply(app: QApplication, t: Theme) -> None:
     app.setStyle("Fusion")
     p = QPalette()
@@ -88,6 +94,9 @@ QFrame#card {{ background: {surface}; border: 1px solid {border}; border-radius:
 QLabel#muted, QLabel#unit {{ color: {muted}; }}
 QLabel#unit {{ font-size: 12px; }}
 QLabel#section {{ color: {muted}; font-weight: 600; font-size: 12px; padding-top: 10px; }}
+QPushButton#fold {{ text-align: left; color: {muted}; font-weight: 600; font-size: 12px; padding: 5px 2px; margin-top: 6px; background: transparent; border: 1px solid transparent; border-radius: 5px; }}
+QPushButton#fold:hover {{ color: {text}; }}
+QPushButton#fold:focus {{ border-color: {accent}; }}
 QLabel#title {{ font-size: 15px; font-weight: 600; }}
 QLabel#metric {{ font-size: 24px; font-weight: 600; }}
 QLabel#notice {{ background: {warn_bg}; color: {text}; border-radius: 6px; padding: 8px 10px; }}

@@ -36,6 +36,13 @@ def solver(dev, T=300.0, light=None):
     return s
 
 
+def report(cases):
+    print(f"{'caso':78s} {'teoría':>12s} {'SIM1D':>12s} {'diferencia':>11s}")
+    for name, f, tol in cases:
+        t, v = f()
+        print(f"{name:78s} {t:12.6g} {v:12.6g} {100 * (v / t - 1):+10.4f} %{'' if abs(v / t - 1) < tol else '   <-- fuera de tolerancia'}", flush=True)
+
+
 def integral(y, x):
     return float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x)))
 
@@ -287,7 +294,4 @@ for A in (1e3, 1e5):
 
 
 if __name__ == "__main__":
-    print(f"{'caso':78s} {'teoría':>12s} {'SIM1D':>12s} {'diferencia':>11s}")
-    for name, f, tol in CASES:
-        t, v = f()
-        print(f"{name:78s} {t:12.6g} {v:12.6g} {100 * (v / t - 1):+10.4f} %{'' if abs(v / t - 1) < tol else '   <-- fuera de tolerancia'}", flush=True)
+    report(CASES)
