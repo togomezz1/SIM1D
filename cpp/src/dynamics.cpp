@@ -174,7 +174,8 @@ void Solver::march(double duration, double V, bool open) {
 void Solver::relax() {
     const std::vector<double> ions = past_[0].ions;
     past_[0] = store();
-    for (double dt = 1e-13; dt > 1e-20 && dt < 1e3;) {
+    double dt = 1e-13;
+    for (int step = 0; step < 100 && dt > 1e-20 && dt < 1e3; ++step) {
         rule_ = {1 / dt, -1 / dt, 0.0};
         const State here = state();
         const double V = V_;

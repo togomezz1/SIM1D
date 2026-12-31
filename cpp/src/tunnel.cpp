@@ -188,6 +188,25 @@ void Solver::find_junctions() {
         first = j.last = j.right;
         while (j.last < num_nodes() - 1 && iv_[j.last].iface < 0 && iv_[j.last].layer == iv_[j.right].layer) ++j.last;
         if (!dev_.interfaces[j.iface].tunnel && !dev_.interfaces[j.iface].band_to_band) continue;
+        // Hasta dónde llega la unión: la mitad de la primera zona casi plana, con menos del 1 % de la
+        // pendiente máxima, o el borde de la capa si no hay ninguna. Más allá la banda puede volver a
+        // bajar, por ejemplo contra una capa de bloqueo, pero esos estados ya no son de la unión.
+        const auto reach = [&](int from, int end, int dir, int band) {
+            double steepest = 0.0;
+            const auto flat = [&](int i) {
+                const double h = iv_[std::min(i, i + dir)].h, slope = std::abs(band_edge(i + dir, band) - band_edge(i, band)) / h;
+                steepest = std::max(steepest, slope);
+                return slope < 0.01 * steepest;
+            };
+            int i = from;
+            while (i != end && !flat(i)) i += dir;
+            if (i == end) return end;
+            int stop = i;
+            while (stop != end && flat(stop)) stop += dir;
+            const double middle = 0.5 * (x_[i] + x_[stop]);
+            while (i != stop && dir * (middle - x_[i]) > 0) i += dir;
+            return i;
+        };
         // El primer nodo, desde la unión, donde la banda ya casi llegó a su extremo.
         const auto settle = [&](int from, int end, int dir, int band) {
             double lowest = kInf;
@@ -197,6 +216,8 @@ void Solver::find_junctions() {
             return i;
         };
         const bool p_left = band_edge(j.first, kW) < band_edge(j.last, kW);
+        j.first = reach(j.left, j.first, -1, p_left ? kW : kV);
+        j.last = reach(j.right, j.last, +1, p_left ? kV : kW);
         j.p = p_left ? settle(j.left, j.first, -1, kW) : settle(j.right, j.last, +1, kW);
         j.n = p_left ? settle(j.right, j.last, +1, kV) : settle(j.left, j.first, -1, kV);
         junctions_.push_back(j);
