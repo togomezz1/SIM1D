@@ -104,6 +104,8 @@ public:
     double current_nonuniformity() const;
 
 private:
+    friend class Solver2D;  // solver2d.hpp: usa la malla, los materiales y las fórmulas de aquí
+
     // Incógnitas de cada nodo: potencial y cuasi-Fermi de electrones y huecos [kT], y las
     // corrientes/q del intervalo que sigue. Con iones, además su cuasi-Fermi y su corriente.
     enum { kU, kV, kW, kJn, kJp, kZ, kJz };

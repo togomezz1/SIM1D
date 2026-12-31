@@ -6,11 +6,19 @@
 
 #include "sim1d/fermi.hpp"
 #include "sim1d/solver.hpp"
+#include "sim1d/solver2d.hpp"
 
 namespace py = pybind11;
 using namespace sim1d;
 
 static py::array_t<double> arr(const std::vector<double>& v) { return py::array_t<double>(v.size(), v.data()); }
+
+static py::tuple boxes(const std::vector<HalfBox>& all) {
+    std::vector<double> x0, x1;
+    std::vector<int> layer;
+    for (const HalfBox& b : all) layer.push_back(b.layer), x0.push_back(b.x0), x1.push_back(b.x1);
+    return py::make_tuple(py::array_t<int>(layer.size(), layer.data()), arr(x0), arr(x1));
+}
 
 PYBIND11_MODULE(_core, m) {
     m.doc() = "Núcleo numérico de SIM1D";
@@ -122,13 +130,7 @@ PYBIND11_MODULE(_core, m) {
         .def("evolve_open_circuit", &Solver::evolve_open_circuit, py::arg("duration"), nogil())
         .def("set_external", &Solver::set_external, py::arg("Rs"), py::arg("Gsh"))
         .def("set_time_tolerance", &Solver::set_time_tolerance, py::arg("tol"))
-        .def("half_boxes", [](const Solver& s) {
-            const auto boxes = s.half_boxes();
-            std::vector<double> x0, x1;
-            std::vector<int> layer;
-            for (const HalfBox& b : boxes) layer.push_back(b.layer), x0.push_back(b.x0), x1.push_back(b.x1);
-            return py::make_tuple(py::array_t<int>(layer.size(), layer.data()), arr(x0), arr(x1));
-        })
+        .def("half_boxes", [](const Solver& s) { return boxes(s.half_boxes()); })
         .def("profile", [](const Solver& s) {
             const Profile p = s.profile();
             py::dict d;
@@ -157,4 +159,86 @@ PYBIND11_MODULE(_core, m) {
         .def_property_readonly("time_steps", &Solver::time_steps)
         .def_property_readonly("built_in_voltage", &Solver::built_in_voltage)
         .def_property_readonly("forward_on_left", &Solver::forward_on_left);
+
+    // ---- dos dimensiones
+
+    py::class_<Span>(m, "Span")
+        .def(py::init<>())
+        .def_readwrite("start", &Span::from)
+        .def_readwrite("end", &Span::to)
+        .def_readwrite("left_face", &Span::left_face)
+        .def_readwrite("transparent", &Span::transparent);
+
+    py::class_<Surface>(m, "Surface")
+        .def(py::init<>())
+        .def_readwrite("Sn", &Surface::Sn)
+        .def_readwrite("Sp", &Surface::Sp);
+
+    py::class_<Grain>(m, "Grain")
+        .def(py::init<>())
+        .def_readwrite("at", &Grain::at)
+        .def_readwrite("start", &Grain::from)
+        .def_readwrite("end", &Grain::to)
+        .def_readwrite("defects", &Grain::defects);
+
+    py::class_<Lateral>(m, "Lateral")
+        .def(py::init<>())
+        .def_readwrite("width", &Lateral::width)
+        .def_readwrite("left", &Lateral::left)
+        .def_readwrite("right", &Lateral::right)
+        .def_readwrite("left_surface", &Lateral::left_surface)
+        .def_readwrite("right_surface", &Lateral::right_surface)
+        .def_readwrite("grains", &Lateral::grains)
+        .def_readwrite("light_from_left", &Lateral::light_from_left)
+        .def_readwrite("depth", &Lateral::depth)
+        .def_readwrite("across", &Lateral::across);
+
+    // Los métodos que comparte con Solver se llaman igual: así los barridos y la óptica sirven para los dos.
+    py::class_<Solver2D>(m, "Solver2D")
+        .def(py::init<const Device&, const Lateral&>(), py::arg("device"), py::arg("lateral"), nogil())
+        .def("solve_equilibrium", &Solver2D::solve_equilibrium, nogil())
+        .def("set_generation", &Solver2D::set_generation, py::arg("per_half_box"))
+        .def("set_dark", &Solver2D::set_dark)
+        .def("solve", &Solver2D::solve, py::arg("V"), nogil())
+        .def("current", &Solver2D::current)
+        .def("voltage", &Solver2D::voltage)
+        .def("internal_voltage", &Solver2D::internal_voltage)
+        .def("set_external", &Solver2D::set_external, py::arg("Rs"), py::arg("Gsh"))
+        .def("set_threads", &Solver2D::set_threads, py::arg("count"))
+        .def("set_linear_method", &Solver2D::set_linear_method, py::arg("method"))
+        .def("half_boxes", [](const Solver2D& s) { return boxes(s.half_boxes()); })
+        .def("profile", [](const Solver2D& s) {
+            const Map p = s.profile();
+            const auto grid = [&](const std::vector<double>& v) { return py::array_t<double>({p.x.size(), p.y.size()}, v.data()); };
+            py::dict d;
+            d["x"] = arr(p.x);
+            d["y"] = arr(p.y);
+            d["Ec"] = grid(p.Ec);
+            d["Ev"] = grid(p.Ev);
+            d["EFn"] = grid(p.EFn);
+            d["EFp"] = grid(p.EFp);
+            d["n"] = grid(p.n);
+            d["p"] = grid(p.p);
+            d["rho"] = grid(p.rho);
+            d["R_srh"] = grid(p.R_srh);
+            d["R_rad"] = grid(p.R_rad);
+            d["R_aug"] = grid(p.R_aug);
+            d["G"] = grid(p.G);
+            d["field"] = grid(p.field);
+            d["field_y"] = grid(p.field_y);
+            d["Jn"] = grid(p.Jn);
+            d["Jp"] = grid(p.Jp);
+            d["Jn_y"] = grid(p.Jn_y);
+            d["Jp_y"] = grid(p.Jp_y);
+            return d;
+        })
+        .def("photogenerated_current", &Solver2D::photogenerated_current)
+        .def("current_nonuniformity", &Solver2D::current_nonuniformity)
+        .def_property_readonly("num_nodes", &Solver2D::num_nodes)
+        .def_property_readonly("depth_nodes", &Solver2D::depth_nodes)
+        .def_property_readonly("lateral_nodes", &Solver2D::lateral_nodes)
+        .def_property_readonly("newton_iterations", &Solver2D::newton_iterations)
+        .def_property_readonly("factorizations", &Solver2D::factorizations)
+        .def_property_readonly("built_in_voltage", &Solver2D::built_in_voltage)
+        .def_property_readonly("forward_on_left", &Solver2D::forward_on_left);
 }
