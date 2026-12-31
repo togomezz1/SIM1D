@@ -116,6 +116,20 @@ double Solver::curvature(const Stored& now, double ratio) const {
     return worst;
 }
 
+// Cuánto usar de la fórmula de segundo orden: 1, toda; 0, nada, que es Euler hacia atrás. Es lo más que se puede sin
+// que la ocupación de un defecto salga negativa. Las minúsculas no cuentan: occupied() las recorta.
+double Solver::second_order(double ratio) const {
+    double most = 1.0;
+    for (const auto what : {&Stored::f, &Stored::sheet}) {
+        const std::vector<double>&q1 = past_[0].*what, &q2 = past_[1].*what;
+        for (size_t i = 0; i < q1.size(); ++i) {
+            const double drop = ratio * (ratio / (1 + ratio) * q2[i] - q1[i]);
+            if (drop > q1[i] && q2[i] > 1e-6) most = std::min(most, std::max(q1[i], 0.0) / drop);
+        }
+    }
+    return most;
+}
+
 // Integra en el tiempo con la fórmula de diferencias hacia atrás de segundo orden (BDF2) y paso
 // variable. Después de un salto empieza con pasos cortos de Euler hacia atrás.
 void Solver::march(double duration, double V, bool open) {
@@ -133,8 +147,8 @@ void Solver::march(double duration, double V, bool open) {
         // Los dos últimos pasos se reparten lo que falta, para no acabar con uno diminuto.
         const double dt = next_dt_ >= left ? left : std::min(next_dt_, 0.5 * left);
         const double r = moving_ ? dt / dt_ : 0.0;
-        rule_ = moving_ ? TimeRule<double>{(1 + 2 * r) / ((1 + r) * dt), -(1 + r) / dt, r * r / ((1 + r) * dt)}
-                        : TimeRule<double>{1 / dt, -1 / dt, 0.0};
+        const double part = moving_ ? second_order(r) * r : 0.0;
+        rule_ = {(1 + part / (1 + r)) / dt, -(1 + part) / dt, part * r / ((1 + r) * dt)};
         ion_rule_ = rule_;
 
         const State here = state();

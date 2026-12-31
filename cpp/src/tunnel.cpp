@@ -335,8 +335,8 @@ Solver::Captures Solver::captures(const Link& l, const std::vector<Source>& from
         before = &s;
     }
     const bool timed = l.slot >= 0 && rule_.on();
-    const double Hf = timed ? history(rule_, &Stored::sheet, l.slot) : 0.0;
-    const double He = timed ? history(rule_, &Stored::sheet, l.slot + 1) : 0.0;
+    const double Hf = timed ? occupied(rule_, &Stored::sheet, l.slot) : 0.0;
+    const double He = timed ? occupied(rule_, &Stored::sheet, l.slot + 1) : 0.0;
     const double den = fill + drain + (timed ? rule_.a : 0.0);
     Captures r{(fill - Hf) / den, (drain - He) / den, {}};
     double each = 0.0;  // lo que captura por cada estado de ese nodo, que no depende de la energía

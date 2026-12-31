@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <type_traits>
 #include <utility>
 
 #include "sim1d/constants.hpp"
@@ -38,6 +39,17 @@ S Solver::history(const TimeRule<S>& rule, std::vector<double> Stored::*what, si
     if (!rule.on()) return S{};
     const S last = rule.b * (past_[0].*what)[i];
     return rule.c == S{} ? last : last + rule.c * (past_[1].*what)[i];
+}
+
+// Lo mismo para la ocupación de un defecto. Es la parte que ya tenía, con signo menos, y no puede pasar de cero. Con
+// la fórmula de segundo orden pasaría si venía cayendo muy rápido: la ocupación saldría negativa y, donde casi no hay
+// portadores, el defecto capturaría más de los que hay. Al recortarla se pierde carga en la misma proporción, por eso
+// solo se recortan ocupaciones minúsculas; de las demás se encarga second_order().
+template <class S>
+S Solver::occupied(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const {
+    const S past = history(rule, what, i);
+    if constexpr (std::is_same_v<S, double>) return std::min(past, 0.0);
+    else return past;
 }
 
 // Densidades, carga y recombinación en un punto de una capa.
@@ -78,7 +90,7 @@ Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T&
         b.up += rate;
         if (!charged) return;
         const size_t past = half * slots_ + j;
-        const T Hf = history(rule, &Stored::f, past), He = history(rule, &Stored::f, past + 1);
+        const T Hf = occupied(rule, &Stored::f, past), He = occupied(rule, &Stored::f, past + 1);
         if (rule.on()) {
             b.un += (t.Nt * cn) * (n1 * Hf - b.n * He) / den;
             b.up += (t.Nt * cp) * (p1 * He - b.p * Hf) / den;
@@ -122,28 +134,30 @@ Solver::Bulk<T> Solver::bulk(const Material& m, const T& u, const T& v, const T&
 // Defecto con más de dos estados de carga. El nivel s lleva del estado con s electrones al que tiene uno más:
 //   dP_s/dt = U_(s-1) - U_s,   U_s = up_s P_s - down_s P_(s+1),
 // con up = cn n + cp p1 y down = cp p + cn n1. Este sistema tridiagonal se elimina desde el último estado sin
-// restar dos números: cada P_s sale con todas sus cifras aunque sea minúsculo al lado de los demás.
+// restar dos números: cada P_s sale con todas sus cifras aunque sea minúsculo al lado de los demás. De ahí sale
+// también lo que captura cada nivel, igual que en un defecto de un solo nivel.
 template <class T, class S>
 void Solver::add_chain(const std::vector<Trap>& chain, const T* cn, const T* cp, const T& excess, const T& gn,
                        const T& gp, const TimeRule<S>& rule, size_t past, double* occupation, Bulk<T>& b) const {
     const size_t H = chain.size();
-    std::array<T, kMaxLevels> up, down, ratio, extra;
-    std::array<T, kMaxLevels + 1> P, H_;
-    for (size_t s = 0; s <= H; ++s) H_[s] = rule.on() ? T(history(rule, &Stored::f, past + s)) : T(0.0);
-    // P_(s+1) = ratio_s P_s + extra_s
-    T leave(rule.a), arrive = -H_[H];
+    // P_(s+1) = (up_s P_s + arrive_s) / out_s, con out_s = down_s + leave_s: lo que al estado s+1 le llega de los de
+    // arriba o tenía de antes, y a qué ritmo se va hacia ellos o cambia con el tiempo.
+    std::array<T, kMaxLevels> ratio, out, leave, arrive;
+    std::array<T, kMaxLevels + 1> P;
+    const auto before = [&](size_t s) { return rule.on() ? T(occupied(rule, &Stored::f, past + s)) : T(0.0); };
+    T going(rule.a), coming = -before(H);
     for (size_t s = H; s-- > 0;) {
-        up[s] = cn[s] * b.n + cp[s] * chain[s].p1 * gp;
-        down[s] = cp[s] * b.p + cn[s] * chain[s].n1 * gn;
-        const T out = leave + down[s];
-        ratio[s] = up[s] / out;
-        extra[s] = arrive / out;
-        leave = rule.a + leave * ratio[s];
-        arrive = down[s] * extra[s] - H_[s];
+        const T up = cn[s] * b.n + cp[s] * chain[s].p1 * gp, down = cp[s] * b.p + cn[s] * chain[s].n1 * gn;
+        leave[s] = going;
+        arrive[s] = coming;
+        out[s] = down + going;
+        ratio[s] = up / out[s];
+        going = rule.a + going * ratio[s];
+        coming = down * coming / out[s] - before(s);
     }
     if (rule.on()) {
-        P[0] = arrive / leave;
-        for (size_t s = 0; s < H; ++s) P[s + 1] = ratio[s] * P[s] + extra[s];
+        P[0] = coming / going;
+        for (size_t s = 0; s < H; ++s) P[s + 1] = ratio[s] * P[s] + arrive[s] / out[s];
     } else {  // en estado estacionario solo se conocen las proporciones
         P[0] = T(1.0);
         for (size_t s = 0; s < H; ++s) {
@@ -157,23 +171,13 @@ void Solver::add_chain(const std::vector<Trap>& chain, const T* cn, const T* cp,
     }
     const double Nt = chain[0].Nt;
     for (size_t s = 0; s < H; ++s) {
-        const T n1 = chain[s].n1 * gn, p1 = chain[s].p1 * gp, den = up[s] + down[s];
-        const T rate = Nt * cn[s] * cp[s] * (P[s] + P[s + 1]) * excess / den;
+        const T rate = Nt * cn[s] * cp[s] * P[s] * excess / out[s];
         b.un += rate;
         b.up += rate;
         if (!rule.on()) continue;
-        // Defectos que pasan por este nivel: los que ganan los estados de arriba o pierden los de abajo. Se
-        // suman los que sean menos, que es donde se pierden menos cifras.
-        T above(0.0), below(0.0);
-        double weight = 0.0;
-        for (size_t x = 0; x <= H; ++x) {
-            const T change = rule.a * P[x] + H_[x];
-            if (x > s) above += change;
-            else below += change, weight += value(P[x]);
-        }
-        const T crossing = weight < 0.5 ? -below : above;
-        b.un += Nt * cn[s] * (b.n + n1) * crossing / den;
-        b.up -= Nt * cp[s] * (b.p + p1) * crossing / den;
+        const T gone = leave[s] * P[s];
+        b.un += Nt * cn[s] * (b.n * gone - chain[s].n1 * gn * arrive[s]) / out[s];
+        b.up += Nt * cp[s] * (b.p * arrive[s] - chain[s].p1 * gp * gone) / out[s];
     }
     for (size_t s = 0; s <= H; ++s) {
         b.rho += Nt * (s < H ? chain[s].q0 : chain[H - 1].q1) * P[s];
@@ -253,8 +257,8 @@ Solver::IfaceRates<T> Solver::iface_rates(const Interval& iv, const T* u, const 
         T Unl = t.cn * nx + t.cp * (ll + lr), Unr = t.cp * (rl + rr) - t.cn * nx;
         T Upl = t.cp * px + t.cn * (ll + rl), Upr = t.cn * (lr + rr) - t.cp * px;
         const size_t past = 2 * (iv.iface * max_sheet_ + j);
-        const T Hf = timed ? T(history(rule, &Stored::sheet, past)) : T(0.0);
-        const T He = timed ? T(history(rule, &Stored::sheet, past + 1)) : T(0.0);
+        const T Hf = timed ? T(occupied(rule, &Stored::sheet, past)) : T(0.0);
+        const T He = timed ? T(occupied(rule, &Stored::sheet, past + 1)) : T(0.0);
         if (timed) {
             Unl += n1l * Hf - nl * He;
             Unr += n1r * Hf - nr * He;

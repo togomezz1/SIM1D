@@ -504,7 +504,7 @@ class DevicePanel(QWidget):
             self._edited()
 
         for attr, text, tip in options:
-            f.switch(text, getattr(owner, attr), lambda on, a=attr: store(a, on), tip)
+            f.check(text, getattr(owner, attr), lambda on, a=attr: store(a, on), tip)
         f.full(masses)
         masses.setHidden(not any(getattr(owner, key) for key, _, _ in options))
         tip = "En masas del electrón. En el túnel de banda a banda se usa la masa reducida de las dos"

@@ -193,6 +193,8 @@ private:
     double crossing(const Link& l, const Source& s, int cut) const;
     template <class S>
     S history(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const;
+    template <class S>
+    S occupied(const TimeRule<S>& rule, std::vector<double> Stored::*what, size_t i) const;
     template <class S, class Sink>
     void assemble(Sink& out, const TimeRule<S>& rule, const TimeRule<S>& ion_rule) const;
     template <class S, class Sink>
@@ -254,6 +256,7 @@ private:
     void march(double duration, double V, bool open);
     Stored store() const;
     double curvature(const Stored& now, double ratio) const;
+    double second_order(double ratio) const;
     bool has_ions() const { return nv_ == 7; }
     void read_ions();
     bool step_ions(double dt);

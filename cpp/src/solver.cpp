@@ -97,7 +97,7 @@ Layer Solver::sample(int layer, double x) const {
         const Defect& q = b.defects[i];
         p.Nt = log(p.Nt, q.Nt);
         move(p, q);
-        for (size_t s = 0; s < p.more.size(); ++s) move(p.more[s], q.more[s]);
+        for (size_t k = 0; k < p.more.size(); ++k) move(p.more[k], q.more[k]);
     }
     r.ions = L.ions;
     r.ion_diffusion = L.ion_diffusion;

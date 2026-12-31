@@ -132,15 +132,19 @@ class Form(QWidget):
         show(is_open)
         return inner
 
-    def switch(self, text: str, on: bool, store, tip: str = "") -> "Form":
-        """Casilla con un formulario debajo, que solo se ve si está marcada."""
-        box, inner = QCheckBox(text), Form()
+    def check(self, text: str, on: bool, store, tip: str = "") -> None:
+        box = QCheckBox(text)
         box.setChecked(on)
         box.setToolTip(tip)
+        box.toggled.connect(store)
         self.full(box)
+
+    def switch(self, text: str, on: bool, store, tip: str = "") -> "Form":
+        """Casilla con un formulario debajo, que solo se ve si está marcada."""
+        inner = Form()
+        self.check(text, on, lambda on: (inner.setHidden(not on), store(on)), tip)
         self.full(inner)
         inner.setHidden(not on)
-        box.toggled.connect(lambda on: (inner.setHidden(not on), store(on)))
         return inner
 
     def choice(self, name: str, options, current, store, tip: str = "") -> QComboBox:
