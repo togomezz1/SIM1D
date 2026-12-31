@@ -481,7 +481,7 @@ class OpticsTable(RowTable):
     """Capas que solo actúan sobre la luz."""
 
     HEAD = ("Nombre", "Material", "µm", "n", "k")
-    FIXED = {1: 104, 2: 58, 3: 48, 4: 48}
+    FIXED = {1: 110, 2: 58, 3: 48, 4: 48}
     ADD, REMOVE = "Agregar capa óptica", "Quitar esta capa"
 
     def __init__(self, layers: list[OpticalLayer]):

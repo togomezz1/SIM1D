@@ -435,9 +435,9 @@ class DevicePanel(QWidget):
             self._edited()
             self._refresh_editor()
 
-        options = ((("same", "Igual que en y = 0"),) if follow else ()) + ABSORPTION
+        options = ((("same", "Como en y = 0"),) if follow else ()) + ABSORPTION
         combo = f.choice(title, options, model, choose,
-                         "Borde directo: α = (A + B/hν)·√(hν − Eg)" + (". Igual que en y = 0: la de la capa, corrida con el gap" if follow else ""))
+                         "Borde directo: α = (A + B/hν)·√(hν − Eg)" + (". Como en y = 0: la de la capa, corrida con el gap" if follow else ""))
         if model == "sqrt":
             for key, unit in (("A", "cm⁻¹eV⁻½"), ("B", "cm⁻¹eV½")):
                 edit = NumberEdit(current.get(key, 0.0), 0.0)
@@ -603,7 +603,7 @@ class DevicePanel(QWidget):
         number(scan, "scan_rate", "Rapidez", "V/s")
         number(scan, "scan_from", "Voltaje de espera", "V", tip="La celda se estabiliza aquí antes de empezar")
         decay = time.switch("Decaimiento al apagar la luz", c.compute_decay, store("compute_decay"))
-        decay.choice("Se sigue", ((True, "Voltaje, en abierto"), (False, "Corriente, en corto")), c.decay_open, store("decay_open"))
+        decay.choice("Se sigue", ((True, "Voltaje (abierto)"), (False, "Corriente (corto)")), c.decay_open, store("decay_open"))
         number(decay, "decay_time", "Durante", "s")
 
         holder = QWidget()
