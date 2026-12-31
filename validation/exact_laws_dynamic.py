@@ -152,12 +152,12 @@ for name, V, h, tol in (("contacto Schottky", 0.1, 1e-3, 1e-5), ("pico de una he
     case(f"Conductancia a 1 Hz y pendiente de la curva J-V: {name}", tol, name, V, h)(slow_signal)
 
 
+# ------------------------------------------------------------------ transitorios
+
 def _decay_mode(d, D, tau, S):
     beta = root(lambda b: b * np.tan(0.5 * b * d) - S / D, 1e-9 / d, (np.pi - 1e-9) / d)
     return 1 / (1 / tau + D * beta**2)
 
-
-# ------------------------------------------------------------------ transitorios
 
 def carrier_decay(S):
     """Una lámina iluminada que se apaga: el exceso de portadores decae con 1/tau_ef = 1/tau + D beta^2, donde beta es

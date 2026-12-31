@@ -24,6 +24,15 @@ def test_published_quantum_efficiency(code):
     assert worst < 0.6 and rms < 0.25  # puntos porcentuales
 
 
-def test_reader_refuses_what_is_not_modelled():
-    with pytest.raises(sf.NotModelled, match="intrabanda"):
-        sf.read_definition(DATA / "def" / "GoldMaster_S3.def")
+@pytest.mark.parametrize("before, after, reason", [
+    ("Tunneling to trap: 0", "Tunneling to trap: 1", "defectos de una interfaz"),
+    ("Tunneling in layer: 0", "Tunneling in layer: 1", "dentro de una capa"),
+    ("1.550000\t  1.550000\t 0\t 0\t[eV]", "1.550000\t  1.650000\t 0\t 0\t[eV]", "varía dentro de la capa"),
+    ("energy distribution : single", "energy distribution : CB tail", "distribuidos"),
+])
+def test_reader_refuses_what_is_not_modelled(tmp_path, before, after, reason):
+    text = (DATA / "def" / "GoldMaster_S3.def").read_text(encoding="latin-1")
+    assert before in text
+    (tmp_path / "otra.def").write_text(text.replace(before, after), encoding="latin-1")
+    with pytest.raises(sf.NotModelled, match=reason):
+        sf.read_definition(tmp_path / "otra.def")

@@ -1,0 +1,130 @@
+"""Opciones de run(): resistencias, reparto de la luz, capacitancia, medidas en el tiempo y formato de los archivos."""
+
+import numpy as np
+import pytest
+
+from sim1d import Conditions, Contact, Defect, Device, Layer, load, load_example, optics, run, save
+from sim1d.model import Grading, Interface, OpticalLayer, from_dict
+
+SI = dict(Eg=1.12, chi=4.05, eps=11.7, Nc=2.8e19, Nv=2.65e19, mu_n=1000.0, mu_p=400.0)
+ONLY_LIGHT = dict(compute_dark=False, compute_qe=False)
+
+
+def test_series_and_shunt_resistance():
+    device, cond = load_example("perovskita_nip")
+    cond.compute_dark = cond.compute_qe = False
+    ideal = run(device, cond)
+    cond.Rs, cond.Rsh = 4.0, 500.0
+    real = run(device, cond)
+    # La corriente que se mide, J, pasa por Rs; adentro queda V - J Rs, y Rsh toma su parte.
+    inside = real.V[: len(real.J_light)] - 1e-3 * real.J_light * cond.Rs
+    cell = np.interp(inside, ideal.V[: len(ideal.J_light)], ideal.J_light)
+    shunt = 1e3 * inside / cond.Rsh
+    use = inside < 0.8  # más allá la curva es muy empinada para interpolarla
+    assert (cell + shunt)[use] == pytest.approx(real.J_light[use], abs=2e-3)
+    assert real.metrics.FF < ideal.metrics.FF - 5
+    assert real.metrics.Voc == pytest.approx(ideal.metrics.Voc, abs=5e-3)
+
+
+@pytest.mark.parametrize("interference", [False, True])
+def test_every_photon_is_accounted_for(interference):
+    device, cond = load_example("perovskita_nip")
+    device.left_optics = [OpticalLayer("Vidrio", 1000.0, "Vidrio"), OpticalLayer("ITO", 0.1, "ITO")]
+    device.right_optics = [OpticalLayer("Ag", 0.1, "Ag")]
+    cond.interference, cond.reflectance, cond.compute_dark = interference, 0.07, False
+    r = run(device, cond)
+    names = [L.name for L in device.layers]
+    assert sum(r.light_budget.values()) == pytest.approx(np.full(len(r.wavelength), 100.0))
+    assert sum(r.light_budget[n] for n in names) == pytest.approx(r.absorbed)
+    assert (r.eqe <= r.absorbed + 1e-9).all()
+    if interference:
+        assert list(r.light_budget) == ["Vidrio", "ITO", *names, "Ag", "Transmitida", "Reflejada"]
+        assert np.ptp(r.reflected) > 5  # la reflectancia sale del cálculo, no de las condiciones
+    else:
+        assert list(r.light_budget) == [*names, "Transmitida", "Reflejada"]
+        assert r.reflected == pytest.approx(7.0)
+
+
+def test_the_library_of_materials():
+    assert len(optics.materials()) == 18
+    for name, source in optics.materials().items():
+        wl, n, k = optics.material_table(name).T
+        assert source and (np.diff(wl) > 0).all() and (n > 0).all() and (k >= 0).all(), name
+        assert wl[0] <= 400 and wl[-1] >= 800, name
+
+
+def test_capacitance_of_a_diode():
+    diode = Device("Schottky", [Layer("n", 3.0, Nd=1e16, **SI)], [], Contact(False, 4.85), Contact())
+    r = run(diode, Conditions(illuminated=False, compute_qe=False, compute_cv=True, compute_cf=True, cv_start=-2.0, cv_stop=0.2, cv_step=0.1))
+    assert not r.warnings
+    line = r.cv.junction(SI["eps"], 300.0)
+    assert line.doping == pytest.approx(1e16, rel=5e-3)
+    assert line.built_in == pytest.approx(0.8 - 0.025852 * np.log(2.8e19 / 1e16), abs=5e-3)
+    # Sin defectos, la capacitancia no depende de la frecuencia y coincide con la de la curva C-V.
+    assert r.cf.C == pytest.approx(np.interp(0.0, r.cv.x, r.cv.C), rel=2e-3)
+    inverse, width, doping = r.cv.mott_schottky(SI["eps"])
+    assert width == pytest.approx(1e4 * SI["eps"] * 8.8541878128e-14 / (1e-9 * r.cv.C))
+    assert doping[2:-4] == pytest.approx(1e16, rel=0.02)
+
+
+def test_slow_scan_of_a_cell_without_ions_is_the_steady_curve():
+    device, cond = load_example("perovskita_nip")
+    cond = Conditions(v_stop=1.2, v_step=0.05, compute_scan=True, scan_from=1.2, scan_rate=0.1, **ONLY_LIGHT)
+    r = run(device, cond)
+    assert r.scan.J_down == pytest.approx(r.scan.J_up, abs=1e-3)
+    steady = r.J_light
+    assert r.scan.J_up[: len(steady)] == pytest.approx(steady, abs=1e-3)
+    assert r.scan.up.Voc == pytest.approx(r.metrics.Voc, abs=2e-3)
+
+
+@pytest.mark.parametrize("open_circuit", [True, False])
+def test_decay_starts_at_the_working_point(open_circuit):
+    device, _ = load_example("perovskita_nip")
+    r = run(device, Conditions(v_stop=1.3, compute_decay=True, decay_open=open_circuit, decay_time=1e-6, **ONLY_LIGHT))
+    start = r.metrics.Voc if open_circuit else -r.metrics.Jsc
+    assert r.decay.open is open_circuit
+    assert r.decay.y[0] == pytest.approx(start, rel=0.01)  # al cabo de 1 ps
+    assert (np.diff(np.abs(r.decay.y)) < 1e-9 * abs(start)).all()
+    assert abs(r.decay.y[-1]) < (0.95 if open_circuit else 0.01) * abs(start)
+
+
+def everything():
+    graded = Layer("gradual", 1.0, grading=Grading([[0, 0.2], [0.4, 0.0], [1, 1]], {"Eg": 1.5, "Nc": 1e18}, {"Eg": 0.1}, {"model": "material", "name": "GaAs"}),
+                   defects=[Defect("donor", 1e15, 0.3, distribution="gauss", width=0.05, Nt_end=1e16)], varshni_a=4.73e-4, varshni_b=636, bgn_energy=6.92e-3)
+    ionic = Layer("iones", 0.3, ions=1e18, D_ion=1e-11)
+    return Device("Todo ñ", [graded, ionic], [Interface([Defect("acceptor", 1e10, 0.4)], True, True, 0.1, 0.2)], Contact(False, 4.7, tunnel=True, mass_n=0.3), Contact(),
+                  [OpticalLayer("Vidrio", 1000.0, "Vidrio"), OpticalLayer("propio", 0.1, "", 1.8, 0.01)], [OpticalLayer("Ag", 0.1, "Ag")])
+
+
+def test_new_options_survive_a_file(tmp_path):
+    cond = Conditions(Rs=1.0, Rsh=300.0, fermi_dirac=True, interference=True, compute_cv=True, compute_scan=True, decay_open=False)
+    save(tmp_path / "d.json", everything(), cond)
+    assert load(tmp_path / "d.json") == (everything(), cond)
+
+
+def test_files_of_the_first_version_are_read():
+    old = {"sim1d": 1, "device": {"name": "viejo", "layers": [{"name": "a"}, {"name": "b"}],
+                                  "interfaces": [[{"type": "neutral", "Nt": 1e10, "Et": 0.5, "sigma_n": 1e-15, "sigma_p": 1e-15}]]}, "conditions": {"T": 310.0}}
+    device, cond = from_dict(old)
+    assert device.interfaces == [Interface([Defect("neutral", 1e10, 0.5, 1e-15, 1e-15)])]
+    assert cond == Conditions(T=310.0)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda d, c: d.layers[0].grading.profile.reverse(), "perfil de composición"),
+    (lambda d, c: d.layers[0].grading.end.update(Eg=-1.0), "donde y ="),
+    (lambda d, c: setattr(d.interfaces[0], "mass_n", 0.0), "Interfaz 1"),
+    (lambda d, c: setattr(d.left, "mass_p", -1.0), "Contacto izquierdo"),
+    (lambda d, c: setattr(d.layers[1], "ions", -1.0), "ions"),
+    (lambda d, c: setattr(c, "Rs", -1.0), "resistencias"),
+    (lambda d, c: (setattr(c, "compute_cv", True), setattr(c, "cv_step", 0.0)), "C-V"),
+    (lambda d, c: (setattr(c, "compute_cf", True), setattr(c, "cf_start", 0.0)), "C-f"),
+    (lambda d, c: (setattr(c, "compute_scan", True), setattr(c, "scan_rate", 0.0)), "barrido en el tiempo"),
+    (lambda d, c: (setattr(c, "compute_decay", True), setattr(c, "decay_time", 0.0)), "decaimiento"),
+])
+def test_wrong_options_are_explained(change, message):
+    device, cond = everything(), Conditions()
+    assert not device.validate() + cond.validate()
+    change(device, cond)
+    with pytest.raises(ValueError, match=message):
+        run(device, cond)

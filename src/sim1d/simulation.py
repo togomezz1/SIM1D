@@ -180,7 +180,7 @@ def curve_metrics(V: np.ndarray, J: np.ndarray, suns: float) -> Metrics | None:
     pmax = P[m] - b * b / (4 * a) if a < 0 else P[m]
     if voc <= 0 or jsc <= 0 or pmax <= 0:
         return None
-    return Metrics(jsc, float(voc), 100 * pmax / (jsc * voc), 100 * pmax / (P_SUN * suns), float(vmp), float(pmax / vmp))
+    return Metrics(*(float(x) for x in (jsc, voc, 100 * pmax / (jsc * voc), 100 * pmax / (P_SUN * suns), vmp, pmax / vmp)))
 
 
 def _sweep(solver: _core.Solver, V: np.ndarray, tick: Callable[[str], None], label: str,
@@ -357,11 +357,12 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
             solver.set_generation(generation)
 
     def biased(v: float) -> tuple[_core.Solver | None, str | None]:
-        """Otro resolvedor, con la malla afinada para la zona de carga que hay en v, y ya en ese voltaje."""
+        """Otro resolvedor, ya en el voltaje v. Su malla se afina medio voltio más en inversa: así el borde de la
+        zona de carga, que decide la capacitancia, queda donde los pasos son finos."""
         s = _core.Solver(device.to_core(cond.T, cond.fermi_dirac))
         s.set_ions_follow(cond.ions_follow)
         try:
-            s.refine(v)
+            s.refine(v - 0.5)
             s.set_external(*external)
             if cond.capacitance_light and light_on:
                 s.set_generation(optics.solar_generation(device, cond, s))
