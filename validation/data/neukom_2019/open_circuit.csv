@@ -1,0 +1,7 @@
+# M. T. Neukom et al., ACS Applied Materials & Interfaces 11, 23320 (2019), figura S2d, datos en https://zenodo.org/records/3591889 (CC BY 4.0). Setfos 4.6.
+# Voltaje de circuito abierto según la luz, en fracción de la mayor.
+luz,Voc
+0.00099847,0.83255
+0.0023705,0.86603
+0.42264,1.087
+0.99964,1.1158

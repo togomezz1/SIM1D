@@ -1,0 +1,21 @@
+# Contacto de tungsteno sobre silicio n medido por C. R. Crowell, J. C. Sarace y S. M. Sze, Trans. Metall. Soc. AIME 233, 478 (1965),
+# leído de la figura 3 del ejemplo «Schottky Contact» de COMSOL. Corriente en A/cm2.
+V,J
+0.0106,3.62e-05
+0.0151,6.03e-05
+0.0197,9.22e-05
+0.0325,0.000187
+0.0521,0.00037
+0.0657,0.000651
+0.0756,0.000915
+0.0929,0.001755
+0.1134,0.00377
+0.1285,0.00646
+0.1383,0.0096
+0.1572,0.01895
+0.1738,0.0374
+0.1889,0.0641
+0.1987,0.0952
+0.2161,0.188
+0.235,0.392
+0.2471,0.567

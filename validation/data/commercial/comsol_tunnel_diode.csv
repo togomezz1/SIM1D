@@ -1,0 +1,15 @@
+# COMSOL Semiconductor Module, ejemplo «Tunnel Diode», figura 3: diodo de germanio con 2e19 cm-3 de cada lado, a 300 K.
+# https://doc.comsol.com/6.4/doc/com.comsol.help.models.semicond.tunnel_diode/models.semicond.tunnel_diode.pdf
+# Corriente en A/cm2, descontado el corrimiento de la lectura en 0 V.
+V,J
+0,0
+0.009439,0.349
+0.01888,0.5375
+0.02832,0.5954
+0.03776,0.5581
+0.04719,0.4586
+0.05663,0.3296
+0.06607,0.1979
+0.07551,0.09059
+0.08495,0.02128
+0.09439,0.00883

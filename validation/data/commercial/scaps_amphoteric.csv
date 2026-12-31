@@ -1,0 +1,12 @@
+# SCAPS-1D 3.1. Capacitancia de una celda de CIGS con un defecto anfótero, con un donor y un aceptor equivalentes, y con cien veces menos.
+# Leída de la figura 3 de K. Decock, S. Khelifi y M. Burgelman, Thin Solid Films 519, 7481 (2011), https://scaps.elis.ugent.be/Decock%20TSF%202011.pdf
+# Frecuencia en Hz y capacitancia en nF/cm2.
+V,f,anfotero,pareja,pareja_1e13
+0,100,40.54,40.54,39.71
+0,10000,40.5,40.5,39.71
+0,1e+05,40.06,40.06,39.71
+0,1e+06,39.3,39.3,39.71
+0.25,100,49.26,50.9,49.2
+0.25,10000,49.26,50.8,49.2
+0.25,1e+05,49.16,49.83,49.2
+0.25,1e+06,48.65,48.68,49.2

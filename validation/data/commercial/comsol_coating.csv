@@ -1,0 +1,30 @@
+# COMSOL Ray Optics Module, ejemplo «Antireflective Coating, Multilayer», figura 2: vidrio con dos y con tres capas antirreflejo.
+# https://doc.comsol.com/6.4/doc/com.comsol.help.models.roptics.antireflective_coating_multilayer/models.roptics.antireflective_coating_multilayer.pdf
+# Longitud de onda en nm y reflectancia en %.
+capas,wl,R
+2,400,3.58679
+2,432.325,2.33292
+2,464.65,1.25917
+2,496.975,0.537791
+2,529.294,0.187327
+2,561.619,0.146806
+2,593.938,0.329977
+2,626.262,0.655417
+2,658.587,1.05771
+2,698.989,1.59871
+2,731.314,2.0259
+2,763.639,2.4292
+2,795.958,2.79923
+3,400,6.01463
+3,432.325,1.42176
+3,464.65,0.120004
+3,496.975,0.0193994
+3,533.332,0.117463
+3,565.657,0.120385
+3,602.02,0.0462018
+3,634.345,0.00339412
+3,666.664,0.0792284
+3,698.989,0.350809
+3,731.314,0.865009
+3,763.639,1.63351
+3,795.958,2.63689

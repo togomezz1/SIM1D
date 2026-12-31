@@ -1,0 +1,19 @@
+# Ansys Lumerical CHARGE, ejemplo «Silicon diode»: corriente en directa sin túnel hacia los defectos y con el modelo de Hurkx.
+# https://optics.ansys.com/hc/en-us/articles/360042272934-Silicon-diode. Leído de las dos figuras de la página.
+# Temperatura en K y corriente en A.
+T,V,sin,con
+300,0.15,1.853e-10,5.52e-10
+300,0.2,5.382e-10,1.556e-09
+300,0.25,1.518e-09,4.276e-09
+300,0.3,4.362e-09,1.154e-08
+300,0.35,1.289e-08,3.234e-08
+330,0.11,7.538e-10,1.96e-09
+330,0.15,1.683e-09,4.24e-09
+330,0.2,4.542e-09,1.115e-08
+330,0.25,1.185e-08,2.889e-08
+330,0.3,3.189e-08,7.267e-08
+330,0.35,9.192e-08,1.94e-07
+360,0.15,1.102e-08,2.628e-08
+360,0.2,2.849e-08,6.396e-08
+360,0.25,7.287e-08,1.506e-07
+360,0.3,1.891e-07,3.635e-07

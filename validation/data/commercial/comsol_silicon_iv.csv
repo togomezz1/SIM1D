@@ -1,0 +1,20 @@
+# COMSOL Semiconductor Module, ejemplo «Si Solar Cell 1D», figura 3: curva J-V con luz, a 293.15 K.
+# https://doc.comsol.com/6.4/doc/com.comsol.help.models.semicond.si_solar_cell_1d/models.semicond.si_solar_cell_1d.pdf
+# Corriente en mA/cm2.
+V,J
+4.57e-07,33.157
+0.35,33.131
+0.40001,33.119
+0.45,33.06
+0.5,32.662
+0.51001,32.441
+0.52,32.113
+0.53,31.625
+0.54,30.902
+0.55001,29.83
+0.56,28.238
+0.57,25.877
+0.58001,22.374
+0.59001,17.184
+0.6,9.4959
+0.61,-1.876

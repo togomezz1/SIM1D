@@ -1,0 +1,23 @@
+# COMSOL Multiphysics. Curvas J-V con luz de las pruebas test/iv_test y sus variantes de Sesame
+# https://github.com/usnistgov/sesame (NIST). Son los números que trae el repositorio, sin leer figuras.
+# Corriente en mA/cm2.
+celda,V,J
+heterounion,0,0.032117
+heterounion,0.1,0.031672
+heterounion,0.2,0.031198
+heterounion,0.3,0.030683
+heterounion,0.4,0.030031
+heterounion,0.5,0.028562
+heterounion,0.6,0.020949
+heterounion,0.7,-0.039374
+heterounion,0.8,-0.70681
+homounion,0,0.055569
+homounion,0.1,0.054937
+homounion,0.2,0.05423
+homounion,0.3,0.053436
+homounion,0.4,0.052535
+homounion,0.5,0.051499
+homounion,0.6,0.050217
+homounion,0.7,0.04622
+homounion,0.8,-0.047448
+homounion,0.9,-3.1281
