@@ -232,3 +232,13 @@ def test_fits_a_laptop_screen(window):
     window.tabs.currentWidget().canvas.draw()
     names = [t.get_window_extent() for t in figure.axes[0].texts if t.get_text()]
     assert len(names) == 3 and all(a.x1 < b.x0 for a, b in zip(names, names[1:])), "los nombres de las capas se enciman"
+
+    window.resize(1000, 560)
+    for i in range(window.tabs.count()):
+        window.tabs.setCurrentIndex(i)
+        spin(20)
+        figure = window.tabs.currentWidget().figure
+        window.tabs.currentWidget().canvas.draw()
+        axis_title = figure.axes[0].xaxis.label.get_window_extent()
+        legends = [*figure.legends, *(a.get_legend() for a in figure.axes if a.get_legend())]
+        assert not any(legend.get_window_extent().overlaps(axis_title) for legend in legends), "la leyenda tapa el título del eje"

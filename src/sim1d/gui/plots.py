@@ -276,7 +276,7 @@ class BandsTab(ProfileTab):
         ax.plot(x, p["EFp"], color=t.holes, ls=dash, lw=1.6, label="EFp")
         ax.plot(x, p["Ev"], color=t.holes, label="Ev")
         ax.set_ylabel("Energía (eV)")
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=4)
+        self.figure.legend(loc="outside lower center", ncol=4)
         self.readable(x, "", [(k, p[k], ".3f") for k in ("Ec", "EFn", "EFp", "Ev")])
 
 
@@ -290,7 +290,7 @@ class CarriersTab(ProfileTab):
         top = max(p["n"].max(), p["p"].max())
         ax.set_ylim(max(min(p["n"].min(), p["p"].min()), top * 1e-22) / 3, top * 5)
         ax.set_ylabel("Densidad (cm⁻³)")
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2)
+        self.figure.legend(loc="outside lower center", ncol=2)
         self.readable(x, "", [("n", p["n"], ".3g"), ("p", p["p"], ".3g")])
 
 
@@ -317,8 +317,8 @@ class CurrentsTab(ProfileTab):
         ax.plot(x, jn, color=t.electrons, label="Electrones, Jn")
         ax.plot(x, jp, color=t.holes, label="Huecos, Jp")
         ax.plot(x, jn + jp, color=t.text, ls=(0, (4, 2.5)), lw=1.6, label="Total")
-        ax.set_ylabel("Densidad de corriente hacia +x (mA/cm²)")
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3)
+        ax.set_ylabel("Corriente hacia +x (mA/cm²)")
+        self.figure.legend(loc="outside lower center", ncol=3)
         self.readable(x, "", [("Jn", jn, ".4g"), ("Jp", jp, ".4g"), ("Total", jn + jp, ".4g")])
 
 
@@ -339,7 +339,7 @@ class RecombinationTab(ProfileTab):
                 drawn.append((name, p[k], ".3g"))
         ax.set_ylim(top * 1e-10, top * 5)
         ax.set_ylabel("Tasa (cm⁻³ s⁻¹)")
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=4)
+        self.figure.legend(loc="outside lower center", ncol=4)
         self.readable(x, "", drawn)
 
 
@@ -353,10 +353,10 @@ class EQETab(PlotTab):
         ax.plot(r.wavelength, r.absorbed, color=t.muted, ls=(0, (5, 3)), label="Luz absorbida")
         ax.plot(r.wavelength, r.eqe, color=t.series[0], label="EQE")
         ax.set_xlabel("Longitud de onda (nm)")
-        ax.set_ylabel("Porcentaje de los fotones incidentes (%)")
+        ax.set_ylabel("Fotones incidentes (%)")
         ax.set_ylim(0, 103)
         ax.set_xlim(r.wavelength[0], r.wavelength[-1])
-        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2)
+        self.figure.legend(loc="outside lower center", ncol=2)
         self.readable(r.wavelength, "λ = {:.0f} nm", [("EQE", r.eqe, ".1f"), ("Absorbida", r.absorbed, ".1f")])
 
     def table(self):
