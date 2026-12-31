@@ -225,14 +225,14 @@ def _emitter(job):
 
 def emisor():
     """Un emisor de silicio cada vez más dopado, con y sin el estrechamiento del gap y la estadística de Fermi-Dirac."""
-    N = np.logspace(18, 21, 13)
+    N = np.logspace(18, 20.5, 11)
     with ProcessPoolExecutor() as pool:
         M = np.array(list(pool.map(_emitter, [(n, full) for full in (False, True) for n in N]))).reshape(2, len(N), 4)
     fig, axes = figure(1, 3, height=5.6)
     for ax, k, letter, title, label in zip(axes, (0, 1, 3), "abc", ("Voltaje", "Corriente", "Eficiencia"), ("$V_{oc}$ (V)", "$J_{sc}$ (mA/cm²)", "$\\eta$ (%)")):
         ax.semilogx(N, M[0, :, k], "s--", ms=3.4, lw=1.1, color=NARANJA, mfc="white", mew=1.1, label="sin las opciones")
         ax.semilogx(N, M[1, :, k], "o-", ms=3.4, lw=1.3, color=MORADO, label="con las opciones")
-        ax.set(xlabel="Dopaje del emisor (cm$^{-3}$)", ylabel=label, xticks=[1e18, 1e19, 1e20, 1e21])
+        ax.set(xlabel="Dopaje del emisor (cm$^{-3}$)", ylabel=label, xticks=[1e18, 1e19, 1e20])
         ax.minorticks_off()
         panel(ax, letter, title)
     axes[1].legend(loc="lower left")

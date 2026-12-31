@@ -75,6 +75,17 @@ inline double log_degeneracy(double eta) {
     double slope;
     return DegeneracyTable::get().value(eta, slope);
 }
+// La inversa: la distancia eta a la que la banda tiene una densidad F(eta) = ratio.
+inline double fermi_level(double ratio) {
+    const double goal = std::log(ratio);  // la de Boltzmann, que nunca se pasa: desde ahí Newton solo sube
+    double eta = goal, slope;
+    for (int i = 0; i < 60; ++i) {
+        const double g = DegeneracyTable::get().value(eta, slope), step = (goal - eta - g) / (1.0 + slope);
+        eta += step;
+        if (std::abs(step) < 1e-12 * (1.0 + std::abs(eta))) break;
+    }
+    return eta;
+}
 template <int N, class S>
 Dual<N, S> log_degeneracy(const Dual<N, S>& eta) {
     double slope;

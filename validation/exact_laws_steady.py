@@ -107,6 +107,17 @@ for N in (1e19, 1e21):
 case("Minoritarios con Nd = 1e+20 cm-3 y Fermi-Dirac", 1e-8, 1e20, "minoritarios")(degenerate)
 
 
+@case("Lo mismo con el gap estrechado: el producto np medido", 1e-8)
+def apparent_narrowing():
+    """El estrechamiento publicado es el que explica np con la estadística de Boltzmann. Con la de Fermi-Dirac,
+    el programa debe corregirlo para llegar al mismo producto."""
+    N = 1e20
+    p = fermi_dirac(Device("barra", [Layer("n", 1.0, Nd=N, **SI, **SI_NARROWING)])).profile()
+    k, x = len(p["x"]) // 2, np.log(N / 1.3e17)
+    Eg = SI["Eg"] - 6.92e-3 * (x + np.sqrt(x * x + 0.5))
+    return SI["Nc"] * SI["Nv"] * np.exp(-Eg / VT), p["n"][k] * p["p"][k]
+
+
 def degenerate_bar():
     """La conductividad sigue siendo q mu N: la difusión de un gas degenerado cumple la relación de Einstein generalizada.
     Dos dopajes distintos en la barra crean un campo interno que la difusión debe compensar."""

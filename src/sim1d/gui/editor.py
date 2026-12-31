@@ -369,7 +369,7 @@ class DevicePanel(QWidget):
         gap.number(L, "varshni_a", "Varshni, a", "eV/K", ch, tip="Eg(T) = Eg(300 K) + a·[300²/(300 + b) − T²/(T + b)]. 0 = el gap no cambia")
         gap.number(L, "varshni_b", "Varshni, b", "K", ch)
         gap.number(L, "bgn_energy", "Estrechamiento, E", "eV", ch,
-                   tip="El dopaje N quita al gap E·[ln(N/N₀) + √(ln²(N/N₀) + ½)]. 0 = no lo cambia")
+                   tip="El dopaje N quita al gap E·[ln(N/N₀) + √(ln²(N/N₀) + ½)]. Es el valor aparente: con Fermi-Dirac se corrige. 0 = no lo cambia")
         gap.number(L, "bgn_density", "Dopaje de referencia, N₀", "cm⁻³", ch)
         silicon = QPushButton("Poner los valores del silicio")
         silicon.clicked.connect(lambda: (L.__dict__.update(SILICON_GAP), ch(), self._refresh_editor()))

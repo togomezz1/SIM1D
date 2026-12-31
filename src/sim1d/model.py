@@ -149,22 +149,31 @@ class Layer:
         changes["defects"] = [replace(d, Nt=_mix(d.Nt, d.Nt_end, y)) for d in self.defects]
         return replace(self, grading=None, **changes)
 
-    def gap_change(self, T: float) -> tuple[float, float]:
-        """Cuánto cambia el gap [eV] respecto a 300 K, y cuánto lo estrecha el dopaje."""
+    def gap_change(self, T: float, fermi_dirac: bool = False) -> tuple[float, float]:
+        """Cuánto cambia el gap [eV] respecto a 300 K, y cuánto lo estrecha el dopaje.
+
+        El estrechamiento que se publica es el aparente: el que explica la densidad de minoritarios medida con la
+        estadística de Boltzmann. La de Fermi-Dirac ya la reduce, y para llegar a la misma densidad el gap tiene que
+        estrecharse más, en lo que el nivel de Fermi sube respecto al de Boltzmann.
+        """
         a, b = self.varshni_a, self.varshni_b
         thermal = a * (300.0**2 / (300.0 + b) - T**2 / (T + b)) if a else 0.0
         doping = abs(self.Nd) + abs(self.Na)
         if not self.bgn_energy or not doping:
             return thermal, 0.0
         x = math.log(doping / self.bgn_density)
-        return thermal, self.bgn_energy * (x + math.sqrt(x * x + 0.5))
+        narrowing = self.bgn_energy * (x + math.sqrt(x * x + 0.5))
+        ratio = max((self.Nd - self.Na) / self.Nc, (self.Na - self.Nd) / self.Nv)
+        if fermi_dirac and ratio > 0:
+            narrowing += KB * 300.0 * (_core.fermi_level(ratio) - math.log(ratio))
+        return thermal, narrowing
 
     def positions(self) -> np.ndarray:
         """Posiciones donde se evalúa una capa graduada: los quiebres del perfil y puntos entre ellos."""
         kinks = np.clip([p[0] for p in self.grading.profile], 0.0, 1.0)
         return np.unique(np.concatenate([[0.0, 1.0], kinks, np.linspace(0.0, 1.0, 101)]))
 
-    def to_core(self, T: float) -> _core.Layer:
+    def to_core(self, T: float, fermi_dirac: bool = False) -> _core.Layer:
         c = _core.Layer()
         c.name = self.name
         c.thickness = self.thickness_um * 1e-4
@@ -172,13 +181,13 @@ class Layer:
                     "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger", "ions"):
             setattr(c, key, getattr(self, key))
         c.ion_diffusion = self.D_ion
-        thermal, narrowing = self.gap_change(T)
+        thermal, narrowing = self.gap_change(T, fermi_dirac)
         change = thermal - narrowing
         c.Eg, c.chi = self.Eg + change, self.chi - 0.5 * change  # repartido por igual entre las dos bandas
         c.defects = [level for d in self.defects for level in d.to_core(self.Eg, T)]
         if self.grading is not None:
             c.at = self.positions()
-            c.samples = [self.at(x).to_core(T) for x in c.at]
+            c.samples = [self.at(x).to_core(T, fermi_dirac) for x in c.at]
             c.kinks = sorted(p[0] for p in self.grading.profile[1:-1])
         return c
 
@@ -292,7 +301,7 @@ class Device:
     def to_core(self, T: float, fermi_dirac: bool = False) -> _core.Device:
         c = _core.Device()
         c.T, c.fermi_dirac = T, fermi_dirac
-        c.layers = [L.to_core(T) for L in self.layers]
+        c.layers = [L.to_core(T, fermi_dirac) for L in self.layers]
         c.interfaces = [f.to_core(min(a.at(1.0).Eg, b.at(0.0).Eg), T)
                         for f, a, b in zip(self.normalized_interfaces(), self.layers, self.layers[1:])]
         c.left, c.right = self.left.to_core(), self.right.to_core()

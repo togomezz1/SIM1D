@@ -1,16 +1,17 @@
 % !TEX root = ../main.tex
 \section{Parámetros, unidades y formato de archivo}\label{sec:parametros}
 
-La columna \emph{Campo} es el nombre en Python y en los archivos. Todos los valores se dan a 300~K.
+La columna \emph{Campo} es el nombre en Python y en los archivos. Todos los valores se dan a 300~K. Lo que aparece como \emph{opcional} está
+apagado por defecto: si no se toca, el cálculo es el mismo que sin esa opción.
 
-\subsection{Capas}
+\subsection{Capas}\label{sec:par_capas}
 
 La tabla~\ref{tab:capa} reúne los parámetros de cada capa, y la tabla~\ref{tab:absorcion}, las maneras de describir su absorción.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Parámetros de una capa.}\label{tab:capa}
-\begin{tabularx}{\linewidth}{@{}P{0.155\linewidth}P{0.10\linewidth}P{0.115\linewidth}P{0.115\linewidth}L@{}}
+\caption{Parámetros de una capa (\code{Layer}).}\label{tab:capa}
+\begin{tabularx}{\linewidth}{@{}P{0.155\linewidth}P{0.10\linewidth}P{0.115\linewidth}P{0.125\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
 \midrule
@@ -28,6 +29,13 @@ La tabla~\ref{tab:capa} reúne los parámetros de cada capa, y la tabla~\ref{tab
 \code{Cn\_auger}, \code{Cp\_auger} & $C_n$, $C_p$ & $\mathrm{cm^6/s}$ & 0 & Coeficientes Auger \\
 \code{absorption} & $\alpha(\lambda)$ & & borde directo & Modelo de absorción (tabla~\ref{tab:absorcion}) \\
 \code{defects} & & & ninguno & Lista de defectos (tabla~\ref{tab:defecto}) \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Opcionales}} \\
+\code{refractive\_index} & $n_r$ & & 3 & Índice de refracción. Solo cuenta con la interferencia, y si el modelo de absorción no trae uno \\
+\code{grading} & & & ninguna & Composición gradual (tabla~\ref{tab:gradual}) \\
+\code{varshni\_a}, \code{varshni\_b} & $a$, $b$ & eV/K, K & 0 (apagado) & Cambio del gap con la temperatura, ecuación~\eqref{eq:varshni} \\
+\code{bgn\_energy}, \code{bgn\_density} & $E_{b}$, $N_0$ & eV, $\cmcub$ & 0 (apagado), 1.3e17 & Estrechamiento del gap por el dopaje, ecuación~\eqref{eq:bgn} \\
+\code{ions}, \code{D\_ion} & $\bar c$, $D_c$ & $\cmcub$, $\mathrm{cm^2/s}$ & 0 (no hay), 1e-12 & Densidad media de iones móviles y su coeficiente de difusión \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -43,34 +51,78 @@ La tabla~\ref{tab:capa} reúne los parámetros de cada capa, y la tabla~\ref{tab
 \code{sqrt} & \code{A} (defecto 1e5), \code{B} (defecto 0) & $\alpha=(A+B/h\nu)\sqrt{h\nu-\Eg}$, y cero por debajo del gap. $A$ va en
 $\mathrm{cm^{-1}\,eV^{-1/2}}$ y $B$ en $\mathrm{cm^{-1}\,eV^{1/2}}$ \\
 \code{silicon} & & Silicio cristalino a 300~K, medido \cite{green1995} \\
-\code{table} & \code{wavelength\_nm}, \code{alpha} & Interpolación lineal de los datos. Más allá de la mayor longitud de onda es cero; antes de la
-menor, constante \\
+\code{material} & \code{name} & Uno de los 18 materiales de la biblioteca, con su índice de refracción medido (apéndice~\ref{ap:materiales}) \\
+\code{table} & \code{wavelength\_nm}, \code{alpha} y, si se conoce, \code{n} & Interpolación lineal de los datos. Más allá de la mayor longitud de onda es
+cero; antes de la menor, constante. \code{n} es el índice de refracción \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{Defectos, contactos y condiciones}
-
-Están en las tablas~\ref{tab:defecto}, \ref{tab:contacto} y~\ref{tab:condiciones}.
+\paragraph{Composición gradual}
+Una capa puede ser una mezcla de dos materiales cuya proporción cambia con la profundidad, como el $\mathrm{Cu(In,Ga)Se_2}$. La composición $y$ va de 0 a 1. Los
+parámetros de la capa son los del material puro con $y=0$; en \code{end} se escriben los que son distintos con $y=1$ (tabla~\ref{tab:gradual}). La
+sección~\ref{sec:gradual} explica cómo se interpolan.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Parámetros de un defecto.}\label{tab:defecto}
+\caption{Composición gradual (\code{Grading}).}\label{tab:gradual}
+\begin{tabularx}{\linewidth}{@{}P{0.13\linewidth}P{0.23\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{profile} & \code{[[0, 0], [1, 1]]} & Puntos (posición, $y$) unidos por rectas. La posición va de 0, el borde izquierdo de la capa, a 1, el derecho \\
+\code{end} & \code{\{\}} & Valores con $y=1$, por ejemplo \code{\{"Eg":~1.68, "chi":~3.97\}}. Vale cualquier parámetro numérico de la capa, salvo el espesor, los del gap
+según $T$ y el dopaje, y los de los iones \\
+\code{bowing} & \code{\{\}} & Curvatura de cada propiedad; por ejemplo, la del gap \\
+\code{absorption} & \code{None} & Absorción del material con $y=1$. Si no se da, es la de la capa, corrida con el gap \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Defectos, interfaces y contactos}\label{sec:par_defectos}
+
+Un defecto (tabla~\ref{tab:defecto}) puede estar dentro de una capa o en una interfaz. La unión entre dos capas y cada contacto pueden, además, dejar pasar
+portadores por túnel (tablas~\ref{tab:interfaz} y~\ref{tab:contacto}).
+
+\begin{table}[!htb]
+\centering\small
+\caption{Parámetros de un defecto (\code{Defect}).}\label{tab:defecto}
 \begin{tabularx}{\linewidth}{@{}P{0.16\linewidth}P{0.09\linewidth}P{0.14\linewidth}P{0.11\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
 \midrule
 \code{type} & & & \code{neutral} & \code{donor}, \code{acceptor} o \code{neutral} \\
-\code{Nt} & $N_t$ & $\cmcub$; $\cmsq$ en una interfaz & 1e14 & Densidad \\
+\code{Nt} & $N_t$ & $\cmcub$; $\cmsq$ en una interfaz & 1e14 & Densidad total \\
 \code{Et} & $E_t$ & eV & 0.6 & Energía sobre la banda de valencia. En una interfaz, sobre la más alta de las dos \\
 \code{sigma\_n}, \code{sigma\_p} & $\sigma_n$, $\sigma_p$ & $\mathrm{cm^2}$ & 1e-15 & Secciones eficaces de captura \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Opcionales}} \\
+\code{distribution} & & & \code{single} & Cómo se reparte en energía: \code{single} (un solo nivel), \code{uniform}, \code{gauss}, \code{cb\_tail} o
+\code{vb\_tail} (sección~\ref{sec:distribuciones}) \\
+\code{width} & $w$ & eV & 0.1 & Energía característica del reparto \\
+\code{Nt\_end} & & $\cmcub$ & igual & Densidad donde $y=1$, en una capa de composición gradual \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{table}[!htb]
 \centering\small
-\caption{Parámetros de un contacto (\code{left} o \code{right}).}\label{tab:contacto}
+\caption{Parámetros de una interfaz (\code{Interface}). Hay una por cada par de capas vecinas.}\label{tab:interfaz}
+\begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.09\linewidth}P{0.10\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{defects} & & & ninguno & Defectos de la interfaz \\
+\code{tunnel} & & & \code{false} & Túnel dentro de una misma banda, a través del pico que hay en la unión o de una capa muy delgada \\
+\code{band\_to\_band} & & & \code{false} & Túnel de la banda de valencia de un lado a la de conducción del otro: la unión túnel de una celda tándem \\
+\code{mass\_n}, \code{mass\_p} & $m_n$, $m_p$ & $m_0$ & 1 & Masas de túnel, en masas del electrón libre \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Parámetros de un contacto (\code{Contact}): \code{left} y \code{right}.}\label{tab:contacto}
 \begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.09\linewidth}P{0.10\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
@@ -78,28 +130,66 @@ Están en las tablas~\ref{tab:defecto}, \ref{tab:contacto} y~\ref{tab:condicione
 \code{flat\_band} & & & \code{true} & La función de trabajo se iguala a la del semiconductor neutro \\
 \code{work\_function} & $\Phi$ & eV & 4.5 & Función de trabajo del metal; solo cuenta sin banda plana \\
 \code{Sn}, \code{Sp} & $S_n$, $S_p$ & cm/s & 1e7 & Velocidades de recombinación superficial \\
+\code{tunnel} & & & \code{false} & Túnel a través de la barrera que hay junto al metal \\
+\code{mass\_n}, \code{mass\_p} & $m_n$, $m_p$ & $m_0$ & 1 & Masas de túnel \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{table}[!htb]
-\centering\small
-\caption{Condiciones de simulación.}\label{tab:condiciones}
-\begin{tabularx}{\linewidth}{@{}P{0.27\linewidth}P{0.085\linewidth}P{0.16\linewidth}L@{}}
+\paragraph{Capas ópticas}
+Por fuera de cada contacto puede haber capas que solo actúan sobre la luz: el vidrio, un antirreflejo, el electrodo transparente o el metal. Van en \code{left\_optics} y
+\code{right\_optics} del dispositivo, ordenadas de izquierda a derecha, y solo cuentan cuando se calcula la interferencia. Cada una (\code{OpticalLayer}) tiene nombre, espesor en
+\um\ (\code{thickness\_um}, defecto 1000) y, o bien un material de la biblioteca (\code{material}), o bien su índice $n_r+\mathrm{i}k$ (\code{n}, defecto 1.5, y \code{k}, defecto 0).
+
+\subsection{Condiciones}\label{sec:par_condiciones}
+
+{\small
+\begin{longtable}{@{}P{0.27\linewidth}P{0.10\linewidth}P{0.15\linewidth}P{0.42\linewidth}@{}}
+\caption{Condiciones de simulación (\code{Conditions}).}\label{tab:condiciones}\\
 \toprule
 \textbf{Campo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
 \midrule
+\endfirsthead
+\toprule
+\textbf{Campo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
 \code{T} & K & 300 & Temperatura \\
 \code{illuminated}, \code{suns} & & \code{true}, 1 & Iluminar con AM1.5G, y cuántos soles \\
 \code{light\_side} & & \code{left} & Cara iluminada: \code{left} o \code{right} \\
-\code{reflectance} & & 0 & Fracción de la luz que se refleja, de 0 a 1 \\
+\code{reflectance} & & 0 & Fracción de la luz que se refleja, de 0 a 1. No cuenta con la interferencia, que la calcula \\
 \code{v\_start}, \code{v\_stop}, \code{v\_step} & V & 0, 0.8, 0.02 & Barrido de voltaje \\
 \code{compute\_dark} & & \code{true} & Calcular también a oscuras \\
 \code{compute\_qe} & & \code{true} & Calcular la EQE \\
 \code{wl\_start}, \code{wl\_stop}, \code{wl\_step} & nm & 300, 1200, 10 & Barrido de longitud de onda \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\midrule
+\multicolumn{4}{@{}l}{\emph{Modelos físicos opcionales}} \\*
+\code{fermi\_dirac} & & \code{false} & Estadística de Fermi-Dirac en vez de la de Boltzmann \\
+\code{interference} & & \code{false} & Calcular la reflexión y la interferencia de la luz \\
+\code{Rs} & $\mathrm{\Omega\,cm^2}$ & 0 & Resistencia en serie \\
+\code{Rsh} & $\mathrm{\Omega\,cm^2}$ & 0 (no hay) & Resistencia en paralelo \\
+\code{ions\_follow} & & \code{true} & En la curva J-V los iones se acomodan a cada voltaje. Con \code{false} se quedan donde estaban en equilibrio \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{Capacitancia}} \\*
+\code{compute\_cv} & & \code{false} & Calcular la capacitancia según el voltaje (C-V) \\
+\code{cv\_start}, \code{cv\_stop}, \code{cv\_step} & V & -1, 0.4, 0.05 & Barrido de voltaje de la C-V \\
+\code{cv\_frequency} & Hz & 1e6 & Frecuencia de la C-V \\
+\code{compute\_cf} & & \code{false} & Calcular la capacitancia según la frecuencia (C-f) \\
+\code{cf\_voltage} & V & 0 & Voltaje de la C-f \\
+\code{cf\_start}, \code{cf\_stop} & Hz & 1e2, 1e7 & Frecuencias, de a 10 por década \\
+\code{capacitance\_light} & & \code{false} & Medirla con la luz encendida \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{En el tiempo}} \\*
+\code{compute\_scan} & & \code{false} & Curva J-V de ida y vuelta, con el voltaje cambiando a una rapidez dada \\
+\code{scan\_rate} & V/s & 0.1 & Rapidez del barrido \\
+\code{scan\_from} & V & 1.2 & Voltaje donde la celda se estabiliza antes de medir. De ahí baja hasta \code{v\_start} y vuelve a subir \\
+\code{compute\_decay} & & \code{false} & Seguir la celda después de apagar la luz \\
+\code{decay\_open} & & \code{true} & A circuito abierto se sigue el voltaje; con \code{false}, la corriente en cortocircuito \\
+\code{decay\_time} & s & 1e-3 & Durante cuánto tiempo \\
+\end{longtable}
+}
 
 \subsection{Formato de archivo}\label{sec:formato}
 
@@ -108,7 +198,7 @@ tablas anteriores. Los que falten toman su valor por defecto; uno desconocido pr
 inadvertido. Este archivo está completo y se puede simular:
 \begin{consola}
 {
-  "sim1d": 1,
+  "sim1d": 2,
   "device": {
     "name": "Celda de silicio sencilla",
     "layers": [
@@ -117,13 +207,14 @@ inadvertido. Este archivo está completo y se puede simular:
       {"name": "Base", "thickness_um": 200, "Na": 1e16,
        "tau_n": 5e-5, "tau_p": 5e-5, "absorption": {"model": "silicon"}}
     ],
-    "interfaces": [[]],
+    "interfaces": [{"defects": []}],
     "left": {"flat_band": true, "Sn": 1e4, "Sp": 1e4},
     "right": {"flat_band": true}
   },
   "conditions": {"reflectance": 0.05, "v_stop": 0.75, "v_step": 0.01}
 }
 \end{consola}
+Los archivos de SIM1D~0.1, que dicen \code{"sim1d":~1} y describen cada interfaz solo con su lista de defectos, se siguen leyendo y dan los mismos resultados.
 
 \subsection{Errores frecuentes al llenar los parámetros}\label{sec:errores}
 
@@ -132,12 +223,18 @@ inadvertido. Este archivo está completo y se puede simular:
 \item \textbf{Densidades en $\mathrm{m^{-3}}$.} Los artículos de cálculo de primeros principios suelen usar el SI. Se dividen por $10^{6}$.
 \item \textbf{Energía del defecto.} Aquí se mide desde la banda de valencia. Un nivel «0.3~eV por debajo de la banda de conducción» se escribe
 como $\Eg-0.3$.
+\item \textbf{Densidad de un defecto repartido en energía.} Es la total, en $\cmcub$, no la del pico, en $\mathrm{cm^{-3}\,eV^{-1}}$. La tabla~\ref{tab:distribuciones} da la
+relación entre las dos.
 \item \textbf{Capas que absorben sin querer.} El modelo por defecto es \menu{Borde directo}: una capa de contacto con gap menor que 4~eV absorbe
 parte del ultravioleta y del azul. Para que no lo haga, elija \menu{Transparente}.
+\item \textbf{Interferencia sin las capas de afuera.} La luz llega desde el aire y también hay aire detrás. Sin el vidrio, el antirreflejo o el metal, una celda refleja mucho más de la
+cuenta y deja escapar luz por detrás.
 \item \textbf{Defectos y tiempos de vida a la vez.} Se suman. Si la tabla de un artículo da los dos, casi siempre describen lo mismo y hay que
 usar uno solo.
 \item \textbf{Función de trabajo.} Va medida desde el vacío, como la afinidad. Para un contacto óhmico con una capa tipo~p debe estar cerca de $\chi+\Eg$; con una
 tipo~n, cerca de $\chi$.
 \item \textbf{Los dos contactos iguales.} El lado p de la celda es el del contacto con mayor función de trabajo. Si las dos son iguales no hay campo
 interno que separe los portadores.
+\item \textbf{Una escalera de capas en vez de una capa gradual.} Cada interfaz con escalón de bandas frena un poco la corriente. Si el material cambia poco a poco, use la composición
+gradual.
 \end{itemize}

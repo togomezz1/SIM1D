@@ -4,6 +4,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include "sim1d/fermi.hpp"
 #include "sim1d/solver.hpp"
 
 namespace py = pybind11;
@@ -14,6 +15,9 @@ static py::array_t<double> arr(const std::vector<double>& v) { return py::array_
 PYBIND11_MODULE(_core, m) {
     m.doc() = "Núcleo numérico de SIM1D";
     using nogil = py::call_guard<py::gil_scoped_release>;
+
+    // Nivel de Fermi respecto a la banda [kT] que da una densidad de `ratio` veces la efectiva de estados.
+    m.def("fermi_level", &fermi_level, py::arg("ratio"));
 
     py::enum_<Charge>(m, "Charge")
         .value("donor", Charge::Donor)
