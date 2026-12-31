@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal
-from PySide6.QtGui import QAction, QCloseEvent, QKeySequence
+from PySide6.QtCore import QLibraryInfo, QObject, Qt, QThread, QTimer, QTranslator, Signal
+from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QMessageBox, QProgressBar, QPushButton, QSizePolicy, QSlider, QSplitter, QTabWidget,
                                QToolBar, QToolButton, QVBoxLayout, QWidget)
@@ -416,12 +416,25 @@ class MainWindow(QMainWindow):
         self._redraw()
 
 
-def main() -> int:
+def start() -> tuple[QApplication, MainWindow]:
+    """Abre la ventana, sin quedarse esperando a que se cierre."""
+    if sys.platform == "win32":  # para que la barra de tareas muestre el icono de SIM1D y no el de Python
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("SIM1D")
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("SIM1D")
     app.setApplicationVersion(__version__)
+    app.setWindowIcon(QIcon(str(Path(__file__).parent / "icons" / "sim1d.svg")))
+    spanish = QTranslator(app)  # los textos que pone Qt: copiar, pegar, abrir, cancelar...
+    if spanish.load("qtbase_es", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(spanish)
     theme.apply(app, theme.current())
     window = MainWindow()
     app.styleHints().colorSchemeChanged.connect(lambda _: window.retheme())
     window.show()
+    return app, window
+
+
+def main() -> int:
+    app, _window = start()
     return app.exec()

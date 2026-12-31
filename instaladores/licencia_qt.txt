@@ -1,0 +1,10 @@
+Las ventanas usan Qt y PySide6, versión {version}, sin modificar, bajo la licencia LGPL 3.0 (GNU Lesser General Public License).
+Su texto y el de la GPL 3.0, a la que hace referencia, están al final de este archivo.
+
+Código fuente:
+  Qt       https://download.qt.io/official_releases/qt/
+  PySide6  https://download.qt.io/official_releases/QtForPython/pyside6/
+Licencias de lo que Qt incluye a su vez: https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+Las bibliotecas de Qt son archivos separados dentro de la carpeta del programa y se pueden reemplazar por otra versión compatible.
+SIM1D no limita la ingeniería inversa necesaria para depurar esos cambios.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 824 824">
+  <!-- Bandas de una unión p-n bajo el sol -->
+  <rect width="824" height="824" rx="185" fill="#17233a"/>
+  <circle cx="606" cy="218" r="88" fill="#ffc83d"/>
+  <g fill="none" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M112 258H244C396 258 428 450 580 450H712" stroke="#4a9bf5"/>
+    <path d="M112 478H244C396 478 428 670 580 670H712" stroke="#f47230"/>
+  </g>
+</svg>

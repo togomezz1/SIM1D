@@ -1,0 +1,158 @@
+# Arma los instaladores, los instala en cada sistema y prueba lo instalado.
+# Al subir una etiqueta (v0.1.0) deja además la publicación preparada en borrador, para revisarla antes de hacerla pública.
+name: Instaladores
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  programa:
+    name: ${{ matrix.archivo }}
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sistema: windows-latest, archivo: SIM1D-Windows.exe }
+          - { sistema: macos-15, archivo: SIM1D-macOS-AppleSilicon.dmg }
+          - { sistema: macos-15-intel, archivo: SIM1D-macOS-Intel.dmg }
+          - { sistema: ubuntu-22.04, archivo: SIM1D-Linux.tar.xz } # el más antiguo: lo compilado aquí sirve en los más nuevos
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Bibliotecas de ventanas que van dentro del programa
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libegl1 libgl1 libdbus-1-3 libfontconfig1 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0
+      - name: Armar el programa
+        run: |
+          python -m pip install . pybind11 pyinstaller
+          pyinstaller --noconfirm --log-level WARN instaladores/sim1d.spec
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "15.0"
+      - name: Hacer el instalador y usarlo (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          iscc /Q "/DVersion=$(python -c "import sim1d; print(sim1d.__version__)")" instaladores\sim1d.iss
+          Start-Process dist\SIM1D-Windows.exe -ArgumentList /VERYSILENT -Wait
+          "PROGRAMA=$env:LOCALAPPDATA\Programs\SIM1D\SIM1D.exe" >> $env:GITHUB_ENV
+      - name: Hacer la imagen de disco y usarla (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir disco
+          mv dist/SIM1D.app disco
+          ln -s /Applications disco/Aplicaciones
+          for intento in 1 2 3; do # a veces el disco queda ocupado un momento
+            hdiutil create -volname SIM1D -srcfolder disco -format ULMO -ov "dist/${{ matrix.archivo }}" && break
+            sleep 10
+          done
+          hdiutil attach "dist/${{ matrix.archivo }}" -mountpoint /tmp/SIM1D
+          cp -R /tmp/SIM1D/SIM1D.app /Applications
+          codesign --verify --deep --strict /Applications/SIM1D.app
+          echo "PROGRAMA=/Applications/SIM1D.app/Contents/MacOS/SIM1D" >> "$GITHUB_ENV"
+      - name: Hacer el archivo y usarlo (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cp instaladores/instalar.sh dist/SIM1D
+          tar -C dist -cf - SIM1D | xz -9 -T0 > "dist/${{ matrix.archivo }}"
+          tar -C /tmp -xf "dist/${{ matrix.archivo }}"
+          sh /tmp/SIM1D/instalar.sh
+          echo "PROGRAMA=$HOME/.local/share/SIM1D/SIM1D" >> "$GITHUB_ENV"
+      - name: Probar lo instalado
+        shell: python
+        run: |
+          import os, subprocess, sys, time
+          from pathlib import Path
+          programa = [*(["xvfb-run", "-a"] if sys.platform == "linux" else []), os.environ["PROGRAMA"]]
+          prueba = subprocess.run([*programa, "--comprobar", "prueba"], timeout=600)
+          print(Path("prueba/resultado.txt").read_text(encoding="utf-8"))
+          ventana = subprocess.Popen(programa)
+          time.sleep(15)
+          abierta = ventana.poll() is None
+          ventana.terminate()
+          sys.exit(prueba.returncode or (0 if abierta else "La ventana se cerró sola"))
+      - name: Desinstalar (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\SIM1D\unins000.exe" -ArgumentList /VERYSILENT -Wait
+          if (Test-Path "$env:LOCALAPPDATA\Programs\SIM1D") { throw "Quedaron archivos de SIM1D" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.archivo }}
+          path: dist/${{ matrix.archivo }}
+          compression-level: 0
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: prueba-${{ matrix.sistema }}
+          path: prueba
+
+  linux:
+    name: ${{ matrix.imagen }}
+    needs: programa
+    runs-on: ubuntu-latest
+    container: ${{ matrix.imagen }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        imagen: ["ubuntu:22.04", "ubuntu:26.04", "debian:stable", "fedora:latest"]
+    steps:
+      - name: Lo que un Linux con escritorio ya trae
+        run: |
+          if command -v dnf; then dnf install -y tar xz xorg-x11-server-Xvfb xauth weston mesa-libGL mesa-libEGL fontconfig dejavu-sans-fonts libxkbcommon-x11
+          else apt-get update && apt-get install -y xz-utils xvfb xauth weston libgl1 libegl1 libfontconfig1 fonts-dejavu-core libxkbcommon-x11-0 libdbus-1-3; fi
+      - uses: actions/download-artifact@v8
+        with:
+          name: SIM1D-Linux.tar.xz
+      - name: Instalar y probar
+        run: |
+          tar -xf SIM1D-Linux.tar.xz
+          sh SIM1D/instalar.sh
+          xvfb-run -a ~/.local/share/SIM1D/SIM1D --comprobar prueba || (cat prueba/resultado.txt; exit 1)
+          cat prueba/resultado.txt
+      - name: Repetir en Wayland, el escritorio de los Linux recientes
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d) WAYLAND_DISPLAY=wayland-9 QT_QPA_PLATFORM=wayland
+          weston --backend=headless-backend.so --socket=wayland-9 &
+          sleep 5
+          ~/.local/share/SIM1D/SIM1D --comprobar wayland || (cat wayland/resultado.txt; exit 1)
+          cat wayland/resultado.txt
+      - name: Desinstalar
+        run: |
+          sh ~/.local/share/SIM1D/instalar.sh --quitar
+          test ! -e ~/.local/share/SIM1D
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: prueba-linux-${{ strategy.job-index }}
+          path: |
+            prueba/ventana.png
+            wayland/ventana.png
+
+  borrador:
+    name: Preparar la publicación
+    needs: [programa, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "SIM1D-*"
+          path: archivos
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" archivos/* --repo "$GITHUB_REPOSITORY" --draft --title "SIM1D ${GITHUB_REF_NAME#v}" --notes "Falta escribir las notas."
+        env:
+          GH_TOKEN: ${{ github.token }}
