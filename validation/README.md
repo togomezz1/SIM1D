@@ -15,6 +15,7 @@ usan el mismo núcleo y dan los mismos Voc, Jsc y FF.
 | [Sesame](https://github.com/usnistgov/sesame) (NIST) | 2 heterouniones | 0.3 % en corriente, 1 mV en Voc |
 | [IonMonger](https://github.com/PerovskiteSCModelling/IonMonger), iones móviles | Una curva de ida y vuelta | 0.013 mA/cm² y 0.04 mV en Voc |
 | [tmm](https://pypi.org/project/tmm/), interferencia | 120 pilas de capas al azar | 2·10⁻⁷ de la luz |
+| Dos dimensiones (en desarrollo) | El núcleo 1D con 8 dispositivos, 9 casos exactos y un borde de grano de COMSOL | 7·10⁻¹² frente al 1D, 0.3 % en los casos exactos, 0.7 % frente a COMSOL |
 | [Tesis de Gloeckler](https://mountainscholar.org/bitstreams/5c444f91-5471-4e22-bcc7-d8928d77ffbe/download), CIGS gradual | 7 celdas | 0.2 puntos en eficiencia |
 
 ## 1. Fórmulas exactas
@@ -289,6 +290,29 @@ COMSOL, Sentaurus, Lumerical, nextnano y Setfos son marcas de sus dueños, que n
 - **Memoria:** ningún error con los detectores de Clang (AddressSanitizer y UndefinedBehaviorSanitizer).
 - **Sistemas:** GitHub instala SIM1D, corre las 278 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
   ([resultados](https://github.com/togomezz1/SIM1D/actions)).
+
+## 8. Dos dimensiones
+
+`python validation/two_dimensions.py`
+
+- **Igual que en 1D.** Si nada cambia a lo ancho, el cálculo en dos dimensiones debe dar lo mismo que el núcleo 1D. En seis ejemplos y dos pilas de 15 y 30 capas,
+  entre 1 mV y 0.6 V, la corriente a oscuras difiere en 7·10⁻¹² o menos, en términos relativos, y la corriente con luz en 2·10⁻¹³ o menos.
+- **Casos exactos.** La última columna es para la malla que usa la prueba.
+
+| Ley | Con qué se compara | Mayor diferencia |
+|---|---|---|
+| Lámina con contactos parciales | Resistencia por transformación conforme, con los contactos en la misma cara o en caras opuestas | 0.22 % |
+| Recombinación en un borde de grano | Difusión hacia un plano que recombina, 10³ y 10⁶ cm/s | 0.05 % |
+| Recombinación en una cara sin metal | Difusión hacia una superficie, 10³ y 10⁵ cm/s | 0.011 % |
+| Borde de grano cargado | Carga y barrera con Poisson-Boltzmann, 10¹¹ y 10¹² cm⁻² | 0.32 % |
+| Reciprocidad de Donolato | Dedo, borde de grano cargado y cara que recombina, a la vez | 0.0001 % |
+
+- **Malla.** Al dividir todos los pasos por dos, el error de la lámina baja de 0.52 a 0.22 y a 0.10 %. En una celda de silicio con dedos cada 2 mm, dividir por dos los pasos de
+  la profundidad, los de lo ancho o los dos cambia la corriente 0.004 % o menos a 0 y 0.55 V, y 0.12 % a 0.65 V, casi en circuito abierto.
+- **Corriente a lo largo de una capa.** En esa celda, el voltaje que se pierde en el emisor es 20.3 mV. La fórmula usual, ρJL²/3, da 20.8 mV: supone que toda la corriente
+  viaja por el emisor.
+- **Borde de grano publicado.** Es la prueba TEST4 de [Sesame](https://github.com/usnistgov/sesame), que trae la corriente calculada con COMSOL: una unión n-p de 3 x 3 µm con un
+  borde de grano cargado. SIM1D difiere 0.3 % entre 0 y 0.6 V, 0.5 % a 0.7 V y 0.7 % a 0.8 V. Sesame se exige 1 %.
 
 ## Errores que encontró esta validación
 

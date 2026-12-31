@@ -134,6 +134,25 @@ for espesor in (0.2, 0.4, 0.6, 0.8):
     print(f"{espesor} µm: {m.Voc:.3f} V, {m.Jsc:.2f} mA/cm2, eficiencia {m.eta:.2f} %")
 ```
 
+### En dos dimensiones (en desarrollo)
+
+Desde Python también se puede resolver la profundidad junto con una dirección lateral. Sirve para lo que no cabe en una dimensión: contactos que cubren
+solo una parte de la cara, bordes de grano y corriente a lo largo de las capas. Basta con agregarle `lateral` a un dispositivo:
+
+```python
+from sim1d import Lateral, Span, Surface, load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+# Media rejilla: 50 µm de metal en 1000 µm de ancho. Los dos lados son espejos. Donde no hay metal, la cara recombina.
+celda.lateral = Lateral(width_um=1000, left=[Span(0, 50)], left_surface=Surface(Sn=1e4, Sp=1e4))
+m = run(celda, condiciones).metrics
+print(f"{m.Voc:.3f} V, {m.Jsc:.2f} mA/cm2, eficiencia {m.eta:.2f} %")  # 0.651 V, 34.68 mA/cm2, eficiencia 18.18 %
+```
+
+Un borde de grano se agrega con `grains=[Grain(at_um=..., from_um=..., to_um=..., defects=[...])]`. Este ejemplo calcula 76 voltajes en 13 790 puntos y
+tarda cerca de un minuto en un Apple M2. Todavía no están en dos dimensiones: la ventana, la eficiencia cuántica, el túnel, los iones móviles, las curvas C-V
+y C-f y los cálculos en el tiempo. Si un dispositivo pide algo de esto, SIM1D lo avisa.
+
 ## Validación
 
 SIM1D se comparó con 99 casos de solución exacta, con una segunda solución independiente de las mismas ecuaciones y con diez artículos. También con otros

@@ -14,7 +14,7 @@ from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLineEdit, QMessageBox, QPushButton
 
-from sim1d import Conditions, Device, Layer, Level, load
+from sim1d import Conditions, Device, Lateral, Layer, Level, load, save
 from sim1d.gui import app as gui
 from sim1d.gui import theme
 from sim1d.gui.widgets import DefectTable, NumberEdit, fmt
@@ -194,6 +194,15 @@ def test_problems_are_reported_in_the_window(window):
     window.simulate()
     assert window._worker is None
     assert "el gap debe ser mayor que cero" in window._notice.text() and window._notice.isVisibleTo(window)
+
+
+def test_a_2d_file_is_not_opened(window, monkeypatch, tmp_path):
+    # La ventana no muestra la dirección lateral: abrirlo sin avisar sería simular otra cosa.
+    messages, before = [], window.panel.device
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: messages.append(a[2]))
+    save(tmp_path / "d.json", Device(layers=[Layer()], lateral=Lateral(1.0)), Conditions())
+    window.open_path(tmp_path / "d.json")
+    assert "una sola dimensión" in messages[0] and window.panel.device is before
 
 
 def test_save_and_export(window, monkeypatch, tmp_path):
