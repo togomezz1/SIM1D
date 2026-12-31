@@ -50,20 +50,6 @@ class Result:
     warnings: list[str] = field(default_factory=list)
 
 
-def make_illumination(device: Device, cond: Conditions, wl: np.ndarray, flux: np.ndarray) -> _core.Illumination:
-    light = _core.Illumination()
-    light.flux = flux
-    light.alpha = [optics.alpha_for(L.absorption, wl, L.Eg) for L in device.layers]
-    light.reflectance = np.full(len(wl), cond.reflectance)
-    light.from_left = cond.light_side == "left"
-    return light
-
-
-def solar_illumination(device: Device, cond: Conditions) -> _core.Illumination:
-    wl = np.arange(280.0, 2001.0, 2.0)
-    return make_illumination(device, cond, wl, optics.photon_flux(wl, cond.suns))
-
-
 def measure(solver: _core.Solver, V: np.ndarray, J: np.ndarray, suns: float) -> Metrics | None:
     """Voc, Jsc, FF y eficiencia de la celda iluminada. None si el barrido no cruza Voc.
 
@@ -146,7 +132,7 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
             raise Cancelled
 
     tick("Equilibrio")
-    solver = _core.Solver(device.to_core(cond.T))
+    solver = _core.Solver(device.to_core(cond.T, cond.fermi_dirac))
     solver.solve_equilibrium()
     res = Result(device, cond, V, None, None, None, {}, solver.profile(), solver.built_in_voltage)
 
@@ -158,7 +144,7 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
     if light_on or cond.compute_qe:
         solver.solve_equilibrium()
         if light_on:
-            solver.set_illumination(solar_illumination(device, cond))
+            solver.set_generation(optics.solar_generation(device, cond, solver))
             res.J_generated = 1e3 * solver.photogenerated_current()
             try:
                 solver.solve(0.0)
@@ -168,11 +154,10 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         if cond.compute_qe:
             tick("Eficiencia cuántica")
             wl = np.arange(cond.wl_start, cond.wl_stop + 0.5 * cond.wl_step, cond.wl_step)
-            probe = make_illumination(device, cond, wl, np.ones_like(wl))
+            absorbed = optics.absorbed_fraction(device, cond, solver, wl)
             res.wavelength = wl
-            res.eqe = 100 * solver.quantum_efficiency(probe)
-            depth = sum(np.array(a) * L.thickness_um * 1e-4 for a, L in zip(probe.alpha, device.layers))
-            res.absorbed = 100 * (1 - cond.reflectance) * -np.expm1(-depth)
+            res.eqe = 100 * solver.quantum_efficiency(absorbed.ravel())
+            res.absorbed = 100 * absorbed.sum(axis=1)
     if light_on:
         res.J_light, warn = _sweep(solver, V, tick, "Con luz", True, res.profiles)
         if warn:

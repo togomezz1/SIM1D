@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from light import Light
 from sim1d import Contact, Defect, Device, Layer, _core, optics
 
 KB, Q, EPS0 = 8.617333262e-5, optics.Q, 8.8541878128e-14
@@ -31,7 +32,7 @@ def solver(dev, T=300.0, light=None):
     s = _core.Solver(dev.to_core(T))
     s.solve_equilibrium()
     if light is not None:
-        s.set_illumination(light)
+        light.shine(s)
     return s
 
 
@@ -39,11 +40,9 @@ def integral(y, x):
     return float(np.sum(0.5 * (y[1:] + y[:-1]) * np.diff(x)))
 
 
-def beam(dev, flux, alpha):
+def beam(flux, alpha):
     """Luz monocromática desde la izquierda; `alpha` da la absorción de cada capa."""
-    g = _core.Illumination()
-    g.flux, g.alpha = [flux], [[a] for a in alpha]
-    return g
+    return Light([flux], [[a] for a in alpha])
 
 
 # ------------------------------------------------------------------ transporte
@@ -178,7 +177,7 @@ def radiative_voc(T, G):
     vt, ni2 = KB * T, 1e38 * (T / 300) ** 3 * np.exp(-Eg / (KB * T))
     voc = vt * np.log1p(G / (B * ni2))
     dev = ideal_cell(Eg, B)
-    return voc, find_voc(solver(dev, T, beam(dev, G * d / 1e-9, [1e-9 / d])), voc)
+    return voc, find_voc(solver(dev, T, beam(G * d / 1e-9, [1e-9 / d])), voc)
 
 
 for T, G in ((250.0, 1e21), (300.0, 1e17), (300.0, 1e19), (300.0, 1e21), (350.0, 1e21), (400.0, 1e21)):
@@ -202,9 +201,7 @@ def shockley_queisser(edge_nm, which):
 
     d = 1e-4
     dev = ideal_cell(Eg, j0 / (Q * d * 1e38 * np.exp(-Eg / VT)))
-    g = _core.Illumination()
-    g.flux, g.alpha = flux, [np.where(wl < edge_nm, 1e6, 0.0)]
-    s = solver(dev, light=g)
+    s = solver(dev, light=Light(flux, [np.where(wl < edge_nm, 1e6, 0.0)]))
     v = find_voc(s, voc)
     s.solve(0.0)
     j = -s.current()
@@ -231,7 +228,7 @@ def hovel_qe(alpha):
     dev = Device("celda", [Layer("p", 0.5, Na=Na, tau_n=tn, tau_p=tn, **SI), Layer("n", 40.0, Nd=Nd, tau_n=tp, tau_p=tp, **SI)], [[]],
                  Contact(True, 0.0, Sf, 1e7), Contact(True, 0.0, 1e7, Sb))
     s = solver(dev)
-    sim = s.quantum_efficiency(beam(dev, 1.0, [alpha, alpha]))[0]
+    sim = beam(1.0, [alpha, alpha]).quantum_efficiency(s)[0]
     vbi = VT * np.log(Na * Nd / NI2)
     W = np.sqrt(2 * eps / Q * (vbi - 2 * VT) * (1 / Na + 1 / Nd))
     xp, xn = W * Nd / (Na + Nd), W * Na / (Na + Nd)
@@ -259,7 +256,7 @@ def reciprocity(dev, layer, alpha):
     """
     s = solver(dev)
     a = [alpha if k == layer else 0.0 for k in range(len(dev.layers))]
-    sim = s.quantum_efficiency(beam(dev, 1.0, a))[0]
+    sim = beam(1.0, a).quantum_efficiency(s)[0]
     V = 1e-6
     s.solve(V)
     p = s.profile()

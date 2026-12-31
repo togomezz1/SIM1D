@@ -17,8 +17,9 @@ from pathlib import Path
 import numpy as np
 
 import scaps_files as sf
+from light import Light
 from scaps_run import performance, solver, with_scaps_kt
-from sim1d import Contact, Device, Layer, _core
+from sim1d import Contact, Device, Layer
 from sim1d.optics import Q
 
 FAMILIES = {"Capas de transporte": ("Pin-nip Configuration", "TLtest{}.iv"), "Defectos en volumen": ("Traps Configuration", "traptest{}.iv"),
@@ -38,10 +39,7 @@ def single_layer(d, Eg, mu_n, mu_p, B, left, right):
 def uniform(device, photons):
     """Generación uniforme en la capa activa: absorción tan débil que no decae con la profundidad."""
     k = [L.name for L in device.layers].index("AL")
-    g = _core.Illumination()
-    g.flux = [photons / 1e-9]
-    g.alpha = [[1e-9 / (L.thickness_um * 1e-4) if i == k else 0.0] for i, L in enumerate(device.layers)]
-    return g
+    return Light([photons / 1e-9], [[1e-9 / (L.thickness_um * 1e-4) if i == k else 0.0] for i, L in enumerate(device.layers)])
 
 
 def cells(root):

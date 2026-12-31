@@ -25,7 +25,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
-from scaps_run import conditions, illumination, performance, solver
+from light import Light
+from scaps_run import conditions, performance, solver
 from sim1d import Contact, Defect, Device, Layer, optics
 
 SOURCES = {
@@ -272,7 +273,7 @@ def simulate(c, spectrum=None):
     """Voc [V], Jsc [mA/cm2], FF [%], eficiencia [%]."""
     device, T, wl, flux = conditions(c.device, spectrum)
     alpha = [optics.alpha_for(L.absorption, wl, L.Eg) for L in device.layers]
-    return performance(solver(device, T, illumination(flux, alpha)), c.Rs, 1 / c.Rsh if c.Rsh else 0.0)
+    return performance(solver(device, T, Light(flux, alpha)), c.Rs, 1 / c.Rsh if c.Rsh else 0.0)
 
 
 def _job(args):

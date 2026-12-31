@@ -6,6 +6,7 @@ import copy
 
 import numpy as np
 
+from light import Light
 from scaps_files import KT300, read_spectrum
 from sim1d import Device, _core, optics
 
@@ -41,19 +42,11 @@ def conditions(device: Device, spectrum=None, T: float = 300.0):
     return (*with_scaps_kt(device, T), *read_spectrum(spectrum))
 
 
-def illumination(flux, alpha, transmission=1.0, light_side="left") -> _core.Illumination:
-    g = _core.Illumination()
-    g.flux, g.alpha = flux, alpha
-    g.reflectance = np.full(len(flux), 1.0 - transmission)
-    g.from_left = light_side == "left"
-    return g
-
-
-def solver(device: Device, T: float, light: _core.Illumination | None = None) -> _core.Solver:
+def solver(device: Device, T: float, light: Light | None = None) -> _core.Solver:
     s = _core.Solver(device.to_core(T))
     s.solve_equilibrium()
     if light is not None:
-        s.set_illumination(light)
+        light.shine(s)
     return s
 
 

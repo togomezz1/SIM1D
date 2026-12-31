@@ -32,17 +32,29 @@ struct Layer {
     double tau_n = 0.0, tau_p = 0.0;  // tiempos de vida SRH a mitad de gap; <= 0 los apaga
     double B_rad = 0.0;               // recombinación radiativa [cm^3/s]
     double Cn_auger = 0.0, Cp_auger = 0.0;  // Auger [cm^6/s]
+    double ions = 0.0;                // iones móviles positivos, densidad media [cm^-3]
+    double ion_diffusion = 0.0;       // [cm^2/s]
     std::vector<Defect> defects;
+
+    // Composición gradual: la capa en varias posiciones, de 0 (izquierda) a 1 (derecha).
+    // Entre ellas se interpola. Vacío: la capa es uniforme y vale lo de arriba.
+    std::vector<double> at;
+    std::vector<Layer> samples;
 };
 
 struct Interface {
     std::vector<Defect> defects;
+    bool tunnel = false;                // túnel a través del pico de una banda
+    bool band_to_band = false;          // túnel entre la banda de valencia de un lado y la de conducción del otro
+    double mass_n = 1.0, mass_p = 1.0;  // masas efectivas de túnel, en masas del electrón
 };
 
 struct Contact {
     bool flat_band = true;       // true: la función de trabajo iguala la del semiconductor neutro
     double work_function = 0.0;  // [eV], solo si flat_band = false
     double Sn = 1e7, Sp = 1e7;   // velocidades de recombinación superficial [cm/s]
+    bool tunnel = false;         // túnel entre el metal y las bandas
+    double mass_n = 1.0, mass_p = 1.0;
 };
 
 // Valores elegidos comparando con mallas mucho más finas en 57 dispositivos aleatorios: el 95 %
@@ -56,6 +68,7 @@ struct MeshOptions {
 
 struct Device {
     double T = 300.0;
+    bool fermi_dirac = false;           // false: estadística de Boltzmann
     std::vector<Layer> layers;          // de izquierda a derecha
     std::vector<Interface> interfaces;  // interfaces[k] está entre la capa k y la k+1
     Contact left, right;

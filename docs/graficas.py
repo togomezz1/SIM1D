@@ -28,7 +28,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "validation"))
 
 from sim1d import Defect, _core, load_example, optics, run  # noqa: E402
-from sim1d.simulation import make_illumination, solar_illumination  # noqa: E402
 
 OUT = HERE / "latex" / "figuras"
 Q, KB, EPS0 = optics.Q, 8.617333262e-5, 8.8541878128e-14
@@ -78,7 +77,7 @@ def solver(device, conditions, light=True, mesh=None):
     s = _core.Solver(core)
     s.solve_equilibrium()
     if light:
-        s.set_illumination(solar_illumination(device, conditions))
+        s.set_generation(optics.solar_generation(device, conditions, s))
     return s
 
 
@@ -176,7 +175,7 @@ def bandas_perovskita():
     fig, axes = figure(1, 2, height=6.6, sharey=True)
     for ax, letter, title, V in ((axes[0], "a", "Equilibrio: 0 V, a oscuras", None), (axes[1], "b", f"Máxima potencia: {m.Vmp:.2f} V, con luz", m.Vmp)):
         if V is not None:
-            s.set_illumination(solar_illumination(device, cond))
+            s.set_generation(optics.solar_generation(device, cond, s))
             s.solve(V)
         p = s.profile()
         X, _, edges = expand(p["x"] * 1e4, device.layers)
@@ -665,7 +664,7 @@ def _sclc_voltage(ratio, n=8000):
 def val_scaps_curvas():
     import scaps_files as sf
     from scaps_hamrouni import DATA, RS, RSH, load as load_cell, prepare
-    from scaps_run import illumination
+    from light import Light
     colors = {"S0": MORADO, "S1": NARANJA, "S2": TURQUESA, "S3": AMBAR}
     window = {"S0": "ZrO$_2$ puro", "S1": "ZrO$_2$ con F", "S2": "ZrO$_2$ con Ti", "S3": "ZrO$_2$ con F y Ti"}
     fig, (a, b) = figure(1, 2, height=7.0)
@@ -685,7 +684,7 @@ def val_scaps_curvas():
         fine = np.arange(300.0, 851.0, 2.0)
         s.solve(0.0)
         alpha = [sf.alpha_from_file(DATA / "absorption" / f, fine) for f in cell.absorption_files]
-        b.plot(fine, 100 * np.array(s.quantum_efficiency(illumination(np.ones(len(fine)), alpha, cell.transmission, cell.light_side))), color=color)
+        b.plot(fine, 100 * Light(None, alpha, cell.transmission, cell.light_side == "left").quantum_efficiency(s), color=color)
         b.plot(wl, eqe, "o", ms=4.2, mfc="white", mec=color, mew=1.2)
     a.plot([], [], "o", ms=4.2, mfc="white", mec=GRIS, mew=1.2, label="puntos: SCAPS-1D")
     a.plot([], [], color=GRIS, label="líneas: SIM1D")

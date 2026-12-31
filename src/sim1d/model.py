@@ -3,35 +3,98 @@
 Es la única fuente de verdad: la interfaz gráfica edita estos objetos y los
 archivos .json son su copia literal. Las unidades son las usuales en
 semiconductores (cm, eV, cm^-3, cm^2/Vs), salvo el espesor, que va en micras.
+
+Todo lo opcional (composición gradual, iones, túnel...) está apagado por defecto.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field, fields
+import math
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
+
+import numpy as np
 
 from . import _core
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # la 1, de SIM1D 0.1, también se lee
 EXAMPLES = Path(__file__).resolve().parent / "examples"
+KB = 8.617333262e-5  # constante de Boltzmann [eV/K]
 
 
 @dataclass
 class Defect:
-    """Defecto de un nivel. Nt en cm^-3 dentro de una capa, en cm^-2 en una interfaz."""
+    """Defecto. Nt en cm^-3 dentro de una capa, en cm^-2 en una interfaz.
+
+    Con `distribution` distinta de "single" sus niveles se reparten en energía, con las
+    definiciones de SCAPS-1D: `width` es la energía característica y Nt, la densidad total.
+    """
 
     type: str = "neutral"  # "donor", "neutral" o "acceptor"
     Nt: float = 1e14
     Et: float = 0.6        # sobre la banda de valencia [eV]
     sigma_n: float = 1e-15
     sigma_p: float = 1e-15
+    distribution: str = "single"  # "single", "uniform", "gauss", "cb_tail" o "vb_tail"
+    width: float = 0.1            # energía característica [eV]
+    Nt_end: float | None = None   # densidad en y = 1, en una capa de composición gradual
 
-    def to_core(self) -> _core.Defect:
-        d = _core.Defect()
-        d.type = getattr(_core.Charge, self.type)
-        d.Nt, d.Et, d.sigma_n, d.sigma_p = self.Nt, self.Et, self.sigma_n, self.sigma_p
-        return d
+    def levels(self, Eg: float, T: float = 300.0) -> list[tuple[float, float]]:
+        """Niveles con que se representa el defecto: [(energía, densidad), ...]."""
+        if self.distribution == "single" or not self.width > 0:
+            return [(self.Et, self.Nt)]
+        low, high, cumulative = DISTRIBUTIONS[self.distribution]
+        # La ocupación cambia en unos pocos kT: con niveles más juntos que eso la suma ya es exacta.
+        n = max(7, math.ceil((high - low) * self.width / (1.5 * KB * T)))
+        z = np.linspace(low, high, n + 1)
+        F = cumulative(z)
+        weight = np.diff(F) / (F[-1] - F[0])
+        energy = self.Et + self.width * 0.5 * (z[1:] + z[:-1])
+        return [(float(e), float(self.Nt * w) if 0 <= e <= Eg else 0.0) for e, w in zip(energy, weight)]
+
+    def to_core(self, Eg: float, T: float) -> list[_core.Defect]:
+        out = []
+        for Et, Nt in self.levels(Eg, T):
+            d = _core.Defect()
+            d.type = getattr(_core.Charge, self.type)
+            d.Nt, d.Et, d.sigma_n, d.sigma_p = Nt, Et, self.sigma_n, self.sigma_p
+            out.append(d)
+        return out
+
+
+_erf = np.vectorize(math.erf, otypes=[float])
+# Límites y función acumulada de cada distribución, en z = (E - Et) / width. Son los de SCAPS-1D.
+DISTRIBUTIONS = {
+    "uniform": (-0.5, 0.5, lambda z: z),
+    "gauss": (-3.0, 3.0, _erf),              # exp(-z^2)
+    "cb_tail": (-7.0, 0.0, np.exp),          # exp(z), cae hacia abajo
+    "vb_tail": (0.0, 7.0, lambda z: -np.exp(-z)),  # exp(-z), cae hacia arriba
+}
+
+# Propiedades que pueden cambiar con la composición. Las segundas se interpolan en escala
+# logarítmica, como hace SCAPS-1D, porque suelen variar en órdenes de magnitud.
+LINEAR = ("Eg", "chi", "eps", "mu_n", "mu_p", "refractive_index")
+LOGARITHMIC = ("Nc", "Nv", "vth_n", "vth_p", "Nd", "Na", "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger")
+
+
+@dataclass
+class Grading:
+    """Composición y que cambia dentro de una capa, entre dos materiales.
+
+    Los parámetros de la capa son los del material puro y = 0; `end` da los que son distintos en
+    y = 1. Con curvatura b, una propiedad vale P0 (1 - y) + P1 y - b y (1 - y).
+    """
+
+    profile: list = field(default_factory=lambda: [[0.0, 0.0], [1.0, 1.0]])  # [posición de 0 a 1, y], ...
+    end: dict = field(default_factory=dict)
+    bowing: dict = field(default_factory=dict)
+    absorption: dict | None = None  # en y = 1; None: la misma de la capa, corrida con el gap
+
+    def composition(self, position):
+        """Composición y en una posición relativa: 0 es el borde izquierdo y 1 el derecho."""
+        x, y = np.array(self.profile, dtype=float).T
+        return np.interp(position, x, y)
 
 
 @dataclass
@@ -55,16 +118,89 @@ class Layer:
     Cn_auger: float = 0.0
     Cp_auger: float = 0.0
     absorption: dict = field(default_factory=lambda: {"model": "sqrt", "A": 1e5, "B": 0.0})
+    refractive_index: float = 3.0  # para la interferencia, si el modelo de absorción no trae uno
     defects: list[Defect] = field(default_factory=list)
+    grading: Grading | None = None
+    # Gap según la temperatura (Varshni): Eg(T) = Eg(300) + a [300^2/(300 + b) - T^2/(T + b)]
+    varshni_a: float = 0.0  # [eV/K]
+    varshni_b: float = 0.0  # [K]
+    # Gap según el dopaje N: Eg - E [ln(N/N0) + sqrt(ln(N/N0)^2 + 1/2)]
+    bgn_energy: float = 0.0  # [eV]
+    bgn_density: float = 1.3e17  # [cm^-3]
+    # Iones positivos móviles, sobre un fondo negativo fijo que los compensa
+    ions: float = 0.0   # densidad media [cm^-3]
+    D_ion: float = 1e-12  # [cm^2/s]
 
-    def to_core(self) -> _core.Layer:
+    def at(self, position: float) -> "Layer":
+        """La capa en una posición relativa de 0 a 1, ya con su composición: un material uniforme."""
+        g = self.grading
+        if g is None:
+            return self
+        y = float(g.composition(position))
+        changes = {}
+        for key in LINEAR + LOGARITHMIC:
+            a = getattr(self, key)
+            b = g.end.get(key, a)
+            if key in LOGARITHMIC and a > 0 and b > 0:
+                changes[key] = a * (b / a) ** y
+            else:
+                changes[key] = a + (b - a) * y - g.bowing.get(key, 0.0) * y * (1 - y)
+        changes["defects"] = [replace(d, Nt=_mix(d.Nt, d.Nt_end, y)) for d in self.defects]
+        return replace(self, grading=None, **changes)
+
+    def gap_change(self, T: float) -> tuple[float, float]:
+        """Cuánto cambia el gap [eV] respecto a 300 K, y cuánto lo estrecha el dopaje."""
+        a, b = self.varshni_a, self.varshni_b
+        thermal = a * (300.0**2 / (300.0 + b) - T**2 / (T + b)) if a else 0.0
+        doping = abs(self.Nd) + abs(self.Na)
+        if not self.bgn_energy or not doping:
+            return thermal, 0.0
+        x = math.log(doping / self.bgn_density)
+        return thermal, self.bgn_energy * (x + math.sqrt(x * x + 0.5))
+
+    def positions(self) -> np.ndarray:
+        """Posiciones donde se evalúa una capa graduada: los quiebres del perfil y puntos entre ellos."""
+        kinks = np.clip([p[0] for p in self.grading.profile], 0.0, 1.0)
+        return np.unique(np.concatenate([[0.0, 1.0], kinks, np.linspace(0.0, 1.0, 101)]))
+
+    def to_core(self, T: float) -> _core.Layer:
         c = _core.Layer()
         c.name = self.name
         c.thickness = self.thickness_um * 1e-4
-        for key in ("Eg", "chi", "eps", "Nc", "Nv", "mu_n", "mu_p", "vth_n", "vth_p", "Nd", "Na",
-                    "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger"):
+        for key in ("eps", "Nc", "Nv", "mu_n", "mu_p", "vth_n", "vth_p", "Nd", "Na",
+                    "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger", "ions"):
             setattr(c, key, getattr(self, key))
-        c.defects = [d.to_core() for d in self.defects]
+        c.ion_diffusion = self.D_ion
+        thermal, narrowing = self.gap_change(T)
+        change = thermal - narrowing
+        c.Eg, c.chi = self.Eg + change, self.chi - 0.5 * change  # repartido por igual entre las dos bandas
+        c.defects = [level for d in self.defects for level in d.to_core(self.Eg, T)]
+        if self.grading is not None:
+            c.at = self.positions()
+            c.samples = [self.at(x).to_core(T) for x in c.at]
+        return c
+
+
+def _mix(a: float, b: float | None, y: float) -> float:
+    if b is None:
+        return a
+    return a * (b / a) ** y if a > 0 and b > 0 else a + (b - a) * y
+
+
+@dataclass
+class Interface:
+    """Unión entre dos capas vecinas."""
+
+    defects: list[Defect] = field(default_factory=list)
+    tunnel: bool = False        # túnel a través del pico de una banda o de una capa muy delgada
+    band_to_band: bool = False  # túnel de banda a banda: unión túnel de una celda tándem
+    mass_n: float = 1.0         # masas efectivas de túnel, en masas del electrón
+    mass_p: float = 1.0
+
+    def to_core(self, Eg: float, T: float) -> _core.Interface:
+        c = _core.Interface()
+        c.defects = [level for d in self.defects for level in d.to_core(Eg, T)]
+        c.tunnel, c.band_to_band, c.mass_n, c.mass_p = self.tunnel, self.band_to_band, self.mass_n, self.mass_p
         return c
 
 
@@ -74,27 +210,49 @@ class Contact:
     work_function: float = 4.5   # [eV], solo se usa si flat_band es False
     Sn: float = 1e7
     Sp: float = 1e7
+    tunnel: bool = False         # túnel entre el metal y el semiconductor
+    mass_n: float = 1.0
+    mass_p: float = 1.0
 
     def to_core(self) -> _core.Contact:
         c = _core.Contact()
-        c.flat_band, c.work_function, c.Sn, c.Sp = self.flat_band, self.work_function, self.Sn, self.Sp
+        for f in fields(self):
+            setattr(c, f.name, getattr(self, f.name))
         return c
 
 
 @dataclass
+class OpticalLayer:
+    """Capa que solo actúa sobre la luz: vidrio, antirreflejo, electrodo transparente o metal."""
+
+    name: str = "Vidrio"
+    thickness_um: float = 1000.0
+    material: str = ""   # nombre en la biblioteca óptica; vacío usa n y k
+    n: float = 1.5
+    k: float = 0.0
+
+
+@dataclass
 class Device:
-    """Capas de izquierda a derecha; interfaces[k] está entre la capa k y la k+1."""
+    """Capas de izquierda a derecha; interfaces[k] está entre la capa k y la k+1.
+
+    `left_optics` y `right_optics` son las capas ópticas que hay por fuera de cada contacto,
+    también de izquierda a derecha. Solo cuentan cuando se calcula la interferencia de la luz.
+    """
 
     name: str = "Dispositivo sin título"
     layers: list[Layer] = field(default_factory=lambda: [Layer()])
-    interfaces: list[list[Defect]] = field(default_factory=list)
+    interfaces: list[Interface] = field(default_factory=list)  # una lista de defectos también vale
     left: Contact = field(default_factory=Contact)
     right: Contact = field(default_factory=Contact)
+    left_optics: list[OpticalLayer] = field(default_factory=list)
+    right_optics: list[OpticalLayer] = field(default_factory=list)
 
-    def normalized_interfaces(self) -> list[list[Defect]]:
+    def normalized_interfaces(self) -> list[Interface]:
         """Lista de interfaces con exactamente un elemento por par de capas vecinas."""
         n = max(len(self.layers) - 1, 0)
-        return (list(self.interfaces) + [[] for _ in range(n)])[:n]
+        given = [i if isinstance(i, Interface) else Interface(list(i)) for i in self.interfaces]
+        return (given + [Interface() for _ in range(n)])[:n]
 
     def validate(self) -> list[str]:
         """Problemas que impiden simular, en lenguaje claro. Vacía si todo está bien."""
@@ -103,34 +261,58 @@ class Device:
             return ["El dispositivo no tiene capas."]
         for i, L in enumerate(self.layers, 1):
             who = f"Capa {i} ({L.name})"
-            for key, label in (("thickness_um", "el espesor"), ("Eg", "el gap"), ("eps", "la permitividad"),
-                               ("Nc", "Nc"), ("Nv", "Nv"), ("mu_n", "la movilidad de electrones"),
-                               ("mu_p", "la movilidad de huecos"), ("vth_n", "la velocidad térmica de electrones"),
-                               ("vth_p", "la velocidad térmica de huecos")):
-                if not getattr(L, key) > 0:
-                    out.append(f"{who}: {label} debe ser mayor que cero.")
-            for key in ("Nd", "Na", "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger"):
-                if getattr(L, key) < 0:
-                    out.append(f"{who}: {key} no puede ser negativo.")
-            if (L.tau_n > 0) != (L.tau_p > 0):
-                out.append(f"{who}: indique los dos tiempos de vida, o deje ambos en cero.")
-            for d in L.defects:
-                if not 0 <= d.Et <= L.Eg:
-                    out.append(f"{who}: hay un defecto con energía {d.Et:g} eV, fuera del gap (0 a {L.Eg:g} eV).")
+            if L.grading is None:
+                out += _check_layer(who, L)
+                continue
+            x = [p[0] for p in L.grading.profile]
+            if len(x) < 2 or x != sorted(x) or not all(0 <= p[0] <= 1 and 0 <= p[1] <= 1 for p in L.grading.profile):
+                out.append(f"{who}: el perfil de composición necesita dos puntos o más, en orden, con valores de 0 a 1.")
+                continue
+            if not L.thickness_um > 0:
+                out.append(f"{who}: el espesor debe ser mayor que cero.")
+                continue
+            for x in L.positions():
+                y = L.grading.composition(x)
+                problems = _check_layer(f"{who}, donde y = {y:.2g}", L.at(x))
+                if problems:
+                    out += problems
+                    break
+        for k, f in enumerate(self.normalized_interfaces(), 1):
+            if (f.tunnel or f.band_to_band) and not (f.mass_n > 0 and f.mass_p > 0):
+                out.append(f"Interfaz {k}: las masas de túnel deben ser mayores que cero.")
+        for side, c in (("izquierdo", self.left), ("derecho", self.right)):
+            if c.tunnel and not (c.mass_n > 0 and c.mass_p > 0):
+                out.append(f"Contacto {side}: las masas de túnel deben ser mayores que cero.")
         return out
 
-    def to_core(self, T: float) -> _core.Device:
+    def to_core(self, T: float, fermi_dirac: bool = False) -> _core.Device:
         c = _core.Device()
-        c.T = T
-        c.layers = [L.to_core() for L in self.layers]
-        ifaces = []
-        for defects in self.normalized_interfaces():
-            i = _core.Interface()
-            i.defects = [d.to_core() for d in defects]
-            ifaces.append(i)
-        c.interfaces = ifaces
+        c.T, c.fermi_dirac = T, fermi_dirac
+        c.layers = [L.to_core(T) for L in self.layers]
+        c.interfaces = [f.to_core(min(a.at(1.0).Eg, b.at(0.0).Eg), T)
+                        for f, a, b in zip(self.normalized_interfaces(), self.layers, self.layers[1:])]
         c.left, c.right = self.left.to_core(), self.right.to_core()
         return c
+
+
+def _check_layer(who: str, L: Layer) -> list[str]:
+    out = []
+    for key, label in (("thickness_um", "el espesor"), ("Eg", "el gap"), ("eps", "la permitividad"),
+                       ("Nc", "Nc"), ("Nv", "Nv"), ("mu_n", "la movilidad de electrones"),
+                       ("mu_p", "la movilidad de huecos"), ("vth_n", "la velocidad térmica de electrones"),
+                       ("vth_p", "la velocidad térmica de huecos")):
+        if not getattr(L, key) > 0:
+            out.append(f"{who}: {label} debe ser mayor que cero.")
+    for key in ("Nd", "Na", "tau_n", "tau_p", "B_rad", "Cn_auger", "Cp_auger", "varshni_a", "varshni_b",
+                "bgn_energy", "ions", "D_ion"):
+        if getattr(L, key) < 0:
+            out.append(f"{who}: {key} no puede ser negativo.")
+    if (L.tau_n > 0) != (L.tau_p > 0):
+        out.append(f"{who}: indique los dos tiempos de vida, o deje ambos en cero.")
+    for d in L.defects:
+        if not 0 <= d.Et <= L.Eg:
+            out.append(f"{who}: hay un defecto con energía {d.Et:g} eV, fuera del gap (0 a {L.Eg:g} eV).")
+    return out
 
 
 @dataclass
@@ -150,6 +332,26 @@ class Conditions:
     wl_start: float = 300.0
     wl_stop: float = 1200.0
     wl_step: float = 10.0
+    # Modelos físicos
+    fermi_dirac: bool = False    # estadística de Fermi-Dirac; si no, la de Boltzmann
+    interference: bool = False   # reflexión e interferencia; si no, absorción de Beer-Lambert
+    # Circuito externo. Los voltajes son los de los terminales
+    Rs: float = 0.0              # resistencia en serie [ohm cm^2]
+    Rsh: float = 0.0             # resistencia en paralelo [ohm cm^2]; 0: no hay
+    # Capacitancia, en las mismas condiciones de luz que la curva J-V
+    compute_cv: bool = False
+    cv_start: float = -1.0
+    cv_stop: float = 0.4
+    cv_step: float = 0.05
+    cv_frequency: float = 1e6    # [Hz]
+    compute_cf: bool = False
+    cf_voltage: float = 0.0
+    cf_start: float = 1e2        # [Hz]
+    cf_stop: float = 1e7
+    # Curva J-V medida en el tiempo, de ida y de vuelta (histéresis)
+    compute_scan: bool = False
+    scan_rate: float = 0.1       # [V/s]
+    scan_from: float = 1.2       # voltaje donde se espera antes de empezar, y de donde se baja
 
     def validate(self) -> list[str]:
         out = []
@@ -163,6 +365,14 @@ class Conditions:
             out.append("La reflectancia debe estar entre 0 y 1.")
         if self.suns < 0:
             out.append("La concentración de luz no puede ser negativa.")
+        if self.Rs < 0 or self.Rsh < 0:
+            out.append("Las resistencias no pueden ser negativas.")
+        if self.compute_cv and (not self.cv_step > 0 or self.cv_stop <= self.cv_start or not self.cv_frequency > 0):
+            out.append("La curva C-V necesita un paso y una frecuencia positivos, y un final mayor que el inicio.")
+        if self.compute_cf and not 0 < self.cf_start < self.cf_stop:
+            out.append("La curva C-f necesita frecuencias positivas, con la final mayor que la inicial.")
+        if self.compute_scan and (not self.scan_rate > 0 or self.scan_from <= self.v_start):
+            out.append("El barrido en el tiempo necesita una rapidez positiva y salir de un voltaje mayor que el inicio.")
         return out
 
 
@@ -178,18 +388,33 @@ def _defects(items) -> list[Defect]:
     return [_build(Defect, d) for d in items]
 
 
+def _layer(data: dict) -> Layer:
+    grading = data.get("grading")
+    return _build(Layer, {**data, "defects": _defects(data.get("defects", [])),
+                          "grading": None if grading is None else _build(Grading, grading)})
+
+
+def _interface(data) -> Interface:
+    if isinstance(data, list):  # versión 1: solo la lista de defectos
+        return Interface(_defects(data))
+    return _build(Interface, {**data, "defects": _defects(data.get("defects", []))})
+
+
 def to_dict(device: Device, conditions: Conditions) -> dict:
-    return {"sim1d": FORMAT_VERSION, "device": asdict(device), "conditions": asdict(conditions)}
+    d = asdict(device)
+    d["interfaces"] = [asdict(i) for i in device.normalized_interfaces()]
+    return {"sim1d": FORMAT_VERSION, "device": d, "conditions": asdict(conditions)}
 
 
 def from_dict(data: dict) -> tuple[Device, Conditions]:
-    if data.get("sim1d") != FORMAT_VERSION:
+    if data.get("sim1d") not in (1, FORMAT_VERSION):
         raise ValueError("el archivo no es un dispositivo de SIM1D o es de una versión no compatible")
     d = dict(data["device"])
-    d["layers"] = [_build(Layer, {**L, "defects": _defects(L.get("defects", []))}) for L in d.get("layers", [])]
-    d["interfaces"] = [_defects(i) for i in d.get("interfaces", [])]
-    d["left"] = _build(Contact, d.get("left", {}))
-    d["right"] = _build(Contact, d.get("right", {}))
+    d["layers"] = [_layer(L) for L in d.get("layers", [])]
+    d["interfaces"] = [_interface(i) for i in d.get("interfaces", [])]
+    for side in ("left", "right"):
+        d[side] = _build(Contact, d.get(side, {}))
+        d[f"{side}_optics"] = [_build(OpticalLayer, o) for o in d.get(f"{side}_optics", [])]
     return _build(Device, d), _build(Conditions, data.get("conditions", {}))
 
 

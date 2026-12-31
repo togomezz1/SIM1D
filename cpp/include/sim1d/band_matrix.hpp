@@ -8,11 +8,16 @@
 // 16 cifras esa fuga se pierde al eliminar, y Newton se queda oscilando en ruido.
 // Cada capa agrega una ocasión de que pase, así que sin esto fallan los
 // dispositivos de muchas capas.
+//
+// El túnel une nodos que no son vecinos y pone unos pocos elementos fuera de la banda.
+// Se guardan aparte y se agregan a la solución con la fórmula de Woodbury.
 #pragma once
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace sim1d {
@@ -74,15 +79,48 @@ public:
           scale_(n) {}
 
     int size() const { return n_; }
-    void clear() { std::fill(a_.begin(), a_.end(), 0.0); }
-    void clear_row(int r) { std::fill_n(a_.begin() + size_t(r) * w_, w_, 0.0); }
+    void clear() {
+        std::fill(a_.begin(), a_.end(), 0.0);
+        far_.clear();
+    }
+    void clear_row(int r) {
+        std::fill_n(a_.begin() + size_t(r) * w_, w_, 0.0);
+        far_.erase(std::remove_if(far_.begin(), far_.end(), [r](const Entry& e) { return e.row == r; }), far_.end());
+    }
     double& operator()(int r, int c) { return a_[index(r, c)]; }
     double operator()(int r, int c) const { return a_[index(r, c)]; }
+
+    // Suma v al elemento (r, c), que puede estar fuera de la banda.
+    void add(int r, int c, double v) {
+        if (std::abs(r - c) <= k_) a_[index(r, c)] += v;
+        else if (v != 0.0) far_.push_back({r, c, v});
+    }
+
+    void factorize() {
+        factorize_band();
+        prepare_far();
+    }
+
+    // Resuelve A x = b usando la factorización; b se reemplaza por x.
+    void solve(std::vector<double>& b) const {
+        solve_band(b);
+        const size_t m = left_.size();
+        if (m == 0) return;
+        std::vector<double> y(m, 0.0);
+        for (size_t i = 0; i < m; ++i)
+            for (const auto& [c, v] : right_[i]) y[i] += v * b[c];
+        small_solve(y);
+        for (size_t i = 0; i < m; ++i)
+            for (int r = 0; r < n_; ++r) b[r] -= left_[i][r] * y[i];
+    }
+
+private:
+    struct Entry { int row, col; double v; };
 
     // Factoriza en el sitio. Antes escala cada fila por su mayor elemento, porque
     // las ecuaciones tienen magnitudes muy distintas entre sí. El factor es una
     // potencia de 2: así el escalado no redondea nada.
-    void factorize() {
+    void factorize_band() {
         for (int r = 0; r < n_; ++r) {
             double m = 0.0;
             const int c0 = std::max(0, r - k_), c1 = std::min(n_ - 1, r + k_);
@@ -133,8 +171,7 @@ public:
         }
     }
 
-    // Resuelve A x = b usando la factorización; b se reemplaza por x.
-    void solve(std::vector<double>& b) const {
+    void solve_band(std::vector<double>& b) const {
         std::vector<DoubleDouble> x(n_);
         for (int r = 0; r < n_; ++r) x[r] = {b[r] * scale_[r], 0.0};
         for (int j = 0; j < n_; ++j) {
@@ -154,7 +191,62 @@ public:
         }
     }
 
-private:
+    // Los elementos lejanos se escriben como suma de m productos p q^T, cada uno con una fila
+    // o una columna de la matriz. Entonces, con B la banda,
+    //   (B + P Q^T)^-1 b = x - Z (I + Q^T Z)^-1 Q^T x,   x = B^-1 b,  Z = B^-1 P.
+    void prepare_far() {
+        left_.clear();
+        right_.clear();
+        if (far_.empty()) return;
+        std::map<int, int> in_row, in_col;
+        for (const Entry& e : far_) ++in_row[e.row], ++in_col[e.col];
+        std::map<std::pair<bool, int>, size_t> term;  // cada elemento va con su fila o con su columna, la que tenga más
+        for (const Entry& e : far_) {
+            const bool by_row = in_row[e.row] > in_col[e.col];
+            const auto [it, fresh] = term.try_emplace({by_row, by_row ? e.row : e.col}, left_.size());
+            if (fresh) {
+                left_.emplace_back(n_, 0.0);
+                right_.emplace_back();
+                if (by_row) left_.back()[e.row] = 1.0;
+                else right_.back().push_back({e.col, 1.0});
+            }
+            if (by_row) right_[it->second].push_back({e.col, e.v});
+            else left_[it->second][e.row] += e.v;
+        }
+        const size_t m = left_.size();
+        for (auto& p : left_) solve_band(p);
+        small_.assign(m * m, 0.0);
+        for (size_t i = 0; i < m; ++i)
+            for (size_t j = 0; j < m; ++j) {
+                small_[i * m + j] = i == j;
+                for (const auto& [c, v] : right_[i]) small_[i * m + j] += v * left_[j][c];
+            }
+        small_piv_.resize(m);
+        for (size_t j = 0; j < m; ++j) {  // LU densa con pivoteo parcial
+            size_t p = j;
+            for (size_t r = j + 1; r < m; ++r)
+                if (std::abs(small_[r * m + j]) > std::abs(small_[p * m + j])) p = r;
+            small_piv_[j] = p;
+            if (p != j) std::swap_ranges(&small_[j * m], &small_[j * m] + m, &small_[p * m]);
+            if (small_[j * m + j] == 0.0 || !std::isfinite(small_[j * m + j])) throw std::runtime_error("matriz singular");
+            for (size_t r = j + 1; r < m; ++r) {
+                const double f = small_[r * m + j] /= small_[j * m + j];
+                for (size_t c = j + 1; c < m; ++c) small_[r * m + c] -= f * small_[j * m + c];
+            }
+        }
+    }
+
+    void small_solve(std::vector<double>& y) const {
+        const size_t m = y.size();
+        for (size_t j = 0; j < m; ++j) std::swap(y[j], y[small_piv_[j]]);
+        for (size_t r = 1; r < m; ++r)
+            for (size_t c = 0; c < r; ++c) y[r] -= small_[r * m + c] * y[c];
+        for (size_t r = m; r-- > 0;) {
+            for (size_t c = r + 1; c < m; ++c) y[r] -= small_[r * m + c] * y[c];
+            y[r] /= small_[r * m + r];
+        }
+    }
+
     size_t index(int r, int c) const { return size_t(r) * w_ + size_t(c - r + k_); }
     DoubleDouble at(int r, int c) const { return {a_[index(r, c)], lo_[index(r, c)]}; }
 
@@ -163,6 +255,12 @@ private:
     std::vector<DoubleDouble> l_;
     std::vector<int> piv_, end_;
     std::vector<double> scale_;
+
+    std::vector<Entry> far_;
+    std::vector<std::vector<double>> left_;                  // columnas de Z
+    std::vector<std::vector<std::pair<int, double>>> right_;  // columnas de Q
+    std::vector<double> small_;                              // I + Q^T Z, factorizada
+    std::vector<size_t> small_piv_;
 };
 
 }  // namespace sim1d

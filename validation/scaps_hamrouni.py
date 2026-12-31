@@ -22,7 +22,8 @@ from pathlib import Path
 import numpy as np
 
 import scaps_files as sf
-from scaps_run import conditions, illumination, performance, solver
+from light import Light
+from scaps_run import conditions, performance, solver
 
 DATA = Path(__file__).parent / "data" / "hamrouni_2026"
 RS, RSH = 3.5, 1150.0  # las fijan los autores en todos los barridos, salvo en 6A
@@ -102,7 +103,7 @@ def prepare(cell, spectrum=None):
             alpha.append(np.exp(np.interp(wl, x, np.log(a))))
         else:
             alpha.append(sf.alpha_from_file(DATA / "absorption" / f, wl))
-    return solver(device, T, illumination(flux, alpha, cell.transmission, cell.light_side))
+    return solver(device, T, Light(flux, alpha, cell.transmission, cell.light_side == "left"))
 
 
 def full_curves(code, spectrum=None):
@@ -118,7 +119,7 @@ def full_curves(code, spectrum=None):
     wl, eqe = np.genfromtxt(DATA / "baseline" / f"{code}_eqe.csv", delimiter=",", skip_header=1, encoding="utf-8-sig").T
     alpha = [sf.alpha_from_file(DATA / "absorption" / f, wl) for f in cell.absorption_files]
     s.solve(0.0)
-    dQ = 100 * np.array(s.quantum_efficiency(illumination(np.ones(len(wl)), alpha, cell.transmission, cell.light_side))) - eqe
+    dQ = 100 * Light(None, alpha, cell.transmission, cell.light_side == "left").quantum_efficiency(s) - eqe
     return np.abs(dJ).max(), np.abs(dQ).max(), np.sqrt(np.mean(dQ**2))
 
 

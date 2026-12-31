@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 
 from sim1d import Conditions, Contact, Defect, Device, Layer, _core, optics, run
-from sim1d.simulation import make_illumination
 
 Q = 1.602176634e-19
 VT = 8.617333262e-5 * 300.0
@@ -136,7 +135,7 @@ def test_no_dark_current_in_equilibrium():
 def test_total_current_is_uniform():
     s = solver_for(heterojunction())
     wl = np.arange(300.0, 900.0, 5.0)
-    s.set_illumination(make_illumination(heterojunction(), Conditions(), wl, optics.photon_flux(wl)))
+    s.set_generation(optics.photon_flux(wl) @ optics.absorbed_fraction(heterojunction(), Conditions(), s, wl))
     for V in (0.0, 0.5, 0.9):
         s.solve(V)
         assert s.current_nonuniformity() < 1e-6 * max(abs(s.current()), 1e-2)
@@ -148,7 +147,7 @@ def test_profile_current_is_the_same_everywhere():
     d.interfaces[0][0].Nt = 1e13
     s = solver_for(d)
     wl = np.arange(300.0, 900.0, 5.0)
-    s.set_illumination(make_illumination(d, Conditions(), wl, optics.photon_flux(wl)))
+    s.set_generation(optics.photon_flux(wl) @ optics.absorbed_fraction(d, Conditions(), s, wl))
     for V in (0.0, 0.5):
         s.solve(V)
         p = s.profile()

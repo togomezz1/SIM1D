@@ -13,7 +13,7 @@ import numpy as np
 
 import scaps_files as sf
 from scaps_hamrouni import DATA, RS, RSH, load, prepare
-from scaps_run import illumination
+from light import Light
 
 COLORS = {"S0": "#257de0", "S1": "#f47230", "S2": "#00b894", "S3": "#f2a600"}
 WINDOW = {"S0": "ZrO2 puro", "S1": "ZrO2 con F", "S2": "ZrO2 con Ti", "S3": "ZrO2 con F y Ti"}
@@ -39,7 +39,7 @@ if __name__ == "__main__":
         fine = np.arange(300.0, 851.0, 2.0)
         s.solve(0.0)
         alpha = [sf.alpha_from_file(DATA / "absorption" / f, fine) for f in cell.absorption_files]
-        q = 100 * np.array(s.quantum_efficiency(illumination(np.ones(len(fine)), alpha, cell.transmission, cell.light_side)))
+        q = 100 * Light(None, alpha, cell.transmission, cell.light_side == "left").quantum_efficiency(s)
         right.plot(fine, q, color=color, lw=2)
         right.plot(wl, eqe, "o", ms=5.5, mfc="white", mec=color, mew=1.4)
     left.plot([], [], "o", ms=5.5, mfc="white", mec=MUTED, mew=1.4, label="puntos: SCAPS-1D")

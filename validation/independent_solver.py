@@ -22,6 +22,7 @@ import numpy as np
 from scipy.integrate import solve_bvp
 from scipy.interpolate import CubicSpline
 
+from light import Light
 from sim1d import Contact, Defect, Device, Layer, _core
 
 KB, Q, EPS0 = 8.617333262e-5, 1.602176634e-19, 8.8541878128e-14
@@ -35,7 +36,7 @@ def exp(x):
 
 
 class Problem:
-    def __init__(self, dev: Device, T: float, light: _core.Illumination | None = None):
+    def __init__(self, dev: Device, T: float, light: Light | None = None):
         self.dev, self.Vt, t = dev, KB * T, T / 300.0
         self.m = [dict(d=L.thickness_um * 1e-4, chi=L.chi, Eg=L.Eg, eps=L.eps * EPS0, Nc=L.Nc * t**1.5, Nv=L.Nv * t**1.5,
                        Dn=L.mu_n * self.Vt, Dp=L.mu_p * self.Vt, vn=L.vth_n * t**0.5, vp=L.vth_p * t**0.5, dop=L.Nd - L.Na,
@@ -49,7 +50,7 @@ class Problem:
         zero = [lambda x: 0.0 * x for _ in self.m]
         if g is None:
             return zero
-        flux = np.array(g.flux) * (1 - (np.array(g.reflectance) if len(g.reflectance) else 0.0))
+        flux = np.array(g.flux) * g.transmission
         out, order = zero, range(len(self.m))
         for k in order if g.from_left else reversed(order):
             a, d = np.array(g.alpha[k]), self.m[k]["d"]
@@ -204,7 +205,7 @@ def compare(dev, T, V, light=None, tol=1e-5):
     s = _core.Solver(dev.to_core(T))
     s.solve_equilibrium()
     if light is not None:
-        s.set_illumination(light)
+        light.shine(s)
     s.solve(float(V))
     return s.current(), Problem(dev, T, light).solve(float(V), s.profile(), tol)
 
@@ -233,10 +234,9 @@ def random_device(rng):
     if rng.random() < 0.5:
         order.reverse()
     dev = Device("azar", order, [defects(1e8, 1e11, 1.0) for _ in order[1:]])
-    light = _core.Illumination()
-    light.flux, light.from_left = [1e17, 1e17], bool(rng.random() < 0.5)
-    light.alpha = [[log(1e3, 1e5) if L.Eg == Eg else 0.0, log(1e2, 1e5)] for L in order]
-    return dev, rng.uniform(250, 400), light
+    from_left = bool(rng.random() < 0.5)
+    alpha = [[log(1e3, 1e5) if L.Eg == Eg else 0.0, log(1e2, 1e5)] for L in order]
+    return dev, rng.uniform(250, 400), Light([1e17, 1e17], alpha, from_left=from_left)
 
 
 def report(name, dev, T, voltages, light, tol=1e-5):
@@ -248,13 +248,13 @@ def report(name, dev, T, voltages, light, tol=1e-5):
 
 def _article(index):
     from articles import cells
-    from scaps_run import conditions, illumination
+    from scaps_run import conditions
     from sim1d import optics
 
     c = cells()[index]
     dev, T, wl, flux = conditions(c.device)
     Voc = c.published[0] if c.published[0] == c.published[0] else 0.6
-    light = illumination(flux, [optics.alpha_for(L.absorption, wl, L.Eg) for L in dev.layers])
+    light = Light(flux, [optics.alpha_for(L.absorption, wl, L.Eg) for L in dev.layers])
     report(f"{index:2d} {c.article:14s} {c.name:26s}", dev, T, (0.0, 0.8 * Voc), light, 1e-4)
 
 

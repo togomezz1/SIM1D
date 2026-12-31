@@ -1,4 +1,5 @@
 // Puente entre el núcleo en C++ y Python (pybind11).
+#include <pybind11/complex.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -47,16 +48,29 @@ PYBIND11_MODULE(_core, m) {
         .def_readwrite("B_rad", &Layer::B_rad)
         .def_readwrite("Cn_auger", &Layer::Cn_auger)
         .def_readwrite("Cp_auger", &Layer::Cp_auger)
-        .def_readwrite("defects", &Layer::defects);
+        .def_readwrite("ions", &Layer::ions)
+        .def_readwrite("ion_diffusion", &Layer::ion_diffusion)
+        .def_readwrite("defects", &Layer::defects)
+        .def_readwrite("at", &Layer::at)
+        .def_readwrite("samples", &Layer::samples);
 
-    py::class_<Interface>(m, "Interface").def(py::init<>()).def_readwrite("defects", &Interface::defects);
+    py::class_<Interface>(m, "Interface")
+        .def(py::init<>())
+        .def_readwrite("defects", &Interface::defects)
+        .def_readwrite("tunnel", &Interface::tunnel)
+        .def_readwrite("band_to_band", &Interface::band_to_band)
+        .def_readwrite("mass_n", &Interface::mass_n)
+        .def_readwrite("mass_p", &Interface::mass_p);
 
     py::class_<Contact>(m, "Contact")
         .def(py::init<>())
         .def_readwrite("flat_band", &Contact::flat_band)
         .def_readwrite("work_function", &Contact::work_function)
         .def_readwrite("Sn", &Contact::Sn)
-        .def_readwrite("Sp", &Contact::Sp);
+        .def_readwrite("Sp", &Contact::Sp)
+        .def_readwrite("tunnel", &Contact::tunnel)
+        .def_readwrite("mass_n", &Contact::mass_n)
+        .def_readwrite("mass_p", &Contact::mass_p);
 
     py::class_<MeshOptions>(m, "MeshOptions")
         .def(py::init<>())
@@ -68,34 +82,42 @@ PYBIND11_MODULE(_core, m) {
     py::class_<Device>(m, "Device")
         .def(py::init<>())
         .def_readwrite("T", &Device::T)
+        .def_readwrite("fermi_dirac", &Device::fermi_dirac)
         .def_readwrite("layers", &Device::layers)
         .def_readwrite("interfaces", &Device::interfaces)
         .def_readwrite("left", &Device::left)
         .def_readwrite("right", &Device::right)
         .def_readwrite("mesh", &Device::mesh);
 
-    py::class_<Illumination>(m, "Illumination")
-        .def(py::init<>())
-        .def_readwrite("flux", &Illumination::flux)
-        .def_readwrite("alpha", &Illumination::alpha)
-        .def_readwrite("reflectance", &Illumination::reflectance)
-        .def_readwrite("from_left", &Illumination::from_left);
-
     py::class_<Solver>(m, "Solver")
-        .def(py::init<const Device&>())
+        .def(py::init<const Device&>(), nogil())
         .def("solve_equilibrium", &Solver::solve_equilibrium, nogil())
-        .def("set_illumination", &Solver::set_illumination)
+        .def("set_generation", &Solver::set_generation, py::arg("per_half_box"))
         .def("set_dark", &Solver::set_dark)
         .def("solve", &Solver::solve, py::arg("V"), nogil())
+        .def("set_ions_follow", &Solver::set_ions_follow, py::arg("follow"))
         .def("current", &Solver::current)
         .def("voltage", &Solver::voltage)
-        .def("quantum_efficiency", [](Solver& s, const Illumination& probe) {
+        .def("internal_voltage", &Solver::internal_voltage)
+        .def("quantum_efficiency", [](Solver& s, const std::vector<double>& absorbed) {
             std::vector<double> qe;
             {
                 py::gil_scoped_release release;
-                qe = s.quantum_efficiency(probe);
+                qe = s.quantum_efficiency(absorbed);
             }
             return arr(qe);
+        })
+        .def("admittance", &Solver::admittance, py::arg("omega"), nogil())
+        .def("evolve", &Solver::evolve, py::arg("duration"), py::arg("V"), nogil())
+        .def("evolve_open_circuit", &Solver::evolve_open_circuit, py::arg("duration"), nogil())
+        .def("set_external", &Solver::set_external, py::arg("Rs"), py::arg("Gsh"))
+        .def("set_time_tolerance", &Solver::set_time_tolerance, py::arg("tol"))
+        .def("half_boxes", [](const Solver& s) {
+            const auto boxes = s.half_boxes();
+            std::vector<double> x0, x1;
+            std::vector<int> layer;
+            for (const HalfBox& b : boxes) layer.push_back(b.layer), x0.push_back(b.x0), x1.push_back(b.x1);
+            return py::make_tuple(py::array_t<int>(layer.size(), layer.data()), arr(x0), arr(x1));
         })
         .def("profile", [](const Solver& s) {
             const Profile p = s.profile();
@@ -107,6 +129,7 @@ PYBIND11_MODULE(_core, m) {
             d["EFp"] = arr(p.EFp);
             d["n"] = arr(p.n);
             d["p"] = arr(p.p);
+            d["ions"] = arr(p.ions);
             d["rho"] = arr(p.rho);
             d["R_srh"] = arr(p.R_srh);
             d["R_rad"] = arr(p.R_rad);
@@ -121,6 +144,7 @@ PYBIND11_MODULE(_core, m) {
         .def("current_nonuniformity", &Solver::current_nonuniformity)
         .def_property_readonly("num_nodes", &Solver::num_nodes)
         .def_property_readonly("newton_iterations", &Solver::newton_iterations)
+        .def_property_readonly("time_steps", &Solver::time_steps)
         .def_property_readonly("built_in_voltage", &Solver::built_in_voltage)
         .def_property_readonly("forward_on_left", &Solver::forward_on_left);
 }

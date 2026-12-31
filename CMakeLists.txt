@@ -8,7 +8,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-add_library(sim1d_core STATIC cpp/src/solver.cpp)
+add_library(sim1d_core STATIC cpp/src/solver.cpp cpp/src/dynamics.cpp cpp/src/tunnel.cpp)
 target_include_directories(sim1d_core PUBLIC cpp/include)
 set_target_properties(sim1d_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(MSVC)

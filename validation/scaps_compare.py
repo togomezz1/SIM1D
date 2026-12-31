@@ -19,7 +19,8 @@ from pathlib import Path
 import numpy as np
 
 import scaps_files as sf
-from scaps_run import conditions, illumination, performance, solver
+from light import Light
+from scaps_run import conditions, performance, solver
 from sim1d import optics
 
 
@@ -30,7 +31,7 @@ def compare(definition, result, spectrum=None, absorption="."):
     device, T, wl, flux = conditions(case.device, spectrum, float(m[1]) if m else 300.0)
     alpha = [optics.alpha_for(L.absorption, wl, L.Eg) if f is None else sf.alpha_from_file(Path(absorption) / f, wl)
              for L, f in zip(device.layers, case.absorption_files)]
-    s = solver(device, T, illumination(flux, alpha, case.transmission, case.light_side))
+    s = solver(device, T, Light(flux, alpha, case.transmission, case.light_side == "left"))
     ours = performance(s, case.Rs, case.Gsh)
     ref = tuple(curve.summary[k] for k in ("Voc", "Jsc", "FF", "eta"))
     worst = float("nan")

@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from light import Light
 from sim1d import Device, Layer, _core
 
 
@@ -29,10 +30,8 @@ def test_heterojunction_matches_sesame(chi, name):
     use = V >= 0.45  # por debajo, la corriente de Sesame está limitada por redondeo
     assert np.array(ours)[use] == pytest.approx(dark[use], rel=3e-3)
 
-    beam = _core.Illumination()
-    beam.flux, beam.alpha = [1e17], [[0.0], [3e4]]
     s.solve_equilibrium()
-    s.set_illumination(beam)
+    Light([1e17], [[0.0], [3e4]]).shine(s)
     ours = []
     for v_ in V:
         s.solve(v_)
