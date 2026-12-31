@@ -6,7 +6,7 @@ import copy
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, Signal
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
@@ -204,11 +204,14 @@ class DevicePanel(QWidget):
         self._show_selected()
 
     def _show_selected(self) -> None:
-        """Desplaza la lista hasta el elemento elegido, que con varias capas puede quedar oculto."""
+        """Desplaza la lista hasta el elemento elegido, que con varias capas puede quedar oculto. Si ya se ve, no la mueve."""
         # Los botones se acaban de crear: esto les da ya su posición definitiva.
         QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
         if button := self.stack.selected_button():
-            self._stack_area.ensureWidgetVisible(button, 0, 24)
+            view = self._stack_area.viewport()
+            top = button.mapTo(view, QPoint(0, 0)).y()
+            if top < 0 or top + button.height() > view.height():
+                self._stack_area.ensureWidgetVisible(button, 0, 24)
 
     def _edited(self) -> None:
         self._rebuild_stack()

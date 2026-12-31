@@ -48,6 +48,15 @@ jobs:
           if ventana.poll() is not None:
               sys.exit(f"La ventana se cerró sola, con código {ventana.returncode}")
           ventana.terminate()
+      - name: Imágenes de la ventana
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}python docs/capturas.py capturas
+        env:
+          QT_QPA_PLATFORM: ${{ runner.os == 'Linux' && 'xcb' || runner.os == 'Windows' && 'windows' || 'cocoa' }}
+          QT_SCALE_FACTOR: "1"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ventana-${{ matrix.sistema }}-${{ matrix.python }}
+          path: capturas
 
   linux:
     name: README en ${{ matrix.imagen }}

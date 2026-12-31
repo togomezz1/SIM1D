@@ -177,6 +177,13 @@ def test_many_layers_stay_usable(window):
     QTest.mouseClick(window.panel.stack.selected_button(), Qt.MouseButton.LeftButton)
     spin(50)
     assert bar.value() == before
+    # Si está cortada, sí la mueve hasta mostrarla completa.
+    bar.setValue(before - 60)
+    spin(50)
+    assert window.panel.stack.selected_button().visibleRegion().boundingRect().height() < 46
+    window.panel._select(("layer", 40))
+    spin(50)
+    assert window.panel.stack.selected_button().visibleRegion().boundingRect().height() == 46
 
     window.simulate()
     wait(window)

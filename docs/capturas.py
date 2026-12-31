@@ -1,6 +1,8 @@
 """Toma las capturas de la interfaz que usan la documentación y el README, sin abrir ninguna ventana en pantalla.
 
-    python docs/capturas.py
+    python docs/capturas.py [carpeta]     por defecto, docs/latex/capturas
+
+Con la variable QT_QPA_PLATFORM (windows, cocoa o xcb) usa las ventanas y las letras del sistema.
 """
 
 import os
@@ -8,8 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
-os.environ["QT_SCALE_FACTOR"] = "2"
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_SCALE_FACTOR", "2")
 
 from PIL import Image, ImageChops, ImageOps  # noqa: E402
 from PySide6.QtCore import QEventLoop, QPoint, QRect, QTimer  # noqa: E402
@@ -18,7 +20,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from sim1d import Defect, load  # noqa: E402
 from sim1d.gui import app as gui, theme  # noqa: E402
 
-OUT = Path(__file__).resolve().parent / "latex" / "capturas"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "latex" / "capturas"
 TABS = ("jv", "bandas", "portadores", "campo", "corrientes", "recombinacion", "eqe", "oscuridad")
 
 

@@ -1,10 +1,21 @@
-# Overleaf lee este archivo solo. Su plan gratuito detiene las compilaciones a los 10 s, y sin nada previo LaTeX
+# Overleaf lee este archivo solo. Su plan gratuito detiene las compilaciones a los 10 s, y la primera vez LaTeX
 # necesita tres pasadas. El ZIP para Overleaf trae en previo/ los archivos auxiliares de la última compilación;
-# con ellos basta una. Solo se usan cuando no hay otros más nuevos, y la carpeta se puede borrar sin problema.
-use File::Copy;
+# aquí se ponen en su sitio y se le informa a latexmk que están al día, y con eso basta una pasada.
+# Solo se usan cuando no hay otros más nuevos. La carpeta previo/ se puede borrar sin problema.
+use Digest::MD5;
 my ($job) = map { /^--?jobname=(.+)$/ ? $1 : () } @ARGV;
 $job = 'main' unless defined $job;
-for my $x ('aux', 'bbl', 'out', 'toc') {
-    copy("previo/main-$x.txt", "$job.$x") if -e "previo/main-$x.txt" && !-e "$job.$x";
+if (-e 'previo/main-aux.txt' && !-e "$job.aux" && !-e "$job.fdb_latexmk") {
+    my $lista = "# Fdb version 4\n[\"pdflatex\"] 0 \"main.tex\" \"$job.pdf\" \"$job\" 0 0\n";
+    for my $x ('aux', 'bbl', 'out', 'toc') {
+        open(my $de, '<:raw', "previo/main-$x.txt") or next;
+        my $texto = do { local $/; <$de> };
+        $texto =~ s/\\bibdata\{main-blx/\\bibdata{$job-blx/;
+        open(my $a, '>:raw', "$job.$x") or next;
+        print $a $texto;
+        close($a);
+        $lista .= "  \"$job.$x\" 0 " . length($texto) . ' ' . Digest::MD5::md5_hex($texto) . " \"\"\n";
+    }
+    if (open(my $f, '>:raw', "$job.fdb_latexmk")) { print $f "$lista  (generated)\n  (rewritten before read)\n"; close($f); }
 }
 1;
