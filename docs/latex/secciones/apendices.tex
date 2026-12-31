@@ -212,15 +212,16 @@ En \textbf{Overleaf}, cree un proyecto con \menu{New Project}, \menu{Upload Proj
 git tag v0.2.0
 git push origin v0.2.0
 \end{terminal}
-\item GitHub arma los instaladores, los instala y los prueba en cada sistema, y deja la publicación preparada en borrador.
+\item GitHub arma los instaladores, los instala y los prueba en cada sistema, y deja la publicación preparada en borrador. A veces
+hay cola para los equipos Mac; si GitHub cancela alguno, abra la corrida en \menu{Actions} y pulse \menu{Re-run failed jobs}.
 \item En \url{https://github.com/togomezz1/SIM1D/releases} revise el borrador, escriba qué cambió y pulse \menu{Publish release}. Los enlaces de la
 sección~\ref{sec:instaladores} pasan solos a la versión nueva.
 \end{enumerate}
 
 La receta está en \archivo{instaladores/}, y la orden de armarla y probarla, en \archivo{.github/workflows/instaladores.yml}. El programa se empaqueta con
-PyInstaller y el instalador de Windows se hace con Inno Setup. Para armarlo en su propio equipo:
+PyInstaller y el instalador de Windows se hace con Inno Setup. Estas líneas lo arman en su propio equipo, en \archivo{dist/}, para
+ese mismo sistema:
 \begin{terminal}
 python -m pip install . pybind11 pyinstaller
 pyinstaller --noconfirm instaladores/sim1d.spec
 \end{terminal}
-Queda en \archivo{dist/} y sirve para el mismo sistema en que se armó.
