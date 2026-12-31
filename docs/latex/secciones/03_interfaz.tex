@@ -76,13 +76,13 @@ sección~\ref{sec:limites}).
 
 \textbf{Defectos.} $E_t$ se mide desde la banda de valencia. Un donor es positivo cuando está vacío; un aceptor es negativo
 cuando está ocupado; uno neutro no tiene carga. El segundo renglón de cada defecto dice si tiene un solo nivel o cómo se reparten sus niveles en energía
-(sección~\ref{sec:distribuciones}).
+(sección~\ref{sec:distribuciones}). También los hay con varias cargas (figura~\ref{fig:capa_opciones}).
 
 \textbf{Absorción de luz.} Cinco opciones: \menu{Transparente}; \menu{Borde directo}, con la ley $(A+B/h\nu)\sqrt{h\nu-\Eg}$;
 \menu{Silicio cristalino}, con datos medidos; \menu{De la biblioteca}, con 18 materiales medidos; y \menu{Tabla propia}, que lee un archivo de texto con la longitud de onda en nm, la
 absorción en $\mathrm{cm^{-1}}$ y, si se conoce, el índice de refracción. El archivo puede usar espacios, comas o punto y coma, y los encabezados se ignoran.
 
-\textbf{Secciones plegadas.} Al final hay tres que se abren con un clic: composición gradual, cambios del gap e iones móviles (sección~\ref{sec:gui_opciones}).
+\textbf{Secciones plegadas.} Al final hay cuatro que se abren con un clic: composición gradual, cambios del gap, túnel hacia los defectos e iones móviles (sección~\ref{sec:gui_opciones}).
 
 \vspace{0.5em}
 Los campos aceptan notación científica (\code{1e17}). Si se escribe algo que no es un número, o un valor no permitido, el campo se marca en
@@ -116,19 +116,23 @@ velocidades de recombinación superficial de electrones y huecos.
 
 \subsection{Opciones de las capas, las interfaces y los contactos}\label{sec:gui_opciones}
 
-Todo lo de esta sección está apagado al crear un dispositivo. Las opciones de una capa están en las secciones plegadas al final de sus propiedades (figura~\ref{fig:capa_opciones}); las de una interfaz o un contacto, en las suyas (figura~\ref{fig:tunel_optica}). La
+Todo lo de esta sección está apagado al crear un dispositivo. Las opciones de una capa están en sus defectos y en las secciones plegadas que hay al final (figura~\ref{fig:capa_opciones}); las de una interfaz o un contacto, en sus propiedades (figura~\ref{fig:tunel_optica}). La
 sección~\ref{sec:fisica} explica qué calcula cada una.
 
 \begin{figure}[!htb]
 \centering
-\begin{minipage}[t]{0.37\linewidth}
-\vspace{0pt}
-\includegraphics[width=\linewidth]{panel_gradual}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.59\linewidth}
+\begin{minipage}[t]{0.40\linewidth}
 \vspace{0pt}\small
+\includegraphics[width=\linewidth]{panel_gradual}
+
 \textbf{Composición gradual.} La primera tabla es el perfil: en qué posición de la capa, de 0 a 1, va cada composición $y$. Entre los puntos cambia en línea recta. La segunda tiene los parámetros de los dos materiales puros. La columna
 $y=0$ son los valores de arriba del formulario; en $y=1$ se escriben los del otro, y en \menu{Curvatura}, cuánto se aparta de la línea recta.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.56\linewidth}
+\vspace{0pt}\small
+\includegraphics[width=0.94\linewidth]{panel_multivalente}
+
+\textbf{Defectos con varias cargas.} \menu{Doble donor}, \menu{Doble aceptor} y \menu{Anfótero} tienen un renglón por nivel, con la carga antes y después de capturar el electrón. Con \menu{A medida} se elige la carga que tiene vacío y se agregan hasta seis niveles. La sección~\ref{sec:multivalente} explica qué son las degeneraciones.
 
 \vspace{0.6em}
 \includegraphics[width=0.94\linewidth]{panel_gap}
@@ -136,11 +140,16 @@ $y=0$ son los valores de arriba del formulario; en $y=1$ se escriben los del otr
 \textbf{Gap según la temperatura y el dopaje.} Un cero en el primer campo apaga la corrección con la temperatura, y en el tercero, la del dopaje.
 
 \vspace{0.6em}
+\includegraphics[width=0.94\linewidth]{panel_tunel_defectos}
+
+\textbf{Túnel hacia los defectos.} Vale para todos los defectos de la capa y para sus tiempos de vida.
+
+\vspace{0.6em}
 \includegraphics[width=0.94\linewidth]{panel_iones}
 
 \textbf{Iones móviles.} Son positivos, y un fondo negativo fijo los compensa. La densidad es el promedio de la capa.
 \end{minipage}
-\caption{Secciones plegables de una capa: el CIGS de \code{cigs\_gradual}, una capa de silicio y la perovskita de \code{perovskita\_iones}.}
+\caption{Opciones de una capa.}
 \label{fig:capa_opciones}
 \end{figure}
 
@@ -154,7 +163,7 @@ $y=0$ son los valores de arriba del formulario; en $y=1$ se escriben los del otr
 \vspace{0pt}\small
 \includegraphics[width=0.94\linewidth]{panel_tunel}
 
-\textbf{Túnel en una interfaz.} \menu{A través de las barreras de esta unión} es para los picos entre dos materiales y para las capas de pocos nanómetros. \menu{De banda a banda} es para la unión túnel de un tándem. Al marcar alguna aparecen las masas de túnel, en masas del electrón.
+\textbf{Túnel en una interfaz.} \menu{A través de las barreras de esta unión} es para los picos entre dos materiales y para las capas de pocos nanómetros. \menu{De banda a banda} es para la unión túnel de un tándem. \menu{Hacia los defectos de la interfaz} deja que los portadores de las capas vecinas lleguen por túnel a los defectos que haya ahí. Al marcar alguna aparecen las masas de túnel, en masas del electrón.
 
 \vspace{0.6em}
 \includegraphics[width=0.94\linewidth]{panel_optica}

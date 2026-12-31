@@ -8,7 +8,7 @@ apagado por defecto: si no se toca, el cálculo es el mismo que sin esa opción.
 
 La tabla~\ref{tab:capa} reúne los parámetros de cada capa, y la tabla~\ref{tab:absorcion}, las maneras de describir su absorción.
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Parámetros de una capa (\code{Layer}).}\label{tab:capa}
 \begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.11\linewidth}P{0.125\linewidth}L@{}}
@@ -35,12 +35,14 @@ La tabla~\ref{tab:capa} reúne los parámetros de cada capa, y la tabla~\ref{tab
 \code{grading} & & & ninguna & Composición gradual (tabla~\ref{tab:gradual}) \\
 \code{varshni\_a}, \code{varshni\_b} & $a$, $b$ & eV/K, K & 0 (apagado) & Cambio del gap con la temperatura, ecuación~\eqref{eq:varshni} \\
 \code{bgn\_energy}, \code{bgn\_density} & $E_{b}$, $N_0$ & eV, $\cmcub$ & 0 (apagado), 1.3e17 & Estrechamiento del gap por el dopaje, ecuación~\eqref{eq:bgn} \\
+\code{trap\_tunnel} & & & \code{false} & Túnel hacia los defectos de la capa, que crece con el campo eléctrico, ecuación~\eqref{eq:hurkx} \\
+\code{mass\_n}, \code{mass\_p} & $m_n$, $m_p$ & $m_0$ & 1 & Masas de ese túnel, en masas del electrón libre \\
 \code{ions}, \code{D\_ion} & $\bar c$, $D_c$ & $\cmcub$, $\mathrm{cm^2/s}$ & 0 (no hay), 1e-12 & Densidad media de iones móviles y su coeficiente de difusión \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Modelos de absorción. $h\nu$ es la energía del fotón.}\label{tab:absorcion}
 \begin{tabularx}{\linewidth}{@{}P{0.13\linewidth}P{0.27\linewidth}L@{}}
@@ -63,7 +65,7 @@ Una capa puede ser una mezcla de dos materiales cuya proporción cambia con la p
 parámetros de la capa son los del material puro con $y=0$; en \code{end} se escriben los que son distintos con $y=1$ (tabla~\ref{tab:gradual}). La
 sección~\ref{sec:gradual} explica cómo se interpolan.
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Composición gradual (\code{Grading}).}\label{tab:gradual}
 \begin{tabularx}{\linewidth}{@{}P{0.13\linewidth}P{0.23\linewidth}L@{}}
@@ -84,14 +86,14 @@ según $T$ y el dopaje, y los de los iones \\
 Un defecto (tabla~\ref{tab:defecto}) puede estar dentro de una capa o en una interfaz. La unión entre dos capas y cada contacto pueden, además, dejar pasar
 portadores por túnel (tablas~\ref{tab:interfaz} y~\ref{tab:contacto}).
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Parámetros de un defecto (\code{Defect}).}\label{tab:defecto}
 \begin{tabularx}{\linewidth}{@{}P{0.16\linewidth}P{0.09\linewidth}P{0.14\linewidth}P{0.11\linewidth}L@{}}
 \toprule
 \textbf{Campo} & \textbf{Símbolo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
 \midrule
-\code{type} & & & \code{neutral} & \code{donor}, \code{acceptor} o \code{neutral} \\
+\code{type} & & & \code{neutral} & \code{donor}, \code{acceptor} o \code{neutral}. En una capa también \code{double\_donor}, \code{double\_acceptor}, \code{amphoteric} o \code{custom} \\
 \code{Nt} & $N_t$ & $\cmcub$; $\cmsq$ en una interfaz & 1e14 & Densidad total \\
 \code{Et} & $E_t$ & eV & 0.6 & Energía sobre la banda de valencia. En una interfaz, sobre la más alta de las dos \\
 \code{sigma\_n}, \code{sigma\_p} & $\sigma_n$, $\sigma_p$ & $\mathrm{cm^2}$ & 1e-15 & Secciones eficaces de captura \\
@@ -101,11 +103,15 @@ portadores por túnel (tablas~\ref{tab:interfaz} y~\ref{tab:contacto}).
 \code{vb\_tail} (sección~\ref{sec:distribuciones}) \\
 \code{width} & $w$ & eV & 0.1 & Energía característica del reparto \\
 \code{Nt\_end} & & $\cmcub$ & igual & Densidad donde $y=1$, en una capa de composición gradual \\
+\code{more} & & & ninguno & Niveles de los electrones que siguen, en orden. Cada uno (\code{Level}) tiene \code{Et}, \code{sigma\_n} y \code{sigma\_p}; los de arriba son los del primer electrón
+(sección~\ref{sec:multivalente}) \\
+\code{top\_charge} & $q_0$ & & 0 & Carga sin electrones capturados, si el tipo es \code{custom} \\
+\code{degeneracy} & & & \code{true} & Contar de cuántas maneras se puede tener cada número de electrones \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Parámetros de una interfaz (\code{Interface}). Hay una por cada par de capas vecinas.}\label{tab:interfaz}
 \begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.09\linewidth}P{0.10\linewidth}L@{}}
@@ -115,12 +121,13 @@ portadores por túnel (tablas~\ref{tab:interfaz} y~\ref{tab:contacto}).
 \code{defects} & & & ninguno & Defectos de la interfaz \\
 \code{tunnel} & & & \code{false} & Túnel dentro de una misma banda, a través del pico que hay en la unión o de una capa muy delgada \\
 \code{band\_to\_band} & & & \code{false} & Túnel de la banda de valencia de un lado a la de conducción del otro: la unión túnel de una celda tándem \\
+\code{trap\_tunnel} & & & \code{false} & Túnel de las dos capas hacia los defectos de la interfaz \\
 \code{mass\_n}, \code{mass\_p} & $m_n$, $m_p$ & $m_0$ & 1 & Masas de túnel, en masas del electrón libre \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Parámetros de un contacto (\code{Contact}): \code{left} y \code{right}.}\label{tab:contacto}
 \begin{tabularx}{\linewidth}{@{}P{0.18\linewidth}P{0.09\linewidth}P{0.09\linewidth}P{0.10\linewidth}L@{}}
@@ -145,7 +152,7 @@ Por fuera de cada contacto puede haber capas que solo actúan sobre la luz: el v
 
 La tabla~\ref{tab:condiciones} reúne todo lo que no es el dispositivo: cómo se mide, con qué modelos y qué se quiere calcular.
 
-\begin{table}[!htb]
+\begin{table}[!htbp]
 \centering\small
 \caption{Condiciones de simulación (\code{Conditions}).}\label{tab:condiciones}
 \begin{tabularx}{\linewidth}{@{}P{0.26\linewidth}P{0.09\linewidth}P{0.14\linewidth}L@{}}

@@ -1,7 +1,7 @@
 % !TEX root = ../main.tex
 \section{El código}\label{sec:codigo}
 
-El programa es pequeño: unas 2800 líneas de C++ y 3500 de Python. Esta sección explica qué hace cada archivo, por dónde pasa una simulación y
+El programa es pequeño: unas 3400 líneas de C++ y 3700 de Python. Esta sección explica qué hace cada archivo, por dónde pasa una simulación y
 cómo agregar algo nuevo.
 
 \subsection{Tres niveles}
@@ -42,19 +42,20 @@ La tabla~\ref{tab:archivos} recorre el repositorio: el núcleo, el paquete, la v
 \endfoot
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Núcleo: \archivo{cpp/}}} \\
 \archivo{include/sim1d/constants.hpp} & 14 & Constantes físicas \\
-\archivo{include/sim1d/device.hpp} & 79 & Estructuras que describen el dispositivo: capa, defecto, interfaz, contacto y malla \\
+\archivo{include/sim1d/device.hpp} & 86 & Estructuras que describen el dispositivo: capa, defecto, interfaz, contacto y malla \\
 \archivo{include/sim1d/dual.hpp} & 117 & Números duales para la diferenciación automática (sección~\ref{sec:dual}) \\
 \archivo{include/sim1d/fermi.hpp} & 98 & Estadística de Fermi-Dirac: tabla de $\ln\gamma$ y nivel de Fermi (sección~\ref{sec:fermi}) \\
-\archivo{include/sim1d/band_matrix.hpp} & 295 & Matriz de banda, LU con pivoteo, aritmética doble-doble y elementos lejanos (secciones~\ref{sec:lineal} y~\ref{sec:tunel_num}) \\
-\archivo{include/sim1d/solver.hpp} & 286 & Declaración de \code{Solver} y de los perfiles \\
-\archivo{include/sim1d/physics.hpp} & 408 & \textbf{La física}: densidades, recombinación, corrientes, interfaces, contactos, iones y armado del sistema \\
-\archivo{src/solver.cpp} & 761 & Malla, temperatura, Gummel, Newton, voltaje, EQE y perfiles \\
-\archivo{src/tunnel.cpp} & 394 & Túnel dentro de una banda y de banda a banda; estabilidad (secciones~\ref{sec:tunel_num} y~\ref{sec:varias}) \\
-\archivo{src/dynamics.cpp} & 239 & Admitancia, avance en el tiempo e iones móviles (secciones~\ref{sec:admitancia} y~\ref{sec:bdf}) \\
-\archivo{bindings/module.cpp} & 156 & Conexión con Python \\
+\archivo{include/sim1d/hurkx.hpp} & 81 & Túnel hacia los defectos de una capa: la integral~\eqref{eq:hurkx} \\
+\archivo{include/sim1d/band_matrix.hpp} & 333 & Matriz de banda, LU con pivoteo, aritmética doble-doble y elementos lejanos (secciones~\ref{sec:lineal} y~\ref{sec:tunel_num}) \\
+\archivo{include/sim1d/solver.hpp} & 333 & Declaración de \code{Solver} y de los perfiles \\
+\archivo{include/sim1d/physics.hpp} & 586 & \textbf{La física}: densidades, recombinación, corrientes, interfaces, contactos, iones y armado del sistema \\
+\archivo{src/solver.cpp} & 820 & Malla, temperatura, Gummel, Newton, voltaje, EQE y perfiles \\
+\archivo{src/tunnel.cpp} & 545 & Túnel dentro de una banda, de banda a banda y hacia los defectos de una interfaz; estabilidad (secciones~\ref{sec:tunel_num} y~\ref{sec:varias}) \\
+\archivo{src/dynamics.cpp} & 273 & Admitancia, avance en el tiempo e iones móviles (secciones~\ref{sec:admitancia} y~\ref{sec:bdf}) \\
+\archivo{bindings/module.cpp} & 160 & Conexión con Python \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Paquete: \archivo{src/sim1d/}}} \\
-\archivo{model.py} & 458 & \code{Layer}, \code{Defect}, \code{Grading}, \code{Interface}, \code{Contact}, \code{OpticalLayer}, \code{Device} y \code{Conditions}; revisión de los valores; archivos JSON \\
+\archivo{model.py} & 521 & \code{Layer}, \code{Defect}, \code{Level}, \code{Grading}, \code{Interface}, \code{Contact}, \code{OpticalLayer}, \code{Device} y \code{Conditions}; revisión de los valores; archivos JSON \\
 \archivo{optics.py} & 371 & Espectro solar, modelos de absorción, biblioteca de materiales, Beer-Lambert e interferencia (sección~\ref{sec:optica_num}) \\
 \archivo{simulation.py} & 398 & \code{run}: barridos, EQE, búsqueda de $\Voc$ y de la potencia máxima, capacitancia, curva de ida y vuelta y decaimiento \\
 \archivo{data/am15g.csv} & & Espectro AM1.5G de la norma ASTM G173 \\
@@ -64,14 +65,14 @@ La tabla~\ref{tab:archivos} recorre el repositorio: el núcleo, el paquete, la v
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Interfaz: \archivo{src/sim1d/gui/}}} \\
 \archivo{app.py} & 447 & Ventana principal, menús y cálculo en segundo plano \\
-\archivo{editor.py} & 606 & Pila de capas y formularios de capa, interfaz, contacto y condiciones \\
+\archivo{editor.py} & 614 & Pila de capas y formularios de capa, interfaz, contacto y condiciones \\
 \archivo{plots.py} & 592 & Las pestañas de gráficas \\
-\archivo{widgets.py} & 463 & Campos numéricos, tablas de defectos y de composición, secciones plegables \\
+\archivo{widgets.py} & 580 & Campos numéricos, tablas de defectos y de composición, secciones plegables \\
 \archivo{theme.py} & 149 & Colores del modo claro y del oscuro \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Lo demás}} \\
-\archivo{tests/} & 890 & Pruebas automáticas (sección~\ref{sec:pruebas}) \\
-\archivo{validation/} & 2542 & Comparaciones con fórmulas, SCAPS-1D y otros programas (sección~\ref{sec:validacion}) \\
+\archivo{tests/} & 1033 & Pruebas automáticas (sección~\ref{sec:pruebas}) \\
+\archivo{validation/} & 3492 & Comparaciones con fórmulas, SCAPS-1D y otros programas (sección~\ref{sec:validacion}) \\
 \archivo{docs/} & & Este documento, sus gráficas y los programas que las hacen (apéndice~\ref{sec:regenerar}) \\
 \archivo{instaladores/} & & Cómo se arma el programa para cada sistema (apéndice~\ref{sec:publicar}) \\
 \archivo{CMakeLists.txt} & & Cómo se compila el C++ \\
@@ -97,39 +98,6 @@ Después de cada punto, \code{run} avisa cuánto lleva. De ahí salen la barra d
 \subsection{La clase \texttt{Solver}}
 
 La tabla~\ref{tab:solver} resume lo que el núcleo ofrece a Python.
-
-\begin{table}[!htb]
-\centering\small
-\caption{Métodos y propiedades de \code{sim1d.\_core.Solver}. Las corrientes van en $\mathrm{A/cm^2}$.}\label{tab:solver}
-\begin{tabularx}{\linewidth}{@{}P{0.33\linewidth}L@{}}
-\toprule
-\textbf{Método} & \textbf{Qué hace} \\
-\midrule
-\code{Solver(device)} & Prepara el dispositivo: ajusta los parámetros a la temperatura y construye la malla \\
-\code{solve\_equilibrium()} & Resuelve 0~V a oscuras. Es siempre el primer paso, y también sirve para volver a empezar \\
-\code{refine(V)} & Afina la malla para el campo que habrá a ese voltaje, y vuelve al equilibrio \\
-\code{half\_boxes()} & Las medias cajas de la malla: capa, inicio y final de cada una. Ahí se reparte la luz \\
-\code{set\_generation(per\_half\_box)} & Pares que crea la luz en cada media caja, en $\mathrm{cm^{-2}\,s^{-1}}$. \code{set\_dark()} la apaga \\
-\code{set\_external(Rs, Gsh)} & Resistencia en serie, en $\mathrm{\Omega\,cm^2}$, y conductancia en paralelo, en $\mathrm{S/cm^2}$ \\
-\midrule
-\code{solve(V)} & Lleva el dispositivo al voltaje \code{V}. Lanza \code{RuntimeError} si no lo logra, y conserva el último estado bueno \\
-\code{current()}, \code{voltage()}, \code{internal\_voltage()} & Corriente, voltaje medido por fuera y voltaje de la celda sin las resistencias \\
-\code{quantum\_efficiency(absorbed)} & Fracción de los fotones que llega a los contactos, a cada longitud de onda. \code{absorbed} trae la que absorbe cada media caja \\
-\code{admittance(omega)} & Admitancia compleja ante una señal alterna de frecuencia angular \code{omega}, en $\mathrm{S/cm^2}$ \\
-\midrule
-\code{evolve(duration, V)} & Avanza en el tiempo hasta llegar al voltaje \code{V}, que cambia en línea recta \\
-\code{evolve\_open\_circuit(duration)} & Lo mismo, con corriente cero \\
-\code{set\_ions\_follow(follow)} & Si los iones se acomodan o no a cada voltaje de \code{solve} \\
-\code{set\_time\_tolerance(tol)} & Cuánto se puede apartar de una recta lo que cambia en un paso, como fracción (defecto 0.05) \\
-\midrule
-\code{profile()} & Diccionario con los perfiles internos \\
-\code{photogenerated\_current()} & Corriente equivalente a toda la luz absorbida \\
-\code{current\_nonuniformity()} & Mayor diferencia de la corriente entre dos puntos del dispositivo. Debe ser casi cero \\
-\code{num\_nodes}, \code{newton\_iterations}, \code{time\_steps} & Tamaño de la malla, iteraciones de la última solución y pasos de tiempo dados \\
-\code{built\_in\_voltage}, \code{forward\_on\_left} & Potencial interno, y si el lado p es el izquierdo \\
-\bottomrule
-\end{tabularx}
-\end{table}
 
 La malla se puede cambiar antes de crear el \code{Solver}. Es útil para comprobar que un resultado no depende de ella:
 \begin{python}
@@ -167,6 +135,39 @@ int main() {
 \begin{terminal}
 g++ -std=c++17 -O2 -ffp-contract=off -Icpp/include ejemplo.cpp cpp/src/*.cpp -o ejemplo
 \end{terminal}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Métodos y propiedades de \code{sim1d.\_core.Solver}. Las corrientes van en $\mathrm{A/cm^2}$.}\label{tab:solver}
+\begin{tabularx}{\linewidth}{@{}P{0.33\linewidth}L@{}}
+\toprule
+\textbf{Método} & \textbf{Qué hace} \\
+\midrule
+\code{Solver(device)} & Prepara el dispositivo: ajusta los parámetros a la temperatura y construye la malla \\
+\code{solve\_equilibrium()} & Resuelve 0~V a oscuras. Es siempre el primer paso, y también sirve para volver a empezar \\
+\code{refine(V)} & Afina la malla para el campo que habrá a ese voltaje, y vuelve al equilibrio \\
+\code{half\_boxes()} & Las medias cajas de la malla: capa, inicio y final de cada una. Ahí se reparte la luz \\
+\code{set\_generation(per\_half\_box)} & Pares que crea la luz en cada media caja, en $\mathrm{cm^{-2}\,s^{-1}}$. \code{set\_dark()} la apaga \\
+\code{set\_external(Rs, Gsh)} & Resistencia en serie, en $\mathrm{\Omega\,cm^2}$, y conductancia en paralelo, en $\mathrm{S/cm^2}$ \\
+\midrule
+\code{solve(V)} & Lleva el dispositivo al voltaje \code{V}. Lanza \code{RuntimeError} si no lo logra, y conserva el último estado bueno \\
+\code{current()}, \code{voltage()}, \code{internal\_voltage()} & Corriente, voltaje medido por fuera y voltaje de la celda sin las resistencias \\
+\code{quantum\_efficiency(absorbed)} & Fracción de los fotones que llega a los contactos, a cada longitud de onda. \code{absorbed} trae la que absorbe cada media caja \\
+\code{admittance(omega)} & Admitancia compleja ante una señal alterna de frecuencia angular \code{omega}, en $\mathrm{S/cm^2}$ \\
+\midrule
+\code{evolve(duration, V)} & Avanza en el tiempo hasta llegar al voltaje \code{V}, que cambia en línea recta \\
+\code{evolve\_open\_circuit(duration)} & Lo mismo, con corriente cero \\
+\code{set\_ions\_follow(follow)} & Si los iones se acomodan o no a cada voltaje de \code{solve} \\
+\code{set\_time\_tolerance(tol)} & Cuánto se puede apartar de una recta lo que cambia en un paso, como fracción (defecto 0.05) \\
+\midrule
+\code{profile()} & Diccionario con los perfiles internos \\
+\code{photogenerated\_current()} & Corriente equivalente a toda la luz absorbida \\
+\code{current\_nonuniformity()} & Mayor diferencia de la corriente entre dos puntos del dispositivo. Debe ser casi cero \\
+\code{num\_nodes}, \code{newton\_iterations}, \code{time\_steps} & Tamaño de la malla, iteraciones de la última solución y pasos de tiempo dados \\
+\code{built\_in\_voltage}, \code{forward\_on\_left} & Potencial interno, y si el lado p es el izquierdo \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 \subsection{Agregar un mecanismo físico}\label{sec:extender}
 
@@ -208,7 +209,7 @@ equivalente, $1.11\times10^{-9}~\mathrm{cm^3/s}$. Esa es la clase de comprobaci�
 
 \subsection{Pruebas automáticas}\label{sec:pruebas}
 
-\code{pytest} corre 201 pruebas en cerca de un minuto y medio. GitHub las repite en Linux, Windows y macOS con cada cambio, abre la ventana en los tres y
+\code{pytest} corre 278 pruebas en unos dos minutos. GitHub las repite en Linux, Windows y macOS con cada cambio, abre la ventana en los tres y
 sigue las instrucciones de instalación en Windows y en cuatro distribuciones de Linux. El resultado se ve en \url{https://github.com/togomezz1/SIM1D/actions}.
 
 \begin{center}
@@ -217,11 +218,13 @@ sigue las instrucciones de instalación en Windows y en cuatro distribuciones de
 \toprule
 \textbf{Archivo} & \textbf{Pruebas} & \textbf{Qué comprueba} \\
 \midrule
-\archivo{test_exact_laws.py} & 79 & Casos con solución exacta: el modelo básico y las opciones \\
-\archivo{test_scaps.py} & 28 & Celdas de SCAPS-1D, a partir de sus archivos originales \\
-\archivo{test_options.py} & 25 & Las opciones: que cada fotón se cuente una vez, que un barrido lento dé la curva estacionaria, que el túnel no tenga saltos, que se guarden en los archivos \\
-\archivo{test_gui.py} & 23 & La ventana: editar, simular, guardar, detener, dibujar y caber en un portátil \\
+\archivo{test_exact_laws.py} & 99 & Casos con solución exacta: el modelo básico y las opciones \\
+\archivo{test_options.py} & 36 & Las opciones: que cada fotón se cuente una vez, que un barrido lento dé la curva estacionaria, que al apagar la luz se llegue a la oscuridad, que el túnel no tenga saltos, que se guarden en los archivos \\
+\archivo{test_commercial.py} & 31 & Resultados publicados de COMSOL, Sentaurus, Lumerical, nextnano y SCAPS-1D \\
+\archivo{test_scaps.py} & 29 & Celdas de SCAPS-1D, a partir de sus archivos originales \\
+\archivo{test_gui.py} & 24 & La ventana: editar, simular, guardar, detener, dibujar y caber en un portátil \\
 \archivo{test_physics.py} & 17 & Leyes de conservación, diodo de Shockley, simetría de espejo y convergencia de la malla \\
+\archivo{test_setfos.py} & 13 & Una perovskita con iones, contra Setfos: frecuencia y tiempo \\
 \archivo{test_model.py} & 11 & Archivos, valores no válidos y ejemplos incluidos \\
 \archivo{test_independent.py} & 8 & Dispositivos al azar, contra el segundo método de solución \\
 \archivo{test_layers.py} & 3 & Pilas de 15 y 30 capas; partir una capa en doce no cambia nada \\

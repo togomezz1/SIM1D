@@ -136,7 +136,12 @@ otro.
 
 \paragraph{Defectos distribuidos en energía}\phantomsection\label{sec:cuadratura}
 La integral sobre la energía se cambia por una suma de niveles, cada uno con su peso, elegidos por cuadratura de Gauss-Legendre (\code{Defect.levels}, en \archivo{model.py}). La ocupación cambia en unos pocos $\kT$, así que se usa un nivel por cada $\kT$ de
-ancho y nunca menos de diez. El error es menor que una parte en diez mil, y el núcleo solo ve más defectos de un nivel.
+ancho y nunca menos de diez. El error es menor que una parte en diez mil, y el núcleo solo ve más defectos.
+
+\paragraph{Defectos con varias cargas}
+Las probabilidades $P_s$ de la ecuación~\eqref{eq:cadena} no son incógnitas nuevas: dependen solo de $n$ y $p$, y se despejan en cada nodo (\code{add\_chain}). Son un sistema tridiagonal pequeño que se elimina desde el último estado hacia el primero. En ese orden solo se suman, multiplican y dividen números positivos, así que cada
+$P_s$ sale con todas sus cifras aunque sea minúscula frente a las demás. En el tiempo el sistema es el mismo, con un término más en la diagonal. De la
+misma eliminación sale lo que captura cada nivel. Calcularlo como la resta de dos ocupaciones casi iguales dejaría ruido cuando quedan pocos portadores.
 
 \subsection{La corriente entre dos nodos: Scharfetter y Gummel}\label{sec:sg}
 
@@ -331,8 +336,15 @@ quita portadores de una caja y los pone en la otra. Su intensidad sale de integr
 De banda a banda (\code{add\_band\_to\_band}), la ecuación~\eqref{eq:kane} se suma en tramos de $1\,\kT$ con dos puntos de Gauss. Los tramos están sobre una rejilla de energías fija, para que entren y salgan poco a poco cuando las bandas se mueven. Las dos integrales sobre $x$ también son
 exactas en cada intervalo: con el cambio $\EC-E=\tfrac12\Eg\,(1-\cos\varphi)$ quedan en funciones elementales, sin restas de números parecidos.
 
+\paragraph{Hacia los defectos}
+En una capa, la integral~\eqref{eq:hurkx} se hace con 24 puntos de Gauss-Legendre en $t=\sqrt\xi$, que le quita la raíz, y sus derivadas salen de la misma suma (\archivo{hurkx.hpp}). El campo es el de cada intervalo. Por debajo de unos 25~V/cm se suaviza: ahí $\Theta$ crece como $|\mathcal{E}|^{2/3}$, que en cero tiene
+pendiente infinita, y eso estorba a Newton en las zonas neutras.
+
+En una interfaz, cada nodo desde donde llegan portadores entra en las sumas de la ecuación~\eqref{eq:pv_f} con su propio término, el pedazo que le toca de la integral~\eqref{eq:tunel_interfaz} (\code{Link}). Lo que se captura sale de la caja de ese nodo. Las energías se cortan donde la aportación es $\ee^{-30}$ veces menor que la del borde. Es la opción más
+costosa: la curva J-V con luz de \code{cds\_cdte} pasa de 0.3 a 1.0~s.
+
 \paragraph{En el sistema lineal}
-Los canales ponen unos pocos elementos lejos de la diagonal. Guardarlos en la banda la haría cientos de veces más ancha. SIM1D los deja aparte: si $\mathbf{B}$ es la banda y los demás se escriben como $\mathbf{P}\mathbf{Q}^{T}$, la fórmula de Woodbury \cite{golub2013} da
+Los canales, y las capturas por túnel, ponen unos pocos elementos lejos de la diagonal. Guardarlos en la banda la haría cientos de veces más ancha. SIM1D los deja aparte: si $\mathbf{B}$ es la banda y los demás se escriben como $\mathbf{P}\mathbf{Q}^{T}$, la fórmula de Woodbury \cite{golub2013} da
 \begin{equation}
 \left(\mathbf{B}+\mathbf{P}\mathbf{Q}^{T}\right)^{-1}\mathbf{b}=\mathbf{x}-\mathbf{Z}\left(\mathbf{I}+\mathbf{Q}^{T}\mathbf{Z}\right)^{-1}\mathbf{Q}^{T}\mathbf{x}, \qquad \mathbf{x}=\mathbf{B}^{-1}\mathbf{b}, \quad \mathbf{Z}=\mathbf{B}^{-1}\mathbf{P},
 \end{equation}
@@ -396,6 +408,8 @@ Es implícita: en cada paso se resuelve el mismo sistema de Newton, y por eso es
 \cite{grigorieff1983}.
 \item \textbf{Después de un salto,} como apagar la luz, se empieza con pasos mil millones de veces más cortos que la duración pedida y con Euler hacia atrás, que no necesita historia.
 \item \textbf{La ocupación de los defectos} no agrega incógnitas: la ecuación~\eqref{eq:ocupacion}, escrita con~\eqref{eq:bdf}, es lineal en $f$ y se despeja en cada nodo.
+\item \textbf{Nada baja de cero.} Donde los portadores o la ocupación de un defecto caen muy rápido, la ecuación~\eqref{eq:bdf} puede pedir un valor negativo, y Newton no lo encontraría. Por eso el paso se mezcla con el de Euler hacia atrás, que nunca lo pide, apenas lo necesario (\code{second\_order}). Lo que no
+llega a una millonésima, de los defectos o de la densidad promedio, se recorta sin tocar el paso (\code{remaining}).
 \item \textbf{Los iones en estado estacionario} se calculan con un paso de tiempo larguísimo, $10^8$ veces lo que tardan en cruzar su capa. Quitar la derivada perdería la cuenta de cuántos hay; así se conserva.
 \end{itemize}
 

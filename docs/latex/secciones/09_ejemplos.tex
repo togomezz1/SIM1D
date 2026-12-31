@@ -2,7 +2,7 @@
 \section{Ejemplos de aplicación}\label{sec:ejemplos}
 
 Cada ejemplo parte de uno de los dispositivos incluidos y responde una pregunta concreta. Los parámetros de esos dispositivos son
-representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}. Los siete últimos usan las opciones de la tabla~\ref{tab:opciones}.
+representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}. Los nueve últimos usan las opciones de la tabla~\ref{tab:opciones}.
 
 \begin{center}
 \small
@@ -20,7 +20,9 @@ representativos de cada tecnología; no describen una celda medida. Están en el
 \ref{sec:ej_emisor} & ¿Cuánto dopar el emisor? & \code{silicio\_homounion} & Fermi-Dirac, gap según el dopaje \\
 \ref{sec:ej_antirreflejo} & ¿De qué espesor hacer el antirreflejo? & \code{silicio\_homounion} & Interferencia \\
 \ref{sec:ej_cigs} & ¿Cómo repartir el gap en la profundidad? & \code{cigs\_gradual} & Composición gradual \\
+\ref{sec:ej_anfotero} & ¿Un defecto anfótero equivale a un donor y un aceptor? & \code{cigs\_gradual} & Defectos con varias cargas \\
 \ref{sec:ej_tandem} & ¿Qué necesita la unión entre dos celdas? & \code{tandem\_perovskita\_silicio} & Túnel de banda a banda \\
+\ref{sec:ej_fugas} & ¿Por dónde se fuga la corriente en inversa? & \code{union\_pn\_didactica}, \code{cds\_cdte} & Túnel hacia los defectos \\
 \ref{sec:ej_schottky} & ¿Qué dice la capacitancia de un defecto? & \code{diodo\_schottky} & C-V y C-f \\
 \ref{sec:ej_histeresis} & ¿Por qué la curva depende del sentido? & \code{perovskita\_iones} & Iones móviles, ida y vuelta \\
 \ref{sec:ej_decaimiento} & ¿Qué se lee al apagar la luz? & \code{silicio\_homounion} & Decaimiento \\
@@ -372,6 +374,44 @@ práctica depende de la composición.
 
 El lugar del mínimo es delicado (figura~\ref{fig:cigs}(c)). Mientras quede dentro de la zona de carga, de unos 0.25~\um, el campo eléctrico vence la subida de la banda. Más adentro, los electrones quedan atrapados en el pozo: el factor de forma baja de 77 a 55~\% y se pierde todo lo ganado.
 
+\subsection{CIGS: ¿un defecto anfótero equivale a un donor y un aceptor?}\label{sec:ej_anfotero}
+
+Un defecto anfótero tiene un nivel de donor y otro de aceptor. Si el programa solo maneja defectos de un nivel, lo natural es poner uno de cada tipo. Decock y otros \cite{decock2011} mostraron con SCAPS-1D que eso puede salir mal. Aquí se repite su prueba en la celda de CIGS del ejemplo anterior, con un gap uniforme de 1.04~eV.
+\begin{python}
+from sim1d import Defect, Level, load_example, run
+
+celda, condiciones = load_example("cigs_gradual")
+condiciones.compute_dark = condiciones.compute_qe = False
+cigs = celda.layers[-1]
+cigs.grading, cigs.tau_n, cigs.tau_p = None, 0, 0    # solo recombina este defecto
+lenta, rapida = 1e-17, 1e-13    # secciones de captura, en cm2
+for Nt in (1e13, 1e14, 1e15, 1e16):
+    cigs.defects = [Defect("amphoteric", Nt, 0.45, lenta, rapida,
+                           more=[Level(0.65, rapida, lenta)])]
+    uno = run(celda, condiciones).metrics.eta
+    cigs.defects = [Defect("donor", Nt, 0.45, lenta, rapida),
+                    Defect("acceptor", Nt, 0.65, rapida, lenta)]
+    dos = run(celda, condiciones).metrics.eta
+    print(f"{Nt:.0e} cm-3: {uno:.1f} % con uno anfótero, {dos:.1f} % con dos")
+\end{python}
+\begin{consola}
+1e+13 cm-3: 18.7 % con uno anfótero, 18.6 % con dos
+1e+14 cm-3: 18.7 % con uno anfótero, 18.0 % con dos
+1e+15 cm-3: 18.6 % con uno anfótero, 15.7 % con dos
+1e+16 cm-3: 18.0 % con uno anfótero, 12.5 % con dos
+\end{consola}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{anfotero}
+\caption{La celda de CIGS con $10^{15}\,\cmcub$ defectos anfóteros, y con un donor y un aceptor en su lugar. La curva del defecto anfótero casi no se distingue de la que no tiene defectos.}
+\label{fig:anfotero}
+\end{figure}
+
+En el CIGS tipo p, casi todos los defectos anfóteros están en su carga positiva, y desde ahí capturan electrones despacio. Los que lo hacen rápido son los neutros: 50 de cada millón. Un aceptor aparte está casi siempre neutro, listo para capturar. Con $10^{15}\,\cmcub$ y pocos electrones, estos duran 8~\textmu s con el defecto anfótero y 1~ns con la pareja.
+
+Bajar cien veces la densidad de la pareja arregla la curva J-V, pero entonces falla la capacitancia \cite{decock2011}. La salida es describir el defecto como es.
+
 \subsection{Tándem de perovskita y silicio: la unión túnel}\label{sec:ej_tandem}
 
 Una celda de perovskita encima de una de silicio aprovecha mejor el espectro: la primera absorbe los fotones azules y deja pasar los rojos. Quedan en serie, así que por las dos pasa la misma corriente y los voltajes se suman. Pero entre ellas aparece una unión p-n al revés. Para que la corriente
@@ -410,6 +450,38 @@ rápido porque las bandas se traslapan más y la barrera se adelgaza, y la proba
 \begin{purplebox}[title=La EQE de un tándem]
 En cortocircuito, la EQE calculada es la de la celda que limita la corriente, que aquí es la de silicio: la luz que solo llega a la otra no cambia nada. En el laboratorio se mide cada una iluminando a la otra con luz adicional \cite{burdick1986}. La pestaña \menu{Luz} sí muestra lo que absorbe cada capa.
 \end{purplebox}
+
+\subsection{Diodo de silicio y CdS/CdTe: fugas por los defectos}\label{sec:ej_fugas}
+
+En inversa, un diodo solo conduce los pares que generan los defectos de su zona de carga. En una unión muy dopada pasa más corriente, porque el campo ayuda a los portadores a salir de los defectos por túnel (sección~\ref{sec:tunel}). Aquí, la unión p-n del primer ejemplo con $10^{18}$ dopantes por $\cm^3$ de cada lado:
+\begin{python}
+from sim1d import _core, load_example
+
+union, _ = load_example("union_pn_didactica")
+union.layers[0].Na = union.layers[1].Nd = 1e18
+for tunel in (False, True):
+    for capa in union.layers:
+        capa.trap_tunnel, capa.mass_n, capa.mass_p = tunel, 0.25, 0.25
+    s = _core.Solver(union.to_core(T=300.0))
+    s.solve_equilibrium()
+    s.solve(-1.0)
+    print(f"{'con' if tunel else 'sin'} túnel, a -1 V: {-s.current():.1e} A/cm2")
+\end{python}
+\begin{consola}
+sin túnel, a -1 V: 2.0e-08 A/cm2
+con túnel, a -1 V: 7.4e-07 A/cm2
+\end{consola}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{fugas}
+\caption{Túnel hacia los defectos. (a)~Cuánto aumenta la captura de un defecto en el centro del gap del silicio, con una masa de 0.25. (b)~Corriente en inversa del diodo a 250, 300 y 350~K. (c)~$\Voc$ de la celda de CdS/CdTe con $10^{12}\,\cmsq$ defectos en la interfaz, según el dopaje del CdTe.}
+\label{fig:fugas}
+\end{figure}
+
+La temperatura delata al túnel (figura~\ref{fig:fugas}(b)). De 250 a 350~K, la corriente a $-1$~V crece 3000 veces sin él, y solo 230 con él. En el laboratorio, una fuga que casi no baja al enfriar el diodo apunta a esto.
+
+En una celda, el sitio delicado es la interfaz (figura~\ref{fig:fugas}(c)). Dopar más el CdTe sube el voltaje hasta $10^{16}\,\cmcub$. Después baja, porque quedan más huecos junto a los defectos de la interfaz. El túnel suma los huecos que están detrás de la barrera, que con el dopaje se vuelve más delgada: con $10^{16}\,\cmcub$ cuesta 4~mV, y con $10^{17}$, 31.
 
 \subsection{Diodo Schottky: un defecto visto con la capacitancia}\label{sec:ej_schottky}
 

@@ -30,8 +30,10 @@ hechos la mayoría de los artículos (tabla~\ref{tab:opciones}).
 Los semiconductores no son degenerados: estadística de Boltzmann & Estadística de Fermi-Dirac & \ref{sec:fermi} \\
 El gap es fijo & Cambia con la temperatura y con el dopaje & \ref{sec:gap} \\
 Cada defecto tiene un solo nivel & Sus niveles se reparten en energía & \ref{sec:distribuciones} \\
+Cada defecto captura un solo electrón & Puede capturar varios y tener varias cargas & \ref{sec:multivalente} \\
 Cada capa es de un solo material & Su composición cambia con la profundidad & \ref{sec:gradual} \\
 Los portadores pasan por encima de las barreras & También las atraviesan por túnel & \ref{sec:tunel} \\
+Un defecto solo captura los portadores que pasan a su lado & También los que le llegan por túnel & \ref{sec:tunel} \\
 La luz se atenúa en línea recta & Se refleja en cada interfaz e interfiere consigo misma & \ref{sec:interferencia} \\
 La curva es la de la celda sola & Incluye resistencias en serie y en paralelo & \ref{sec:circuito} \\
 Todo está quieto & Señal alterna, luz que se apaga, voltaje que cambia e iones que se mueven & \ref{sec:capacitancia}, \ref{sec:tiempo} \\
@@ -258,6 +260,43 @@ Un defecto puede tener carga según esté ocupado o vacío, y esa carga entra en
 Un donor es positivo cuando está vacío y neutro cuando tiene su electrón. Un aceptor es negativo cuando está ocupado y neutro cuando no. Con
 densidades parecidas a las del dopaje esta carga cambia las bandas. Los defectos neutros recombinan igual, pero no aportan carga.
 
+\subsection{Defectos con varias cargas}\label{sec:multivalente}
+
+Algunos defectos capturan más de un electrón. Un \emph{doble donor} puede ceder dos; un \emph{doble aceptor}, recibirlos; uno \emph{anfótero} cede uno o recibe otro. Son comunes en el silicio amorfo y en el CIGS \cite{burgelman2013}. Un defecto así tiene varios niveles, y cada nivel es la energía con que pasa de una carga a la siguiente
+(figura~\ref{fig:multivalente}). No equivale a varios defectos de un nivel, porque no puede tener dos cargas a la vez \cite{decock2011}.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{multivalente}\hfill
+\includegraphics{cargas}
+\caption{Izquierda: las tres cargas de un defecto anfótero y los dos niveles que las unen. Derecha: probabilidad de cada carga en equilibrio según el nivel de Fermi, a 300~K.}
+\label{fig:multivalente}
+\end{figure}
+
+Sea $P_s$ la probabilidad de que el defecto tenga $s$ electrones, de 0 a $H$, y $E_s$ el nivel por el que pasa de $s-1$ a $s$. Cada nivel captura y emite con sus propios coeficientes, y en estado estacionario ninguna carga se acumula:
+
+\begin{equationbox}{Defecto con $H$ niveles}
+\vspace{-2mm}
+\begin{gather}
+\frac{\dd P_s}{\dd t}=\mathcal{U}_s-\mathcal{U}_{s+1}=0, \qquad
+\mathcal{U}_s=\left(c_{ns}\,n+c_{ps}\,p_{ts}\right)P_{s-1}-\left(c_{ps}\,p+c_{ns}\,n_{ts}\right)P_s \label{eq:cadena}\\
+R=N_t\sum_{s=1}^{H}\left(P_{s-1}+P_s\right)\frac{c_{ns}\,c_{ps}\left(np-n_i^2\right)}{c_{ns}(n+n_{ts})+c_{ps}(p+p_{ts})}, \qquad
+\rho_t=N_t\sum_{s=0}^{H}\left(q_0-s\right)P_s \label{eq:cadena_r}
+\end{gather}
+\end{equationbox}
+
+con $\sum_s P_s=1$, $\mathcal{U}_0=\mathcal{U}_{H+1}=0$ y $q_0$ la carga que tiene sin ningún electrón: 2 en un doble donor, 1 en uno anfótero y 0 en un doble aceptor. La recombinación es la de Shockley, Read y Hall de cada nivel, contada solo para los defectos que están en una de sus dos cargas. Con $H=1$ se
+recupera la ecuación~\eqref{eq:srh}.
+
+En equilibrio cuenta además de cuántas maneras se puede tener cada número de electrones. Si los $H$ sitios son iguales hay $g_s=\binom Hs$, y
+\begin{equation}
+P_s\propto g_s\,\exp\!\left(\frac{s\,E_F-E_1-\dots-E_s}{\kT}\right).
+\end{equation}
+Con dos niveles los pesos son 1, 2 y 1, igual que en SCAPS-1D. El efecto es correr los niveles $\kT\ln2$, unos 18~meV; por eso, en la figura~\ref{fig:multivalente}, $D^+$ y $D^0$ se igualan un poco antes de $E_1$. Se puede desactivar.
+
+SIM1D admite hasta seis niveles y cualquier carga inicial. Las energías también se pueden repartir como en la tabla~\ref{tab:distribuciones}: entonces todos los niveles se corren juntos. En las interfaces, igual que en SCAPS-1D, los defectos tienen un solo nivel. La sección~\ref{sec:ej_anfotero}
+muestra cuánto cambia una celda al reemplazar un defecto anfótero por un donor y un aceptor.
+
 \subsection{Heterouniones}\label{sec:heterouniones}
 
 \begin{figure}[!htb]
@@ -339,7 +378,7 @@ Si solo se conoce la absorción de uno, se usa esa, corrida.
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=\linewidth]{tunel}
-\caption{Los tres pasos por túnel que calcula SIM1D. (a)~Dentro de una misma banda, a través del pico que deja un escalón o de una capa muy delgada. (b)~Entre un metal y un semiconductor muy dopado. (c)~De la banda de
+\caption{Los pasos por túnel entre bandas y entre un metal y una banda. (a)~Dentro de una misma banda, a través del pico que deja un escalón o de una capa muy delgada. (b)~Entre un metal y un semiconductor muy dopado. (c)~De la banda de
 conducción de un lado a la de valencia del otro, en una unión muy dopada.}
 \label{fig:tunel}
 \end{figure}
@@ -377,13 +416,41 @@ J=\frac{q}{36\,\hbar}\int\frac{\mathcal{T}(E)}{\int\dd x/\kappa}\,\left[f(E-\EFp
 \end{equation}
 en valor absoluto, entre las energías en que las dos bandas se traslapan. El número 36 incluye el factor $\pi^2/9$ que separa a la aproximación WKB de la solución de Kane para un campo uniforme, así que en ese caso las dos coinciden.
 
+\begin{figure}[!htb]
+\centering
+\includegraphics{tunel_defectos}
+\caption{Túnel hacia los defectos. (a)~En una capa con campo fuerte, un portador llega al defecto desde donde la banda tiene su misma energía, sin subir hasta el borde. (b)~En una interfaz, los huecos del interior del absorbedor alcanzan los defectos sin llegar antes a la superficie.}
+\label{fig:tunel_defectos}
+\end{figure}
+
+\paragraph{Hacia los defectos de una capa}
+Donde el campo es fuerte las bandas se inclinan, y muy cerca de un defecto hay portadores con menos energía que el borde de la banda en ese punto. Le llegan por túnel y caen en él (figura~\ref{fig:tunel_defectos}(a)). En el modelo de Hurkx, Klaassen y Knuvers \cite{hurkx1992}, eso multiplica cada coeficiente de captura por
+$1+\Theta$ (en los artículos, $1+\Gamma$):
+
+\begin{equationbox}{Captura con túnel}
+\vspace{-2mm}
+\begin{equation}
+\Theta_n=\int_0^{e_n}\exp\!\left(\xi-\frac{2\,\xi^{3/2}}{3\,\theta_n}\right)\dd\xi, \qquad \theta_n=\frac{q\,|\mathcal{E}|\,\hbar}{2\sqrt{2m_n}\,(\kT)^{3/2}},
+\label{eq:hurkx}
+\end{equation}
+\end{equationbox}
+
+donde $\xi$ es cuánto baja la energía desde el borde, en unidades de $\kT$. El primer término dice que cuanto más abajo, más portadores hay; el segundo, que tienen que cruzar una barrera triangular más ancha. El límite $e_n$ es la distancia hasta el defecto, o hasta $\EFn$ si está más arriba: el
+cuasi-Fermi indica dónde queda la banda en la zona neutra, y por debajo no hay de dónde llegar. Para un nivel profundo,
+\begin{equation}
+\Theta\approx2\sqrt{3\pi}\,\frac{|\mathcal{E}|}{\mathcal{E}_0}\,\exp\!\left(\frac{|\mathcal{E}|^2}{\mathcal{E}_0^2}\right), \qquad \mathcal{E}_0=\frac{\sqrt{24\,m\,(\kT)^3}}{q\hbar}.
+\end{equation}
+A 300~K y con una masa de 0.25, $\mathcal{E}_0=3.7\times10^5$~V/cm. En el centro del gap del silicio, un campo de $10^5$~V/cm multiplica la captura por 2.4; uno de $5\times10^5$, por 51, y uno de $10^6$, por doce mil. La emisión crece igual que la captura, así que el equilibrio no cambia. El modelo se aplica a todos los defectos de la capa y a los tiempos de vida.
+
+El que llega a los defectos de una interfaz se explica con ellos, en la sección~\ref{sec:interfazdefectos}.
+
 \begin{purplebox}[title=Cuándo activarlo y qué no incluye]
 \begin{itemize}
 \item \textbf{En una interfaz:} si el diagrama de bandas muestra un pico de pocos nanómetros. Sin túnel, ese pico frena la corriente más de lo que debería.
 \item \textbf{En un contacto:} si la función de trabajo deja una barrera y el semiconductor está muy dopado, que es como funcionan muchos contactos óhmicos reales.
 \item \textbf{De banda a banda:} en la unión túnel de un tándem, siempre junto con Fermi-Dirac.
-\item No está el túnel hacia los defectos de una interfaz, que SCAPS-1D sí tiene, ni el que ayudan los defectos del volumen o los fonones. En el silicio, de gap indirecto, el túnel de banda a banda necesita un fonón: ahí las masas son un parámetro de
-ajuste.
+\item \textbf{Hacia los defectos:} si el campo pasa de unos $10^5$~V/cm. Se nota en la corriente en inversa y en la de bajo voltaje, que crecen y dependen menos de la temperatura, y en las interfaces de un absorbedor muy dopado.
+\item \textbf{No incluye los fonones.} En el silicio, de gap indirecto, el túnel de banda a banda necesita uno: ahí las masas son un parámetro de ajuste.
 \end{itemize}
 \end{purplebox}
 
@@ -406,6 +473,15 @@ la banda de conducción más baja y la de valencia más alta. La sección~\ref{s
 
 La energía $E_t$ se mide desde la más alta de las dos bandas de valencia, y la velocidad térmica es la menor de las dos capas. Si el defecto es donor o
 aceptor, su carga se reparte por igual entre los dos lados.
+
+\paragraph{Portadores que llegan por túnel}
+A un defecto de la interfaz también le llegan portadores que están lejos. En la figura~\ref{fig:tunel_defectos}(b), a los huecos del interior del absorbedor les cuesta energía llegar a la interfaz por la banda; por túnel van directo al defecto. SIM1D los suma a los que ya están ahí. Con $x_E$ la posición donde la banda vale $E$, y $\mathcal{T}$ la probabilidad~\eqref{eq:wkb} de llegar desde $x_E$ hasta la interfaz, el lado $s$ aporta en vez de $n^{(s)}$
+\begin{equation}
+n^{(s)}+N_C\int_{E_t}^{\EC^{(s)}}\mathcal{T}(E)\,\exp\!\left(-\frac{E-\EFn(x_E)}{\kT}\right)\frac{\dd E}{\kT},
+\label{eq:tunel_interfaz}
+\end{equation}
+e igual para los huecos, con la banda de valencia. La emisión $n_t^{(s)}$ crece en la misma proporción, energía por energía. Los portadores desaparecen en $x_E$, que es donde estaban, y las ecuaciones~\eqref{eq:pv_f} y~\eqref{eq:pv_u} siguen siendo las mismas. SCAPS-1D también tiene este túnel, pero solo en corriente continua \cite{scapsmanual}; aquí entra además en la
+capacitancia, la EQE y la respuesta en el tiempo.
 
 \subsection{Contactos}\label{sec:contactos}
 
@@ -540,7 +616,7 @@ f_t=\frac{c_n\,n_t}{\pi}\propto T^2\,\ee^{-(\EC-E_t)/\kT}
 para un nivel que intercambia electrones con la banda de conducción, y con $c_p\,p_t$ y $E_t-\EV$ si son huecos con la de valencia. En la curva C-f se ve un escalón, y $-f\,\dd C/\dd f$ tiene un máximo en $f_t$. Repetir la medida a varias temperaturas y graficar $\ln(f_t/T^2)$ contra
 $1/T$ da la energía del nivel: es la espectroscopia de admitancia \cite{walter1996}. La sección~\ref{sec:ej_schottky} lo hace paso a paso.
 
-En esta versión un defecto neutro recombina, pero su ocupación no aporta carga ni capacitancia. Para que aparezca en la C-f debe ser donor o aceptor.
+Un defecto neutro recombina, pero su ocupación no aporta carga ni capacitancia. Para que aparezca en la C-f debe tener carga en alguno de sus estados.
 
 \subsection{Medidas en el tiempo e iones móviles}\label{sec:tiempo}
 
@@ -549,7 +625,7 @@ Las ecuaciones~\eqref{eq:continuidad} completas describen cómo pasa la celda de
 \frac{\partial f}{\partial t}=c_n\left[n\,(1-f)-n_t\,f\right]-c_p\left[p\,f-p_t\,(1-f)\right].
 \label{eq:ocupacion}
 \end{equation}
-Entonces $R_n\neq R_p$, y a la corriente de los portadores se suma la de desplazamiento, $\varepsilon\,\partial\mathcal{E}/\partial t$. La suma de todas sigue siendo la misma en cualquier punto.
+Uno con varias cargas lleva una por cada una, la~\eqref{eq:cadena} sin igualarla a cero. Entonces $R_n\neq R_p$, y a la corriente de los portadores se suma la de desplazamiento, $\varepsilon\,\partial\mathcal{E}/\partial t$. La suma de todas sigue siendo la misma en cualquier punto.
 
 \paragraph{Apagar la luz}
 A circuito abierto, los portadores que quedan solo pueden recombinar, y el voltaje baja al ritmo en que desaparecen. Como en la base $\Delta n\propto\ee^{qV/\kT}$, la pendiente da un tiempo de vida aparente:

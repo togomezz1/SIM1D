@@ -7,7 +7,7 @@ authors:
     given-names: "Tomás"
     affiliation: "Instituto de Física, Universidad de Antioquia"
 version: 0.2.0
-date-released: 2026-12-30
+date-released: 2026-12-31
 license: MIT
 repository-code: "https://github.com/togomezz1/SIM1D"
 keywords:
@@ -18,4 +18,5 @@ keywords:
 abstract: >-
   Programa libre que resuelve en una dimensión la ecuación de Poisson y las de continuidad de electrones y huecos en una celda solar
   descrita capa por capa. Calcula la curva J-V, la eficiencia, la eficiencia cuántica, la capacitancia, la respuesta en el tiempo y los
-  perfiles internos. Incluye composición gradual, túnel, interferencia de la luz, estadística de Fermi-Dirac e iones móviles.
+  perfiles internos. Incluye composición gradual, defectos con varias cargas, túnel, interferencia de la luz, estadística de Fermi-Dirac e
+  iones móviles.

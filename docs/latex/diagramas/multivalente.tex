@@ -1,0 +1,23 @@
+\documentclass[border=2pt]{standalone}
+\input{comun}
+\tikzset{
+  estado/.style={circle, draw=mainpurple, fill=bgpurple, line width=0.9pt, minimum size=10.5mm, inner sep=0pt},
+  sube/.style={-{Stealth[length=2mm]}, draw=electron, line width=0.9pt},
+  baja/.style={-{Stealth[length=2mm]}, draw=naranja, line width=0.9pt},
+}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  \foreach \x/\carga/\cuantos [count=\i] in {0/{$D^{+}$}/ninguno, 3.55/{$D^{0}$}/un electrón, 7.1/{$D^{-}$}/dos electrones} {
+    \node[estado] (e\i) at (\x,0) {\carga};
+    \node[nota] at (\x,-1.62) {\cuantos};
+  }
+  \foreach \a/\b/\n in {e1/e2/1, e2/e3/2} {
+    \draw[sube] (\a) to[bend left=32] node[above=0.5pt, font=\footnotesize] {$c_{n\n}\,n+c_{p\n}\,p_{t\n}$} (\b);
+    \draw[baja] (\b) to[bend left=32] node[below=0.5pt, font=\footnotesize] {$c_{p\n}\,p+c_{n\n}\,n_{t\n}$} (\a);
+  }
+  \node[font=\footnotesize] at (1.775,0) {nivel $E_1$ (+/0)};
+  \node[font=\footnotesize] at (5.325,0) {nivel $E_2$ (0/$-$)};
+  \node[nota, text=electron] at (3.55,1.52) {captura un electrón o emite un hueco};
+  \node[nota, text=naranja] at (3.55,-2.12) {captura un hueco o emite un electrón};
+\end{tikzpicture}
+\end{document}

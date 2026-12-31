@@ -7,10 +7,11 @@ usan el mismo núcleo y dan los mismos Voc, Jsc y FF.
 | Contra qué | Casos | Mayor diferencia |
 |---|---|---|
 | Fórmulas con solución exacta, modelo básico | 34 | 0.9 % |
-| Fórmulas con solución exacta, opciones | 45 | 1.9 %; en una, 7 %, por un límite del modelo |
+| Fórmulas con solución exacta, opciones | 65 | 1.9 %; en una, 7 %, por un límite del modelo |
 | Otra solución numérica de las mismas ecuaciones | 48 dispositivos al azar y 56 celdas de artículos | 0.005 mA/cm² en régimen fotovoltaico; 0.17 % en directa fuerte |
 | SCAPS-1D, archivos originales | 226 resultados de 214 celdas distintas | 1.3 mV en Voc, 1.4 % en Jsc, 0.2 puntos en FF |
 | SCAPS-1D, artículos de revista | 65 resultados de 60 celdas distintas | 41 dentro de 4 % en eficiencia; ver abajo los demás |
+| COMSOL, Sentaurus, Lumerical, nextnano³ y Setfos | 44 comparaciones con resultados publicados, 5 de ellas de SCAPS-1D | Menos de 0.3 % en casi todo lo que no es túnel; con túnel o iones, hasta 24 % |
 | [Sesame](https://github.com/usnistgov/sesame) (NIST) | 2 heterouniones | 0.3 % en corriente, 1 mV en Voc |
 | [IonMonger](https://github.com/PerovskiteSCModelling/IonMonger), iones móviles | Una curva de ida y vuelta | 0.013 mA/cm² y 0.04 mV en Voc |
 | [tmm](https://pypi.org/project/tmm/), interferencia | 120 pilas de capas al azar | 2·10⁻⁷ de la luz |
@@ -69,6 +70,20 @@ cuatro veces más finos baja a 0.1 %.
 | Doble capa iónica | Poisson-Boltzmann para iones | 0.09 % |
 | Relajación de los iones | Tiempo de cargar las dos capas de Debye | 0.67 % |
 | Número de iones | No cambia | exacto |
+
+`python validation/exact_laws_defects.py`
+
+| Ley | Con qué se compara | Mayor diferencia |
+|---|---|---|
+| Carga en equilibrio | Suma sobre los estados, para defectos de tres a cinco cargas | < 0.0001 % |
+| Recombinación con varias cargas | Solución de [Decock y otros (2011)](https://scaps.elis.ugent.be/Decock%20TSF%202011.pdf), programada aparte | < 0.0001 % |
+| Encender la luz | Las mismas ecuaciones con un integrador de SciPy | 0.0004 % |
+| Capacitancia de un doble aceptor | Transformada de Fourier de la respuesta a un escalón de voltaje | 0.03 % |
+| Túnel hacia los defectos de una capa | Integral de [Hurkx y otros (1992)](https://doi.org/10.1109/16.121690) | < 0.0001 % |
+| Túnel hacia los defectos de una interfaz | La misma integral, en un campo uniforme | 0.008 % |
+| Interfaz entre dos materiales | Las ecuaciones integradas aparte, con Boltzmann y con Fermi-Dirac | < 0.0001 % |
+| Reciprocidad de Donolato | Con túnel hacia todos los defectos | 0.0001 % |
+| Conductancia a 1 mHz | Pendiente de la curva J-V, con túnel hacia una interfaz | 0.0001 % |
 
 Donde la diferencia pasa de 0.2 % la causa está en la fórmula, que es aproximada, y no en el cálculo. La mayor, 6.9 %, es un límite del
 modelo: las masas efectivas del silicio crecen con la temperatura, y SIM1D, como SCAPS, solo usa Nc y Nv proporcionales a T^1.5.
@@ -181,7 +196,65 @@ publicado no se puede confirmar:
   la publicada, incluso con el espectro de SCAPS. No está explicado. No viene de la ley de absorción: con ella SIM1D
   reproduce la generación de un archivo original de SCAPS (el de Patel) con 0.02 % de diferencia.
 
-## 5. Otros programas
+## 5. Programas comerciales
+
+SCAPS-1D no tiene estadística de Fermi-Dirac, interferencia, iones ni cálculos en el tiempo, y no publica un caso de cada tipo de túnel. Para esas opciones se
+buscaron programas comerciales que sí los tienen. No se tuvo acceso a ellos: se tomaron resultados que ya habían publicado sus fabricantes o los autores de un
+artículo, y SIM1D repitió cada caso con los mismos parámetros. Los puntos y sus fuentes están en [data/commercial](data/commercial).
+
+```bash
+python validation/commercial.py
+python validation/commercial_tunnel.py
+python validation/setfos.py
+```
+
+| Programa | Caso | Qué prueba | Mayor diferencia |
+|---|---|---|---|
+| COMSOL | [Homounión y heterounión con luz](https://github.com/usnistgov/sesame) | Modelo básico | 0.011 % |
+| Sentaurus, COMSOL y SCAPS-1D | [Celda de CdS/CdTe](https://arxiv.org/abs/1806.06919) hasta 0.8 V | Modelo básico | 0.002, 0.010 y 0.041 mA/cm² |
+| COMSOL | [Contacto de tungsteno sobre silicio](https://doc.comsol.com/6.4/doc/com.comsol.help.models.semicond.schottky_contact/models.semicond.schottky_contact.pdf) | Barrera de un metal | 0.06 % |
+| *Medidas* | El mismo contacto: Crowell, Sarace y Sze, *Trans. Metall. Soc. AIME* 233, 478 (1965) | Barrera de un metal | 10 mV; 4 mV desde 0.07 V |
+| COMSOL | [Celda de silicio](https://doc.comsol.com/6.4/doc/com.comsol.help.models.semicond.si_solar_cell_1d/models.semicond.si_solar_cell_1d.pdf) con 10¹⁹ cm⁻³ en el emisor | Fermi-Dirac | 0.06 mA/cm²; 0.05 mV en Voc |
+| nextnano³ | [Barrera sobre GaAs](https://www.nextnano.com/docu/nextnano3/tutorials/schottky_barrier.html) con 10¹⁸ cm⁻³ | Fermi-Dirac | 0.09 % |
+| COMSOL | [Vidrio con dos y tres capas antirreflejo](https://doc.comsol.com/6.4/doc/com.comsol.help.models.roptics.antireflective_coating_multilayer/models.roptics.antireflective_coating_multilayer.pdf) | Interferencia | 0.0002 puntos |
+| SCAPS-1D | [Celda de CIGS con un defecto anfótero](https://scaps.elis.ugent.be/Decock%20TSF%202011.pdf) | Varias cargas | 0.29 % en la C-f |
+| COMSOL | [Barrera de AlGaAs](https://doc.comsol.com/6.4/doc/com.comsol.help.models.semicond.heterojunction_tunneling/models.semicond.heterojunction_tunneling.pdf) a 300, 200 y 180 K | Túnel en una banda | 3 % sin túnel; con él, 5, 15 y 24 % |
+| COMSOL | [Diodo túnel de germanio](https://doc.comsol.com/6.4/doc/com.comsol.help.models.semicond.tunnel_diode/models.semicond.tunnel_diode.pdf) | Túnel de banda a banda | Forma de la curva: 1.9 % del máximo |
+| Lumerical | [Diodo de silicio](https://optics.ansys.com/hc/en-us/articles/360042272934-Silicon-diode) a 300, 330 y 360 K | Túnel hacia los defectos | 9, 10 y 14 % |
+| Setfos | [Celda de perovskita](https://zenodo.org/records/3591889) | Iones, frecuencia y tiempo | Ver abajo |
+
+- **Barrera de AlGaAs:** COMSOL usa otro modelo de túnel. Los autores de SCAPS ya habían visto que los dos dan corrientes
+  [bastante distintas](https://scaps.elis.ugent.be/Verschraegen%20TSF%202007.pdf). Al evaluar la fórmula de COMSOL con las bandas que da SIM1D, las diferencias bajan a 0.2, 0.4 y
+  1.9 %: lo demás es la fórmula. A 300 K, entre -0.6 y 0.15 V, la diferencia no pasa de 1 %.
+- **Diodo túnel:** el ejemplo de COMSOL usa una fórmula simplificada que da mil veces menos corriente, así que solo se compara la forma. Con esa misma
+  fórmula sobre las bandas de SIM1D, coincide dentro de 0.6 % del máximo.
+- **Diodo de silicio de Lumerical:** el dopaje se leyó de una imagen, y de él depende el campo en la unión. No se ajustó nada.
+- **Datos ajustados:** la generación de la celda de CdS/CdTe, que el artículo imprime con dos cifras, se fijó con la corriente a 0 V. La absorción y la
+  reflexión de la de CIGS, con las dos corrientes publicadas.
+
+Setfos simuló una misma celda de perovskita, con iones móviles y trampas, de seis maneras:
+
+| Medida | Mayor diferencia |
+|---|---|
+| Capacitancia a oscuras, de 1 Hz a 3 MHz | 2.8 % |
+| Capacitancia con luz, de 1 kHz a 1 MHz | 6.8 % |
+| Voc con cuatro intensidades de luz | 6 mV con la mayor; 16 mV con la menor |
+| Curva de ida y vuelta, a 0.5 y a 16 V/s | 5 y 9 mV cerca de Voc |
+| Salto de voltaje: carga de los contactos | 2.2 % |
+| Salto de voltaje: corriente mientras se mueven los iones | 19 %, cuando es menor que 6 mA/cm² |
+| Salto a 1.5 y a 1.2 V: cuándo los iones abren el paso | A los 51 y 149 µs; en Setfos, 58 y 190 µs |
+| Salto de voltaje: corriente después de eso | 3.1 % |
+| Dos pulsos de luz | 0.8 mA/cm² al encenderla; 0.3 mA/cm² en el resto |
+
+SIM1D reproduce todos los efectos, con diferencias mayores que en los demás casos. El artículo no dice dónde se absorbe la luz ni cuál es la resistencia del
+circuito en los saltos de voltaje, y las dos cuentan. No es error de cálculo: con pasos y mallas más finas el resultado cambia menos de 0.3 %.
+
+**Lo que no se encontró:** ningún resultado publicado, ni comercial ni de SCAPS, sirve para comparar el túnel hacia los defectos de una interfaz. Tampoco uno que
+muestre por separado el estrechamiento del gap con el dopaje. Esas dos partes solo tienen las comprobaciones de la sección 1.
+
+COMSOL, Sentaurus, Lumerical, nextnano y Setfos son marcas de sus dueños, que no tienen relación con SIM1D.
+
+## 6. Otros programas
 
 - **Sesame** (`tests/test_sesame.py`). No incluye emisión termoiónica en las interfaces, así que en SIM1D se puso una velocidad térmica muy
   grande para que esa barrera desapareciera. En dos heterouniones, las curvas a oscuras y con luz coinciden dentro de 0.3 %, y Voc, dentro de 1 mV.
@@ -200,18 +273,21 @@ publicado no se puede confirmar:
 - **Tesis de Gloeckler** (`python validation/cigs_gloeckler.py`). Siete celdas de CIGS, cuatro de ellas con el gap cambiando con la profundidad. La eficiencia coincide dentro de 0.2 puntos donde la
   tesis la da. Dos datos de entrada no están completos en ella, y el programa dice cómo se fijaron: uno, un tiempo de vida, se ajustó con las dos primeras celdas uniformes.
 
-## 6. Robustez y portabilidad
+## 7. Robustez y portabilidad
 
 - **Convergencia:** ningún fallo en 134 dispositivos al azar de materiales creíbles, con 7 a 60 capas. Tampoco en otros 164, de 4 a 15 capas, con túnel,
-  gradientes, defectos distribuidos, estrechamiento del gap y Fermi-Dirac puestos al azar. Con parámetros deliberadamente extremos falló en 0 de 65
-  con 5 capas, 1 de 24 con 10 y 3 de 12 con 20. El programa avisa.
+  gradientes, defectos distribuidos, estrechamiento del gap y Fermi-Dirac puestos al azar, ni en 156 con varias cargas y túnel hacia los defectos. Con
+  parámetros deliberadamente extremos falló en 0 de 65 con 5 capas, 1 de 24 con 10 y 3 de 12 con 20. El programa avisa.
+- **Tiempo:** ningún fallo al apagar la luz en 124 de esos dispositivos con varias cargas, ni en 42 a los que además se les pusieron iones móviles y se les
+  midió la curva de ida y vuelta. En 60 se siguió hasta que nada cambiara: la corriente final es la del estado estacionario, con una diferencia relativa menor
+  que 2·10⁻⁷.
 - **Malla:** en 57 dispositivos al azar, frente a mallas mucho más finas, el 95 % queda dentro de 0.07 mV en Voc,
   0.007 mA/cm² en Jsc y 0.4 % en corriente oscura.
 - **Procesador y compilador:** los ocho ejemplos y doce dispositivos al azar, con todas las opciones, se corrieron en el núcleo compilado para Apple Silicon
   y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre
   la marcha, en cuatro, salvo corrientes menores que 10⁻⁹ A/cm².
 - **Memoria:** ningún error con los detectores de Clang (AddressSanitizer y UndefinedBehaviorSanitizer).
-- **Sistemas:** GitHub instala SIM1D, corre las 201 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
+- **Sistemas:** GitHub instala SIM1D, corre las 278 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
   ([resultados](https://github.com/togomezz1/SIM1D/actions)).
 
 ## Errores que encontró esta validación
@@ -228,11 +304,16 @@ Ya están corregidos.
 - La corriente de túnel de banda a banda saltaba hasta 45 % en voltajes aislados, porque las energías se sumaban en puntos que se movían con las bandas.
 - En un tándem, el cálculo podía pasarse a otra solución de las ecuaciones, con la unión túnel bloqueada, y reportar sus parámetros.
 - Con túnel entre capas de gap ancho se perdían cifras al resolver el sistema lineal, y algunos dispositivos no convergían.
+- Al apagar la luz, tres dispositivos al azar no llegaban hasta el final. Donde los portadores o la ocupación de un defecto caían muy rápido, la fórmula del
+  tiempo pedía valores negativos. Y con varias cargas, restar dos ocupaciones casi iguales dejaba ruido cuando ya casi no había electrones.
 
 ## Datos y licencias
 
 - `data/hamrouni_2026/`: R. Hamrouni, A. Hamrouni, C. Azzeddine y S. Benramache, Zenodo (2026),
   [10.5281/zenodo.25155359](https://doi.org/10.5281/zenodo.25155359), con licencia CC BY 4.0.
+- `data/neukom_2019/`: puntos de las curvas de M. T. Neukom y otros, *ACS Appl. Mater. Interfaces* 11, 23320 (2019),
+  [10.1021/acsami.9b04991](https://doi.org/10.1021/acsami.9b04991), con licencia CC BY 4.0.
+- `data/commercial/`: pocos puntos de cada curva publicada, con su fuente. Las figuras son de sus autores y no están aquí.
 - Los archivos de [Le Corre](https://github.com/VMLC-PV/PVLC) y
   [Patel](https://github.com/sunraj-patel/perovskite-agents) no declaran licencia. Solo se citan; hay que descargarlos
   de su sitio.

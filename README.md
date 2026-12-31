@@ -40,8 +40,10 @@ contactos de banda plana o con barrera; y el espectro AM1.5G de la norma ASTM G1
 |---|---|
 | Resistencias en serie y en paralelo | Rejilla, vidrio conductor y cortocircuitos |
 | Defectos distribuidos en energía | Colas de banda y distribuciones uniformes o gaussianas |
+| Defectos con varias cargas | Anfóteros, dobles donores y dobles aceptores |
 | Composición gradual | Un gap que cambia con la profundidad, como en el CIGS |
 | Túnel | Picos delgados en una interfaz, contactos muy dopados y uniones túnel para celdas tándem |
+| Túnel hacia los defectos | Fugas donde el campo eléctrico es grande |
 | Interferencia óptica | Vidrio, antirreflejo y metal, con 18 materiales medidos |
 | Estadística de Fermi-Dirac | Capas muy dopadas |
 | Gap según la temperatura y el dopaje | Varshni y estrechamiento del gap |
@@ -134,9 +136,9 @@ for espesor in (0.2, 0.4, 0.6, 0.8):
 
 ## Validación
 
-SIM1D se comparó con 79 casos de solución exacta, con una segunda solución independiente de las mismas ecuaciones y con diez artículos. También con otros
-programas: [Sesame](https://github.com/usnistgov/sesame) (NIST), [IonMonger](https://github.com/PerovskiteSCModelling/IonMonger) para los iones móviles y
-[tmm](https://pypi.org/project/tmm/) para la interferencia. Y con 226 resultados de SCAPS-1D, con las celdas leídas de sus archivos originales:
+SIM1D se comparó con 99 casos de solución exacta, con una segunda solución independiente de las mismas ecuaciones y con diez artículos. También con otros
+programas libres: [Sesame](https://github.com/usnistgov/sesame) (NIST), [IonMonger](https://github.com/PerovskiteSCModelling/IonMonger) para los iones
+móviles y [tmm](https://pypi.org/project/tmm/) para la interferencia. Y con 226 resultados de SCAPS-1D, con las celdas leídas de sus archivos originales:
 
 | Mayor diferencia con SCAPS-1D | Voc | Jsc | FF |
 |---|---|---|---|
@@ -148,19 +150,33 @@ alto y su corriente puede diferir hasta 3 % según el gap.
 
 ![Curvas J-V y EQE de SCAPS-1D (puntos) y de SIM1D (líneas) en cuatro celdas](validation/scaps_vs_sim1d.png)
 
+Lo que SCAPS no calcula, o no publica con ejemplos, se comparó con resultados publicados de cinco programas comerciales:
+
+| Opción | Programa | Mayor diferencia |
+|---|---|---|
+| Fermi-Dirac, en una celda de silicio | COMSOL | 0.05 mV en Voc y 0.06 mA/cm² |
+| Fermi-Dirac, en una barrera Schottky | nextnano³ | 0.09 % |
+| Interferencia, en capas antirreflejo | COMSOL | 0.0002 puntos |
+| Túnel en una barrera, a 300 K | COMSOL | 1 % entre -0.6 y 0.15 V; 5 % en todo el rango |
+| Túnel hacia los defectos, a 300 K | Lumerical | 9 % |
+| Iones, capacitancia y tiempo, en una perovskita | Setfos | 2.8 % en la C-f a oscuras; hasta 19 % en un salto de voltaje |
+
+Con el túnel, casi toda la diferencia viene de que cada programa usa otra fórmula. El quinto es Sentaurus: en una celda de CdS/CdTe da lo mismo que SIM1D
+dentro de 0.002 mA/cm².
+
 El detalle, incluido lo que no coincide, está en [validation/README.md](validation/README.md) y en la sección 10 de la documentación.
 
 ## Lo que no incluye
 
-Dos y tres dimensiones, superficies texturizadas, túnel hacia defectos, movilidades que cambien con el dopaje, ni defectos anfóteros o metaestables. La sección 11 de
-la documentación explica qué implica cada ausencia y qué hacer mientras tanto.
+Dos y tres dimensiones, superficies texturizadas, movilidades que cambien con el dopaje, ni defectos metaestables. La sección 11 de la documentación
+da la lista completa, qué implica cada ausencia y qué hacer mientras tanto.
 
 No hay un número máximo de capas. Una simulación completa tarda cerca de 1 s con 7 capas y de 7 a 10 s con 100 (medido en un Mac con Apple Silicon).
 
 ## Documentación
 
 [**SIM1D_documentacion.pdf**](docs/SIM1D_documentacion.pdf) reúne la instalación, el manual, la teoría física, los métodos numéricos, la explicación del
-código, trece ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
+código, quince ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
 se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.githubusercontent.com/togomezz1/SIM1D/main/docs/SIM1D_overleaf.zip)
 (pide iniciar sesión).
 
@@ -170,7 +186,7 @@ se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.
 |---|---|
 | [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
 | [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
-| [`tests/`](tests) | 201 pruebas automáticas |
+| [`tests/`](tests) | 278 pruebas automáticas |
 | [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros programas, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
 | [`instaladores/`](instaladores) | Cómo se arma el programa para Windows, Linux y macOS |
@@ -198,6 +214,7 @@ Universidad de Antioquia.
 ## Licencia y datos
 
 El programa tiene licencia [MIT](LICENSE). Los datos de `validation/data/hamrouni_2026/` son de R. Hamrouni y otros, con licencia CC BY 4.0 y su
-[propia atribución](validation/data/hamrouni_2026/ATTRIBUTION.md). El espectro solar viene de la norma ASTM G173 (SMARTS, NREL) y la absorción del silicio, de Green y
+[propia atribución](validation/data/hamrouni_2026/ATTRIBUTION.md); los de `validation/data/neukom_2019/`, de M. T. Neukom y otros, con la misma licencia y
+[la suya](validation/data/neukom_2019/ATTRIBUTION.md). El espectro solar viene de la norma ASTM G173 (SMARTS, NREL) y la absorción del silicio, de Green y
 Keevers, *Prog. Photovolt.* 3, 189 (1995). Los índices de refracción son de [refractiveindex.info](https://refractiveindex.info), de dominio público (CC0); cada archivo de
 `src/sim1d/data/nk/` cita su medición. Las demás fuentes están en la documentación.

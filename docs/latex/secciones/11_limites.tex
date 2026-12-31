@@ -13,11 +13,11 @@
 Dos o tres dimensiones & No hay bordes de grano, contactos que cubran solo una parte ni corriente a lo largo de la capa & Usar propiedades promedio. Las pérdidas en la rejilla van en la resistencia en serie \\
 Superficies texturizadas & La luz cruza capas planas en dirección perpendicular. En el silicio real recorre más camino & Ajustar la reflectancia, o aumentar la absorción \\
 Otros espectros en la ventana & Solo está el AM1.5G, multiplicado por la concentración & Desde Python sirve cualquier luz (sección~\ref{sec:nucleo}) \\
-Túnel hacia defectos & En uniones muy dopadas con muchos defectos, la corriente inversa real es mayor & Subir la sección de captura hasta reproducir la medida \\
 Túnel con fonones & De banda a banda se supone un gap directo. En uno indirecto, como el del silicio, pasa mucha menos corriente & Usar la masa de túnel como parámetro de ajuste \\
 Movilidades variables & No cambian con el dopaje, la temperatura ni el campo & Escribir la que corresponde a cada capa y temperatura \\
-Ionización incompleta & Todos los dopantes dan su portador, también a baja temperatura o con niveles profundos & Escribir la densidad ionizada, o describirlos como defectos \\
-Defectos con varias cargas & Cada defecto es donor, aceptor o neutro. Los anfóteros y los metaestables no están & Poner dos defectos, uno donor y otro aceptor \\
+Ionización incompleta & Todos los dopantes dan su portador, también a baja temperatura o con niveles profundos & Describirlos como defectos, donores o aceptores. Así se hizo con la barrera de AlGaAs de la sección~\ref{sec:val_comerciales} \\
+Defectos metaestables & No están los que cambian de configuración según la luz o el voltaje que hayan recibido, como algunos del CIGS. SCAPS-1D sí los tiene & Calcular la celda con cada configuración \\
+Luz absorbida por los defectos & Un fotón no puede llevar un electrón de una banda a un defecto. SCAPS-1D sí lo tiene (efecto fotovoltaico de impurezas) & Nada. Solo cuenta en celdas pensadas para aprovecharla \\
 Reabsorción de la luz emitida & La recombinación radiativa se pierde completa & Usar un $B_{rad}$ menor: el que corresponde a la luz que sí escapa \\
 Excitones & Cada fotón absorbido da un electrón y un hueco libres. No vale en muchas celdas orgánicas & Otro programa. La recombinación de Langevin sí se agrega fácil (sección~\ref{sec:extender}) \\
 Varios iones a la vez & Un solo tipo por capa, positivo, que no sale de ella ni reacciona & Describir el que más se mueve \\
@@ -66,7 +66,7 @@ De lo más inmediato a lo más largo:
 \begin{enumerate}
 \item Elegir el espectro y cargar uno propio desde la ventana.
 \item Movilidades que dependan del dopaje y de la temperatura, con los modelos publicados para el silicio.
-\item Túnel hacia defectos, en las uniones y en las interfaces.
+\item Defectos metaestables, para el CIGS.
 \item Un modelo sencillo de atrapamiento de luz para superficies texturizadas.
 \item Dos dimensiones, y después tres. Las ecuaciones y los volúmenes finitos son los mismos: la corriente de Scharfetter y Gummel se usa en cada arista de una malla de triángulos \cite{bank1983}. Cambian la malla, el sistema lineal, que deja de ser una banda angosta, y la forma de dibujar el dispositivo.
 \end{enumerate}

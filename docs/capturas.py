@@ -19,8 +19,9 @@ from PIL import Image, ImageChops, ImageOps  # noqa: E402
 from PySide6.QtCore import QEventLoop, QPoint, QRect, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea  # noqa: E402
 
-from sim1d import load  # noqa: E402
+from sim1d import Defect, Level, load  # noqa: E402
 from sim1d.gui import app as gui, theme  # noqa: E402
+from sim1d.gui.widgets import DefectTable  # noqa: E402
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "latex" / "capturas"
 # Las pestañas de resultados, en su orden. Las que no se pidieron están ocultas.
@@ -105,6 +106,12 @@ def everything(device, conditions):
     conditions.compute_cv = conditions.compute_cf = conditions.compute_scan = conditions.compute_decay = True
 
 
+def trapped(device, conditions):
+    layer = device.layers[2]
+    layer.defects = [Defect("amphoteric", 1e15, 0.45, 1e-17, 1e-13, more=[Level(0.65, 1e-13, 1e-17)])]
+    layer.trap_tunnel, layer.mass_n, layer.mass_p = True, 0.1, 0.3
+
+
 def fading(device, conditions):
     conditions.compute_decay, conditions.decay_time = True, 5e-4
 
@@ -145,6 +152,11 @@ if __name__ == "__main__":
     w.panel._select(("layer", 2))
     wait(200)
     fold(w, ["Composición gradual"], "panel_gradual")
+    w = window("cigs_gradual", 1360, 3400, change=trapped, simulate=False)
+    w.panel._select(("layer", 2))
+    wait(200)
+    shoot(w, "panel_multivalente", next(t for t in w.panel.findChildren(DefectTable) if t.isVisible()))
+    fold(w, ["Túnel hacia los defectos"], "panel_tunel_defectos")
     w = window("tandem_perovskita_silicio", 1360, 1900, simulate=False)
     form(w, ("iface", 3), "panel_tunel")
     shoot(w, "panel_capas_tandem", w.panel.stack)

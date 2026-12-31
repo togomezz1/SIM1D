@@ -179,6 +179,29 @@ cigs.grading = Grading(
 print(f"El gap va de {cigs.at(0.0).Eg:.3f} a {cigs.at(1.0).Eg:.3f} eV")
 \end{python}
 
+\paragraph{Defectos con varias cargas y túnel hacia ellos}
+Un doble aceptor en el CdTe, con el túnel hacia los defectos de la capa y de la unión con el CdS:
+\begin{python}
+from sim1d import Level
+
+celda, condiciones = load_example("cds_cdte")
+cdte, union = celda.layers[2], celda.interfaces[1]
+cdte.Na, union.defects[0].Nt = 1e16, 1e12
+cdte.defects = [Defect("double_acceptor", Nt=1e15, Et=0.25,    # el primer electrón
+                       sigma_n=1e-14, sigma_p=1e-14,
+                       more=[Level(0.75, 1e-15, 1e-13)])]      # y el segundo
+for tunel in (False, True):
+    for lugar in (cdte, union):
+        lugar.trap_tunnel = tunel
+        lugar.mass_n = lugar.mass_p = 0.2
+    m = run(celda, condiciones).metrics
+    print(f"{'con' if tunel else 'sin'} túnel: {m.Voc:.3f} V, {m.eta:.2f} %")
+\end{python}
+\begin{consola}
+sin túnel: 0.923 V, 19.11 %
+con túnel: 0.914 V, 18.84 %
+\end{consola}
+
 \paragraph{Interferencia y capas ópticas}
 Un antirreflejo sobre el vidrio, y a dónde va la luz de 550~nm:
 \begin{python}

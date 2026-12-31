@@ -10,8 +10,8 @@ import numpy as np
 
 from estilo import (AMBAR, FONDO, GRIS, HERE, KB, MORADO, NARANJA, RAMPA, TINTA, TURQUESA, bands, expand, figure, fine_mesh,
                     layer_axis, metrics, panel, save, solver)
-from sim1d import Contact, Defect, Device, Layer, _core, load_example, optics, run
-from sim1d.model import OpticalLayer
+from sim1d import Contact, Defect, Device, Layer, Level, _core, load_example, optics, run
+from sim1d.model import Interface, OpticalLayer
 
 DASH, DOTS = (0, (4, 2)), (0, (2, 2))
 
@@ -612,6 +612,120 @@ def tiempo():
         f"; exponente con la tolerancia {np.polyfit(np.log(tol[2:]), np.log(error[2:]), 1)[0]:.2f}"
 
 
+# ------------------------------------------------- defectos con varias cargas y túnel hacia ellos
+
+def cargas():
+    """Probabilidad de cada carga de un defecto anfótero según el nivel de Fermi."""
+    import exact_laws_defects as laws
+    d = Defect("amphoteric", 1e15, 0.45, more=[Level(0.65)])
+    EF = np.linspace(0.2, 0.9, 281)
+    P = np.array([laws.states(d, e) for e in EF])
+    fig, ax = figure(height=5.0, width=6.9)
+    for k, (name, color) in enumerate((("$D^+$", MORADO), ("$D^0$", GRIS), ("$D^-$", NARANJA))):
+        ax.plot(EF, P[:, k], color=color)
+        ax.text((0.27, 0.55, 0.83)[k], 1.06, name, color=color, ha="center", va="center", fontsize=9)
+    for e in (0.45, 0.65):
+        ax.axvline(e, color=GRIS, lw=0.7, ls=DOTS)
+    ax.set(xlabel=r"Nivel de Fermi sobre $E_V$ (eV)", ylabel="Probabilidad", xlim=(0.2, 0.9), ylim=(0, 1.13), yticks=[0, 0.5, 1])
+    ax.set_xticks([0.2, 0.45, 0.65, 0.9], ["0.2", "$E_1$ = 0.45", "$E_2$ = 0.65", "0.9"])
+    save(fig, "cargas")
+    return f"cargas: D0 llega a {P[:, 1].max():.3f}; donde D+ y D0 se igualan, E_F = {np.interp(0, P[:, 1] - P[:, 0], EF):.3f} eV"
+
+
+SLOW, FAST = 1e-17, 1e-13
+
+
+def _amphoteric(kind):
+    device, cond = load_example("cigs_gradual")
+    layer = device.layers[-1]
+    layer.grading, layer.tau_n, layer.tau_p = None, 0.0, 0.0
+    layer.defects = {"sin": [], "anfótero": [Defect("amphoteric", 1e15, 0.45, SLOW, FAST, more=[Level(0.65, FAST, SLOW)])],
+                     "pareja": [Defect("donor", 1e15, 0.45, SLOW, FAST), Defect("acceptor", 1e15, 0.65, FAST, SLOW)]}[kind]
+    cond.compute_dark, cond.v_step = False, 0.01
+    r = run(device, cond)
+    return r.V[:len(r.J_light)], r.J_light, r.wavelength, r.eqe, r.metrics
+
+
+def anfotero():
+    """Un defecto anfótero no equivale a un donor y un aceptor: CIGS uniforme de 1.04 eV."""
+    with ProcessPoolExecutor() as pool:
+        out = dict(zip(("sin", "anfótero", "pareja"), pool.map(_amphoteric, ("sin", "anfótero", "pareja"))))
+    fig, (a, b) = figure(1, 2, height=5.8)
+    for kind, color, ls, name in (("anfótero", MORADO, "-", "un defecto anfótero"), ("pareja", NARANJA, "-", "un donor y un aceptor"), ("sin", GRIS, DASH, "sin defectos")):
+        V, J, wl, qe, m = out[kind]
+        a.plot(V, J, color=color, ls=ls, lw=1.2 if kind == "sin" else 1.6, label=name)
+        b.plot(wl, qe, color=color, ls=ls, lw=1.2 if kind == "sin" else 1.6)
+    a.axhline(0, color=GRIS, lw=0.8)
+    a.set(xlabel="Voltaje (V)", ylabel="Densidad de corriente (mA/cm²)", xlim=(0, 0.65), ylim=(-43, 10))
+    a.legend(loc="upper left", bbox_to_anchor=(0.02, 0.86))
+    panel(a, "a", "Curva J-V")
+    b.set(xlabel="Longitud de onda (nm)", ylabel="EQE (%)", xlim=(300, 1200), ylim=(0, 100))
+    panel(b, "b", "Eficiencia cuántica")
+    save(fig, "anfotero")
+    return "anfotero: " + "; ".join(f"{k}: Voc {o[4].Voc:.3f}, Jsc {o[4].Jsc:.2f}, FF {o[4].FF:.1f}, eta {o[4].eta:.2f}" for k, o in out.items())
+
+
+def _reverse(job):
+    """Corriente en inversa de la unión p-n, con 1e18 dopantes de cada lado."""
+    T, tunnel, V = job
+    device, _ = load_example("union_pn_didactica")
+    device.layers[0].Na = device.layers[1].Nd = 1e18
+    for layer in device.layers:
+        layer.trap_tunnel, layer.mass_n, layer.mass_p = tunnel, 0.25, 0.25
+    s = _core.Solver(device.to_core(T))
+    s.solve_equilibrium()
+    J = []
+    for v in V:
+        s.solve(-float(v))
+        J.append(-s.current())
+    p = s.profile()
+    return np.array(J), abs(p["field"]).max()
+
+
+def _doped_cdte(job):
+    N, tunnel = job
+    device, cond = load_example("cds_cdte")
+    device.layers[2].Na = N
+    device.interfaces[1] = Interface([Defect("neutral", 1e12, 0.75)], mass_n=0.2, mass_p=0.2, trap_tunnel=tunnel)
+    return metrics((device, cond))
+
+
+def fugas():
+    """Túnel hacia los defectos: cuánto aumenta la captura, corriente en inversa de un diodo y voltaje de una celda."""
+    import exact_laws_defects as laws
+    V, temperatures = np.r_[0.02, 0.05, np.arange(0.1, 3.01, 0.1)], (250.0, 300.0, 350.0)
+    doping = np.geomspace(1e14, 1e17, 13)
+    with ProcessPoolExecutor() as pool:
+        J = list(pool.map(_reverse, [(T, on, V) for T in temperatures for on in (False, True)]))
+        cell = np.array(list(pool.map(_doped_cdte, [(N, on) for on in (False, True) for N in doping]))).reshape(2, -1, 4)
+    fig, (a, b, c) = figure(1, 3, height=6.0)
+    F, colors = np.geomspace(1e4, 2e6, 81), (RAMPA[0], RAMPA[2], RAMPA[4])
+    gain = {T: np.array([1 + laws.enhancement(0.56 / (KB * T), f, 0.25, KB * T) for f in F]) for T in temperatures}
+    for T, color in zip(temperatures, colors):
+        a.loglog(F, gain[T], color=color, label=f"{T:.0f} K")
+    a.set(xlabel="Campo eléctrico (V/cm)", ylabel="Captura con túnel / sin túnel", xlim=(1e4, 2e6), ylim=(1, 1e6))
+    a.legend(loc="upper left")
+    panel(a, "a", "Aumento de la captura")
+    for k, color in enumerate(colors):
+        b.semilogy(-V, J[2 * k][0], color=color, ls=DASH, lw=1.2)
+        b.semilogy(-V, J[2 * k + 1][0], color=color)
+    for ls, name in (("-", "con túnel"), (DASH, "sin túnel")):
+        b.plot([], [], color=GRIS, ls=ls, lw=1.2, label=name)
+    b.legend(loc="upper right")
+    b.set(xlabel="Voltaje (V)", ylabel="Corriente en inversa (A/cm²)", xlim=(-3, 0), ylim=(1e-11, 1e-1))
+    panel(b, "b", "Diodo de silicio")
+    c.semilogx(doping, cell[0, :, 0], color=GRIS, ls=DASH, lw=1.2, label="sin túnel")
+    c.semilogx(doping, cell[1, :, 0], color=MORADO, label="con túnel")
+    c.set(xlabel="Dopaje del CdTe (cm$^{-3}$)", ylabel="$V_{oc}$ (V)", xlim=(1e14, 1e17), ylim=(0.7, 0.9))
+    c.legend(loc="lower left")
+    panel(c, "c", "Celda de CdS/CdTe")
+    save(fig, "fugas")
+    k = np.argmin(abs(V - 1.0))
+    return (f"fugas: a -1 V, sin y con túnel: {[f'{J[2 * i][0][k]:.2e} {J[2 * i + 1][0][k]:.2e}' for i in range(3)]}; campo {J[3][1]:.2e} V/cm a -3 V; "
+            f"ganancia a 300 K con 1e5, 5e5 y 1e6 V/cm: {np.interp(np.log([1e5, 5e5, 1e6]), np.log(F), gain[300.0])}; "
+            f"Voc {[(f'{n:.1e}', round(float(x), 4), round(float(y), 4)) for n, x, y in zip(doping, cell[0, :, 0], cell[1, :, 0])]}")
+
+
 # ---------------------------------------------------------------------- validación
 
 def _contact(job):
@@ -669,6 +783,148 @@ def val_opciones():
            f"capacitancia, mayor diferencia {100 * np.abs(C[:, 1] / C[:, 0] - 1).max():.3f} %; lámina {worst:.1e}"
 
 
+def _published(job):
+    """Curvas de SIM1D para comparar con las publicadas."""
+    kind, *a = job
+    import commercial
+    import commercial_tunnel as tunnel
+    import setfos
+    if kind == "silicio":
+        return commercial.silicon_cell(*a)
+    if kind == "cdte":
+        return commercial.cdte(*a)
+    if kind == "schottky":
+        return commercial.schottky(*a)
+    if kind == "barrera":
+        T, on, V = a
+        return tunnel.sweep(tunnel.solver(tunnel.barrier_device(T, on), T), V)
+    if kind == "esaki":
+        theirs, V = a
+        s, J = tunnel.esaki(not theirs), []
+        for v in V:
+            s.solve(float(v))
+            J.append(s.current() + (tunnel.sze(s.profile()) if theirs else 0.0))
+        return np.array(J)
+    if kind == "hurkx":
+        T, V = a
+        return tunnel.currents(tunnel.silicon_diode(T, True), V) / tunnel.currents(tunnel.silicon_diode(T, False), V)
+    if kind == "pulsos":
+        return setfos.two_pulses()
+    if kind == "salto":
+        return setfos.step(*a)
+    s = setfos.solver(setfos.CELL_OHM)  # capacitancia, con luz o sin ella
+    if a[0]:
+        setfos.shine(s)
+    s.solve(0.0)
+    return setfos.capacitance(s, a[1])
+
+
+OPEN = dict(ls="", mfc="white", mew=1.1)
+
+
+def val_comerciales():
+    """SIM1D frente a COMSOL, Sentaurus, SCAPS y Lumerical, con los resultados que ellos publican."""
+    from commercial import DATA, table
+    V, x, U = np.r_[0, np.linspace(0.3, 0.62, 65)], np.linspace(0.004, 0.26, 65), np.linspace(-1.2, -0.05, 24).round(4).tolist()
+    W, D, temperatures = np.linspace(0, 0.0944, 60), np.linspace(0.1, 0.36, 14), (180.0, 200.0, 300.0)
+    jobs = [("silicio", V, True), ("silicio", V, False), ("schottky", x), ("esaki", False, W), ("esaki", True, W),
+            *[("cdte", p) for p in ("Sentaurus", "Sesame", "COMSOL", "SCAPS")],
+            *[("barrera", T, on, U) for T in temperatures for on in (False, True)], *[("hurkx", T, D) for T in (300, 330, 360)]]
+    with ProcessPoolExecutor() as pool:
+        out = list(pool.map(_published, jobs))
+    fig, ((a, b, c), (d, e, f)) = figure(2, 3, height=11.8)
+
+    t = table(DATA / "comsol_silicon_iv.csv")
+    a.plot(V, out[1], color=NARANJA, ls=DASH, lw=1.2, label="Boltzmann")
+    a.plot(V, out[0], color=MORADO, label="Fermi–Dirac")
+    a.plot(t["V"], t["J"], "o", ms=3.8, mec=TINTA, label="COMSOL", **OPEN)
+    a.set(xlabel="Voltaje (V)", ylabel="Corriente (mA/cm²)", xlim=(0.35, 0.63), ylim=(-5, 38))
+    a.legend(loc="lower left")
+    panel(a, "a", "Celda de silicio")
+
+    worst = {}
+    for k, (name, color) in enumerate((("Sentaurus", MORADO), ("Sesame", TURQUESA), ("COMSOL", NARANJA), ("SCAPS", AMBAR))):
+        v, theirs, ours = out[5 + k]
+        b.plot(v, 1e3 * (ours - theirs), color=color, marker="o", ms=2.4, lw=1.3, label="SCAPS-1D" if name == "SCAPS" else name)
+        worst[name] = np.abs(ours - theirs)[v <= 0.801].max()
+    b.axhline(0, color=GRIS, lw=0.8)
+    b.set(xlabel="Voltaje (V)", ylabel="SIM1D − programa (µA/cm²)", xlim=(0, 0.8), ylim=(-50, 25))
+    b.legend(loc="lower left")
+    panel(b, "b", "Celda de CdS/CdTe")
+
+    t, m = table(DATA / "comsol_schottky.csv"), table(DATA / "crowell_1965.csv")
+    c.semilogy(x, out[2], color=MORADO, label="SIM1D")
+    c.semilogy(t["V"][::2], t["J"][::2], "o", ms=3.8, mec=TINTA, label="COMSOL", **OPEN)
+    c.semilogy(m["V"], m["J"], "x", ms=4, color=NARANJA, mew=1.1, label="medido")
+    c.set(xlabel="Voltaje (V)", ylabel="Corriente (A/cm²)", xlim=(0, 0.26), ylim=(1e-5, 2))
+    c.legend(loc="upper left")
+    panel(c, "c", "Tungsteno sobre silicio")
+
+    for k, (T, color) in enumerate(zip(temperatures, (RAMPA[0], RAMPA[2], RAMPA[4]))):
+        t = table(DATA / "comsol_tunnelling.csv", T=T)
+        t = t[t["V"] < 0]
+        for on, ls, mark in ((0, DASH, "s"), (1, "-", "o")):
+            d.semilogy(U, -out[9 + 2 * k + on], color=color, ls=ls, lw=1.6 if on else 1.2, label=f"{T:.0f} K" if on else None)
+            d.semilogy(t["V"][::2], -t["con" if on else "sin"][::2], mark, ms=3.4, mec=color, **OPEN)
+    d.set(xlabel="Voltaje (V)", ylabel="Corriente en inversa (A/cm²)", xlim=(-1.25, 0), ylim=(0.1, 3e5))
+    d.legend(loc="upper right", handlelength=1.2, borderaxespad=0.1)
+    panel(d, "d", "Barrera de AlGaAs")
+
+    t = table(DATA / "comsol_tunnel_diode.csv")
+    e.plot(1e3 * W, out[4] / out[4].max(), color=NARANJA, ls=DASH, lw=1.2, label="su fórmula")
+    e.plot(1e3 * W, out[3] / out[3].max(), color=MORADO, label="SIM1D")
+    e.plot(1e3 * t["V"], t["J"] / t["J"].max(), "o", ms=3.8, mec=TINTA, label="COMSOL", **OPEN)
+    e.set(xlabel="Voltaje (mV)", ylabel="Corriente / máximo", xlim=(0, 95), ylim=(0, 1.08))
+    e.legend(loc="upper right", bbox_to_anchor=(1.04, 1.04), handlelength=1.4)
+    panel(e, "e", "Diodo túnel de germanio")
+
+    for k, (T, color) in enumerate(zip((300, 330, 360), (RAMPA[0], RAMPA[2], RAMPA[4]))):
+        t = table(DATA / "lumerical_diode.csv", T=T)
+        f.plot(D, out[15 + k], color=color, label=f"{T} K")
+        f.plot(t["V"], t["con"] / t["sin"], "o", ms=3.8, mec=color, **OPEN)
+    f.set(xlabel="Voltaje (V)", ylabel="Corriente con túnel / sin túnel", xlim=(0.1, 0.36), ylim=(1, 3.6))
+    f.legend(loc="lower left", handlelength=1.2)
+    panel(f, "f", "Diodo de silicio")
+    save(fig, "val_comerciales")
+    return f"val_comerciales: mayor diferencia en el CdTe hasta 0.8 V [mA/cm2] {({k: round(float(v), 4) for k, v in worst.items()})}; " \
+           f"máximo del diodo túnel, SIM1D {out[3].max():.0f} y su fórmula {out[4].max():.3f} A/cm2"
+
+
+def val_setfos():
+    """SIM1D frente a Setfos en una perovskita con iones: capacitancia, saltos de voltaje y pulsos de luz."""
+    from commercial import table
+    from setfos import DATA
+    freq = np.geomspace(1, 3e6, 60)
+    with ProcessPoolExecutor() as pool:
+        out = list(pool.map(_published, [("C", False, freq), ("C", True, freq), ("salto", 1.5), ("salto", 1.2), ("pulsos",)]))
+    fig, (a, b, c) = figure(1, 3, height=6.2)
+    for C, name, color, label in ((out[1], "capacitance_light.csv", NARANJA, "con luz"), (out[0], "capacitance_dark.csv", MORADO, "a oscuras")):
+        t = table(DATA / name)
+        t = t[t["f"] < 3.2e6]
+        a.loglog(freq, C, color=color, label=label)
+        a.loglog(t["f"], t["C"], "o", ms=3.4, mec=color, **OPEN)
+    a.set(xlabel="Frecuencia (Hz)", ylabel="Capacitancia (nF/cm²)", xlim=(1, 4e6), ylim=(10, 1e4), xticks=[1, 1e2, 1e4, 1e6])
+    a.legend(loc="upper right")
+    a.minorticks_off()
+    panel(a, "a", "Capacitancia")
+    for (t, theirs, ours, printed), color, name in ((out[2], MORADO, "1.5 V"), (out[3], NARANJA, "1.2 V")):
+        b.loglog(1e6 * t, ours, color=color, label=name)
+        b.loglog(1e6 * t[printed][::2], theirs[printed][::2], "o", ms=3.0, mec=color, **OPEN)
+    b.set(xlabel="Tiempo (µs)", ylabel="Corriente (mA/cm²)", xlim=(8e-3, 2e5), ylim=(0.3, 400), xticks=[1e-2, 1, 1e2, 1e4])
+    b.legend(loc="lower left")
+    b.minorticks_off()
+    panel(b, "b", "Salto de voltaje")
+    p = table(DATA / "pulses.csv")
+    c.axvspan(-156.25, -56.3, color=FONDO, lw=0, zorder=0)
+    c.axvspan(0, 100, color=FONDO, lw=0, zorder=0)
+    c.plot(*out[4], color=MORADO)
+    c.plot(p["t"], p["J"], "o", ms=3.0, mec=MORADO, **OPEN)
+    c.set(xlabel="Tiempo (µs)", ylabel="Corriente (mA/cm²)", xlim=(-170, 112), ylim=(-10.5, 1))
+    panel(c, "c", "Dos pulsos de luz")
+    save(fig, "val_setfos")
+    return "val_setfos"
+
+
 def val_ionmonger():
     """Solo las corrientes de SIM1D y su diferencia con IonMonger: el archivo de referencia no se distribuye."""
     data = np.genfromtxt(HERE / "datos" / "ionmonger.csv", delimiter=",", names=True)
@@ -689,4 +945,5 @@ def val_ionmonger():
 
 
 FIGURES = [correcciones, distribuciones, gradual, interferencia, resistencias, emisor, antirreflejo, cigs, tandem_bandas, tandem, schottky,
-           histeresis, decaimiento, tiempo, val_opciones, val_ionmonger]
+           histeresis, decaimiento, tiempo, cargas, anfotero, fugas, val_opciones, val_comerciales, val_setfos,
+           val_ionmonger]
