@@ -114,6 +114,15 @@ public:
             for (int r = 0; r < n_; ++r) b[r] -= left_[i][r] * y[i];
     }
 
+    // Signo del determinante de la matriz ya factorizada.
+    int determinant_sign() const {
+        int s = 1;
+        for (int j = 0; j < n_; ++j) s *= (piv_[j] != j ? -1 : 1) * (a_[index(j, j)] < 0.0 ? -1 : 1);
+        const size_t m = left_.size();
+        for (size_t j = 0; j < m; ++j) s *= (small_piv_[j] != j ? -1 : 1) * (small_[j * m + j] < 0.0 ? -1 : 1);
+        return s;
+    }
+
 private:
     struct Entry { int row, col; double v; };
 

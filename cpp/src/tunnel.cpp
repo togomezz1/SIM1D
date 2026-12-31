@@ -325,4 +325,70 @@ std::array<double, 2> Solver::follow_barriers(const BandMatrix& J, std::vector<d
     return extra;
 }
 
+// Dice si el dispositivo se quedaría en el estado estacionario actual. Con una unión túnel puede haber
+// una solución intermedia de la que se aleja con cualquier perturbación, y Newton no las distingue. Si M
+// es la acumulación de carga, las perturbaciones crecen como exp(a t) con det(J + a M) = 0: basta ver si
+// el determinante cambia de signo entre a = 0 y un valor mayor que cualquier rapidez física.
+bool Solver::stable() {
+    const Stored before = past_[0];
+    past_[0] = store();
+    past_[0].ions = before.ions;
+    if (has_ions() && ions_follow_) ion_rule_ = {1e-8 / ion_time(), -1e-8 / ion_time(), 0.0};
+    const auto sign = [&](double a) {
+        rule_ = a > 0 ? TimeRule<double>{a, -a, 0.0} : TimeRule<double>();
+        assemble_newton();
+        sys_.J.factorize();
+        return sys_.J.determinant_sign();
+    };
+    update_channels();
+    const int moving = sign(1e18);
+    int still = sign(0.0);
+
+    if (Rs_ > 0) {  // el circuito externo lo multiplica por 1 + Rs (Gsh + dJ/dV)
+        std::vector<double> e = voltage_column();
+        sys_.J.solve(e);
+        const double slope = follow_barriers(sys_.J, e, 1, 1e-6)[0] + current_response(e, 0.0);
+        if (1.0 + Rs_ * (Gsh_ + (forward_left_ ? kQ : -kQ) * slope) < 0.0) still = -still;
+    }
+
+    // A J le falta cómo cambia el traslape de las bandas de cada unión con el potencial: una fila por
+    // unión, así que el determinante queda multiplicado por el de una matriz de ese tamaño.
+    std::vector<Junction> tunnels;
+    for (const Junction& j : junctions_)
+        if (dev_.interfaces[j.iface].band_to_band) tunnels.push_back(j);
+    const size_t m = tunnels.size();
+    std::vector<double> M(m * m, 0.0);
+    const std::vector<double> u = u_;
+    for (size_t c = 0; c < m; ++c) {
+        std::vector<double> d(size_t(nv_) * num_nodes(), 0.0);
+        d[nv_ * tunnels[c].n + kV] = -1.0;
+        d[nv_ * tunnels[c].p + kW] = 1.0;
+        sys_.J.solve(d);
+        double largest = 1e-300;
+        for (int i = 0; i < num_nodes(); ++i) largest = std::max(largest, std::abs(d[nv_ * i + kU]));
+        M[c * m + c] = 1.0;
+        for (const double side : {0.01 / largest, -0.01 / largest}) {
+            for (int i = 0; i < num_nodes(); ++i) u_[i] = u[i] + side * d[nv_ * i + kU];
+            update_channels();
+            u_ = u;
+            for (const Channel& f : channels_)
+                for (size_t r = 0; r < m; ++r)
+                    if (f.from != f.to && f.a == tunnels[r].n && f.b == tunnels[r].p) M[r * m + c] += channel_flow(f) / (2.0 * side);
+        }
+    }
+    for (size_t j = 0; j < m; ++j) {  // signo del determinante por eliminación con pivoteo
+        size_t p = j;
+        for (size_t r = j + 1; r < m; ++r)
+            if (std::abs(M[r * m + j]) > std::abs(M[p * m + j])) p = r;
+        if (p != j) std::swap_ranges(&M[j * m], &M[j * m] + m, &M[p * m]), still = -still;
+        if (M[j * m + j] < 0.0) still = -still;
+        for (size_t r = j + 1; r < m; ++r)
+            for (size_t c = m; c-- > j;) M[r * m + c] -= M[r * m + j] / M[j * m + j] * M[j * m + c];
+    }
+    update_channels();
+    rule_ = ion_rule_ = {};
+    past_[0] = before;
+    return still == moving;
+}
+
 }  // namespace sim1d

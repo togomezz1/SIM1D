@@ -94,10 +94,12 @@ def test_tunnel_current_has_no_steps():
     assert np.abs(np.diff(J, 2)).max() < 0.01 * max(J)
 
 
-def test_a_tandem_stays_on_its_branch():
-    """Con esta unión túnel el tándem tiene dos soluciones. Desde cortocircuito siempre se sigue la que conduce."""
+@pytest.mark.parametrize("doping", [3.5e19, 5e19])
+def test_a_tandem_stays_on_its_branch(doping):
+    """Con esta unión túnel el tándem tiene dos soluciones estables y una inestable. Se sigue la que conduce, que
+    es a la que llega el dispositivo al encender la luz."""
     device, cond = load_example("tandem_perovskita_silicio")
-    device.layers[3].Na = device.layers[4].Nd = 5e19
+    device.layers[3].Na = device.layers[4].Nd = doping
     cond.compute_dark = cond.compute_qe = False
     r = run(device, cond)
     P = -r.V[: len(r.J_light)] * r.J_light

@@ -240,6 +240,7 @@ private:
     void update_channels();
     double barrier_change(const std::vector<double>& y, int parts, int part, std::vector<double>& out);
     std::array<double, 2> follow_barriers(const BandMatrix& J, std::vector<double>& x, int parts, double tol);
+    bool stable();
 
     Device dev_;
     double Vt_;

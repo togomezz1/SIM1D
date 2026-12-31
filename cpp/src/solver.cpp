@@ -585,7 +585,8 @@ void Solver::solve(double V) {
     newton_its_ = 0;
     stand_still();
     double done = voltage(), step = V - done;
-    // Con túnel de banda a banda puede haber más de una solución: pasos cortos para seguir la misma.
+    // Con túnel de banda a banda puede haber más de una solución: pasos cortos para seguir la misma, y
+    // solo se acepta si es estable.
     const bool several = std::any_of(dev_.interfaces.begin(), dev_.interfaces.end(), [](const Interface& f) { return f.band_to_band; });
     const double max_step = several ? 0.05 : 0.1;  // [V]
     if (std::abs(step) > max_step) step = std::copysign(max_step, step);
@@ -605,7 +606,7 @@ void Solver::solve(double V) {
         const State start = state();
         const double inside = V_;
         connect(next);
-        if (attempt() && !jumped(start, next - done)) {
+        if (attempt() && !jumped(start, next - done) && (!several || stable())) {
             settled_ = true;
             done = next;
             if (done == V) return;
