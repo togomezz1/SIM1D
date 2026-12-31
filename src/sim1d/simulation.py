@@ -276,6 +276,25 @@ def _decay(solver: _core.Solver, cond: Conditions, voc: float | None, t: np.ndar
     return Decay(t, np.array(y), cond.decay_open)
 
 
+def make_solver(device: Device, cond: Conditions) -> _core.Solver | _core.Solver2D:
+    """El núcleo listo para el dispositivo: en una dimensión o, si describe la dirección lateral, en dos."""
+    core = device.to_core(cond.T, cond.fermi_dirac)
+    if device.lateral is None:
+        return _core.Solver(core)
+    return _core.Solver2D(core, device.lateral.to_core(device, cond.T, cond.light_side))
+
+
+def _check_2d(device: Device, cond: Conditions) -> list[str]:
+    """Lo que se pide y todavía no se puede calcular en dos dimensiones, o no tiene sentido."""
+    names = {"compute_cv": "la curva C-V", "compute_cf": "la curva C-f", "compute_scan": "el barrido en el tiempo", "compute_decay": "el decaimiento"}
+    out = [f"En dos dimensiones todavía no se calcula {name}." for key, name in names.items() if getattr(cond, key)]
+    lat = device.lateral
+    shade = sum(s.to_um - s.from_um for _, s, face in lat.spans() if face == cond.light_side and not s.transparent)
+    if cond.illuminated and cond.suns > 0 and shade > (1 - 1e-9) * lat.width_um:
+        out.append("El metal tapa toda la cara iluminada: deje un tramo libre o márquelo como transparente.")
+    return out
+
+
 def _steps(start: float, stop: float, step: float) -> np.ndarray:
     return start + step * np.arange(int(round((stop - start) / step)) + 1)
 
@@ -283,6 +302,9 @@ def _steps(start: float, stop: float, step: float) -> np.ndarray:
 def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool] | None = None) -> Result:
     """Simula el dispositivo. `progress(fracción, mensaje)` devuelve False para cancelar."""
     problems = device.validate() + cond.validate()
+    flat = device.lateral is None
+    if not flat and not problems:
+        problems = _check_2d(device, cond)
     if problems:
         raise ValueError("\n".join(problems))
 
@@ -304,9 +326,10 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
 
     tick("Equilibrio")
     external = cond.Rs, 1 / cond.Rsh if cond.Rsh > 0 else 0.0
-    solver = _core.Solver(device.to_core(cond.T, cond.fermi_dirac))
+    solver = make_solver(device, cond)
     solver.set_external(*external)
-    solver.set_ions_follow(cond.ions_follow)
+    if flat:
+        solver.set_ions_follow(cond.ions_follow)
     solver.solve_equilibrium()
     res = Result(device, cond, V, None, None, None, {}, solver.profile(), solver.built_in_voltage)
 
@@ -315,8 +338,8 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         if warn:
             res.warnings.append(warn)
 
-    generation = None
-    if light_on or cond.compute_qe:
+    generation, efficiency = None, cond.compute_qe and flat
+    if light_on or efficiency:
         solver.solve_equilibrium()
         if light_on:
             generation = optics.solar_generation(device, cond, solver)
@@ -329,7 +352,7 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         except RuntimeError as e:
             res.warnings.append(f"Con luz: {e}. {HINT}")
             return res
-        if cond.compute_qe:
+        if efficiency:
             tick("Eficiencia cuántica")
             wl = np.arange(cond.wl_start, cond.wl_stop + 0.5 * cond.wl_step, cond.wl_step)
             light = optics.spread_light(device, cond, solver, wl)
@@ -349,6 +372,8 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
             res.warnings.append(f"No se pudieron calcular los parámetros de la celda: {e}")
         if res.metrics is None and not res.warnings:
             res.warnings.append("La curva con luz no cruza corriente cero: amplíe el barrido de voltaje para obtener Voc, FF y eficiencia.")
+    if cond.compute_qe and not flat:
+        res.warnings.append("La eficiencia cuántica todavía no se calcula en dos dimensiones.")
 
     def restart(light: bool) -> None:
         solver.set_ions_follow(cond.ions_follow)

@@ -264,6 +264,11 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, KeyError, TypeError) as e:
             QMessageBox.warning(self, "No se pudo abrir el archivo", f"{path.name}: {e}")
             return
+        if device.lateral is not None:
+            QMessageBox.warning(self, "Dispositivo en dos dimensiones",
+                                f"{path.name} describe la dirección lateral, y la ventana todavía trabaja en una sola dimensión. "
+                                "Se puede simular desde Python con sim1d.load y sim1d.run.")
+            return
         self._load(device, conditions, None if as_template else path)
 
     def save(self) -> bool:

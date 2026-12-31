@@ -19,6 +19,7 @@ import numpy as np
 from . import _core
 
 FORMAT_VERSION = 2  # la 1, de SIM1D 0.1, también se lee
+LATERAL_VERSION = 3  # con dirección lateral. Los demás archivos siguen en la 2, y SIM1D 0.2.0 los abre
 EXAMPLES = Path(__file__).resolve().parent / "examples"
 KB = 8.617333262e-5  # constante de Boltzmann [eV/K]
 
@@ -290,11 +291,94 @@ class OpticalLayer:
 
 
 @dataclass
+class Span:
+    """Tramo de una cara cubierto por un contacto."""
+
+    from_um: float = 0.0
+    to_um: float = 1.0
+    face: str | None = None    # "left" o "right"; None es la cara del mismo nombre que el contacto
+    transparent: bool = False  # deja pasar la luz; si no, debajo hay sombra
+
+
+@dataclass
+class Surface:
+    """Recombinación de una cara donde no hay contacto: velocidades de un nivel neutro a mitad de gap [cm/s]."""
+
+    Sn: float = 0.0  # si alguna de las dos es cero, no hay
+    Sp: float = 0.0
+
+
+@dataclass
+class Grain:
+    """Borde de grano: un plano perpendicular a las capas. Sus defectos son como los de una interfaz, con Nt en cm^-2, y
+    sus energías se miden desde la banda de valencia de cada capa que cruza."""
+
+    at_um: float = 0.5    # posición lateral
+    from_um: float = 0.0  # profundidades entre las que va, desde la cara izquierda
+    to_um: float = 1.0
+    defects: list[Defect] = field(default_factory=list)
+
+
+@dataclass
+class Lateral:
+    """Lo que un dispositivo tiene a lo ancho, para simularlo en dos dimensiones.
+
+    Las capas son iguales en todo el ancho. Los dos lados son planos de simetría: basta describir medio periodo, por
+    ejemplo desde el centro de un dedo metálico hasta la mitad de la distancia al siguiente. Un contacto sin tramos
+    cubre toda su cara y deja pasar la luz, como en 1D.
+    """
+
+    width_um: float = 1.0
+    left: list[Span] = field(default_factory=list)   # tramos de cada contacto
+    right: list[Span] = field(default_factory=list)
+    left_surface: Surface = field(default_factory=Surface)
+    right_surface: Surface = field(default_factory=Surface)
+    grains: list[Grain] = field(default_factory=list)
+
+    def spans(self) -> list[tuple[str, Span, str]]:
+        """Todos los tramos: contacto, tramo y cara en que está."""
+        return [(side, s, s.face or side) for side in ("left", "right") for s in getattr(self, side)]
+
+    def to_core(self, device: "Device", T: float, light_side: str = "left") -> _core.Lateral:
+        c = _core.Lateral()
+        c.width, c.light_from_left = self.width_um * 1e-4, light_side == "left"
+        for side in ("left", "right"):
+            spans = []
+            for _, s, face in (x for x in self.spans() if x[0] == side):
+                span = _core.Span()
+                span.start, span.end, span.left_face, span.transparent = s.from_um * 1e-4, s.to_um * 1e-4, face == "left", s.transparent
+                spans.append(span)
+            setattr(c, side, spans)
+            surface = _core.Surface()
+            surface.Sn, surface.Sp = getattr(self, f"{side}_surface").Sn, getattr(self, f"{side}_surface").Sp
+            setattr(c, f"{side}_surface", surface)
+        grains = []
+        for g in self.grains:  # uno por capa: las energías dependen de su gap
+            for L, x0, start, end in device.crossed(g):
+                grain = _core.Grain()
+                grain.at, grain.start, grain.end = g.at_um * 1e-4, (x0 + start) * 1e-4, (x0 + end) * 1e-4
+                grain.defects = [level for d in g.defects for level in d.to_core(_smallest_gap(L, start, end), T)]
+                grains.append(grain)
+        c.grains = grains
+        return c
+
+
+def _smallest_gap(L: Layer, start_um: float, end_um: float) -> float:
+    if L.grading is None:
+        return L.Eg
+    x = L.positions()
+    inside = x[(x >= start_um / L.thickness_um) & (x <= end_um / L.thickness_um)]
+    return min(L.at(p).Eg for p in (start_um / L.thickness_um, *inside, end_um / L.thickness_um))
+
+
+@dataclass
 class Device:
     """Capas de izquierda a derecha; interfaces[k] está entre la capa k y la k+1.
 
     `left_optics` y `right_optics` son las capas ópticas que hay por fuera de cada contacto,
     también de izquierda a derecha. Solo cuentan cuando se calcula la interferencia de la luz.
+
+    Con `lateral` el dispositivo se simula en dos dimensiones.
     """
 
     name: str = "Dispositivo sin título"
@@ -304,6 +388,7 @@ class Device:
     right: Contact = field(default_factory=Contact)
     left_optics: list[OpticalLayer] = field(default_factory=list)
     right_optics: list[OpticalLayer] = field(default_factory=list)
+    lateral: Lateral | None = None
 
     def __post_init__(self) -> None:
         self.interfaces = [i if isinstance(i, Interface) else Interface(list(i)) for i in self.interfaces]
@@ -347,6 +432,17 @@ class Device:
         for side, c in (("izquierdo", self.left), ("derecho", self.right)):
             if c.tunnel and not (c.mass_n > 0 and c.mass_p > 0):
                 out.append(f"Contacto {side}: las masas de túnel deben ser mayores que cero.")
+        return out + (_check_lateral(self, self.lateral) if self.lateral is not None and not out else [])
+
+    def crossed(self, grain: Grain) -> list[tuple[Layer, float, float, float]]:
+        """Las capas que cruza un borde de grano: (capa, dónde empieza la capa, desde dónde y hasta dónde) [um]. Las dos
+        últimas se cuentan desde el comienzo de la capa."""
+        out, x0 = [], 0.0
+        for L in self.layers:
+            start, end = max(grain.from_um - x0, 0.0), min(grain.to_um - x0, L.thickness_um)
+            if end - start > 1e-9 * L.thickness_um:
+                out.append((L, x0, start, end))
+            x0 += L.thickness_um
         return out
 
     def to_core(self, T: float, fermi_dirac: bool = False) -> _core.Device:
@@ -388,6 +484,49 @@ def _check_layer(who: str, L: Layer) -> list[str]:
         out += _check_type(who, d)
     if L.trap_tunnel and not (L.mass_n > 0 and L.mass_p > 0):
         out.append(f"{who}: las masas de túnel deben ser mayores que cero.")
+    return out
+
+
+def _check_lateral(device: Device, lat: Lateral) -> list[str]:
+    W, depth, names = lat.width_um, sum(L.thickness_um for L in device.layers), {"left": "izquierdo", "right": "derecho"}
+    if not W > 0:
+        return ["Dirección lateral: el ancho debe ser mayor que cero."]
+    out, same = [], 1e-9 * W
+    for side, s, face in lat.spans():
+        if face not in names:
+            out.append(f"Contacto {names[side]}: la cara de un tramo debe ser 'left' o 'right'.")
+        if not -same <= s.from_um < s.to_um <= W + same:
+            out.append(f"Contacto {names[side]}: el tramo de {s.from_um:g} a {s.to_um:g} um no cabe en el ancho (0 a {W:g} um).")
+    spans = lat.spans() + [(side, Span(0.0, W), side) for side in names if not getattr(lat, side)]
+    for k, (a, s, face) in enumerate(spans):
+        for b, t, other in spans[k + 1:]:
+            if face == other and s.from_um < t.to_um + (same if a != b else -same) and t.from_um < s.to_um + (same if a != b else -same):
+                out.append("Los dos contactos se tocan en la misma cara." if a != b else f"Contacto {names[a]}: dos de sus tramos se montan.")
+    for side in names:
+        s = getattr(lat, f"{side}_surface")
+        if s.Sn < 0 or s.Sp < 0:
+            out.append("Las velocidades de recombinación de una cara no pueden ser negativas.")
+    for k, g in enumerate(lat.grains, 1):
+        who = f"Borde de grano {k}"
+        if not 0 <= g.at_um <= W:
+            out.append(f"{who}: su posición no cabe en el ancho (0 a {W:g} um).")
+        if not 0 <= g.from_um < g.to_um <= depth * (1 + 1e-9):
+            out.append(f"{who}: debe ir de una profundidad a otra mayor, entre 0 y {depth:g} um.")
+            continue
+        for d in g.defects:
+            if d.more or d.type in MULTIVALENT or d.type == "custom":
+                out.append(f"{who}: los defectos con varias cargas solo pueden ir dentro de una capa.")
+                continue
+            out += _check_type(who, d)
+            for L, _, start, end in device.crossed(g):
+                if not 0 <= d.Et <= (gap := _smallest_gap(L, start, end)):
+                    out.append(f"{who}: hay un defecto con energía {d.Et:g} eV, fuera del gap de la capa {L.name} (0 a {gap:g} eV).")
+    # Lo que en dos dimensiones todavía no se puede calcular.
+    tunnel = device.left.tunnel or device.right.tunnel or any(L.trap_tunnel for L in device.layers)
+    if tunnel or any(f.tunnel or f.band_to_band or f.trap_tunnel for f in device.normalized_interfaces()):
+        out.append("En dos dimensiones todavía no hay túnel: apáguelo en las capas, las interfaces y los contactos.")
+    if any(L.ions > 0 for L in device.layers):
+        out.append("En dos dimensiones todavía no hay iones móviles.")
     return out
 
 
@@ -486,14 +625,25 @@ def _interface(data) -> Interface:
     return _build(Interface, {**data, "defects": _defects(data.get("defects", []))})
 
 
+def _lateral(data: dict) -> Lateral:
+    d = dict(data)
+    for side in ("left", "right"):
+        d[side] = [_build(Span, s) for s in d.get(side, [])]
+        d[f"{side}_surface"] = _build(Surface, d.get(f"{side}_surface", {}))
+    d["grains"] = [_build(Grain, {**g, "defects": _defects(g.get("defects", []))}) for g in d.get("grains", [])]
+    return _build(Lateral, d)
+
+
 def to_dict(device: Device, conditions: Conditions) -> dict:
     d = asdict(device)
     d["interfaces"] = [asdict(i) for i in device.normalized_interfaces()]
-    return {"sim1d": FORMAT_VERSION, "device": d, "conditions": asdict(conditions)}
+    if device.lateral is None:
+        del d["lateral"]
+    return {"sim1d": FORMAT_VERSION if device.lateral is None else LATERAL_VERSION, "device": d, "conditions": asdict(conditions)}
 
 
 def from_dict(data: dict) -> tuple[Device, Conditions]:
-    if data.get("sim1d") not in (1, FORMAT_VERSION):
+    if data.get("sim1d") not in (1, FORMAT_VERSION, LATERAL_VERSION):
         raise ValueError("el archivo no es un dispositivo de SIM1D o es de una versión no compatible")
     d = dict(data["device"])
     d["layers"] = [_layer(L) for L in d.get("layers", [])]
@@ -501,6 +651,8 @@ def from_dict(data: dict) -> tuple[Device, Conditions]:
     for side in ("left", "right"):
         d[side] = _build(Contact, d.get(side, {}))
         d[f"{side}_optics"] = [_build(OpticalLayer, o) for o in d.get(f"{side}_optics", [])]
+    if d.get("lateral") is not None:
+        d["lateral"] = _lateral(d["lateral"])
     return _build(Device, d), _build(Conditions, data.get("conditions", {}))
 
 
