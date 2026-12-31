@@ -92,6 +92,7 @@ PYBIND11_MODULE(_core, m) {
 
     py::class_<Solver>(m, "Solver")
         .def(py::init<const Device&>(), nogil())
+        .def("refine", &Solver::refine, py::arg("V"), py::call_guard<py::gil_scoped_release>())
         .def("solve_equilibrium", &Solver::solve_equilibrium, nogil())
         .def("set_generation", &Solver::set_generation, py::arg("per_half_box"))
         .def("set_dark", &Solver::set_dark)

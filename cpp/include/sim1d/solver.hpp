@@ -44,6 +44,11 @@ public:
     // Equilibrio termodinámico: V = 0, sin luz y con los iones ya acomodados.
     void solve_equilibrium();
 
+    // Afina la malla donde las bandas cambian rápido con cualquier voltaje de V en adelante, en la
+    // oscuridad, y vuelve al equilibrio. El constructor ya lo hace para V = 0; en una curva C-V
+    // conviene hacerlo con el más negativo: la capacitancia depende del borde de la zona de carga.
+    void refine(double V);
+
     // Pares electrón-hueco creados en cada media caja [1/(cm^2 s)].
     void set_generation(const std::vector<double>& per_half_box);
     void set_dark();
@@ -189,7 +194,7 @@ private:
     Layer sample(int layer, double x) const;  // propiedades de una capa a una distancia x de su borde izquierdo
     Material material(const Layer& L) const;
     void build_mesh();
-    void refine_mesh();
+    bool split_intervals();
     void assign_materials();
     void allocate();
     double neutral_potential(const Material& m) const;

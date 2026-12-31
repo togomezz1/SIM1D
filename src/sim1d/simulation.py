@@ -311,18 +311,30 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         if light and generation is not None:
             solver.set_generation(generation)
 
+    def biased(v: float) -> tuple[_core.Solver | None, str | None]:
+        """Otro resolvedor, con la malla afinada para la zona de carga que hay en v, y ya en ese voltaje."""
+        s = _core.Solver(device.to_core(cond.T, cond.fermi_dirac))
+        s.set_ions_follow(cond.ions_follow)
+        try:
+            s.refine(v)
+            s.set_external(*external)
+            if cond.capacitance_light and light_on:
+                s.set_generation(optics.solar_generation(device, cond, s))
+            s.solve(v)
+        except RuntimeError as e:
+            return None, f"Capacitancia: {e}."
+        return s, None
+
     if cond.compute_cv:
-        restart(cond.capacitance_light)
-        res.cv, warn = _capacitance(solver, V_cv, solver.solve, lambda _: cond.cv_frequency, tick, "C-V, V")
+        s, warn = biased(cond.cv_start)
+        if s is not None:
+            res.cv, warn = _capacitance(s, V_cv, s.solve, lambda _: cond.cv_frequency, tick, "C-V, V")
         if warn:
             res.warnings.append(warn)
     if cond.compute_cf:
-        restart(cond.capacitance_light)
-        try:
-            solver.solve(cond.cf_voltage)
-            res.cf, warn = _capacitance(solver, f, lambda _: None, lambda x: x, tick, "C-f, f (Hz)")
-        except RuntimeError as e:
-            warn = f"C-f: {e}."
+        s, warn = biased(cond.cf_voltage)
+        if s is not None:
+            res.cf, warn = _capacitance(s, f, lambda _: None, lambda x: x, tick, "C-f, f (Hz)")
         if warn:
             res.warnings.append(warn)
     try:

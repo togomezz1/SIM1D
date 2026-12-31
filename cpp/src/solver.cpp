@@ -59,7 +59,11 @@ Solver::Solver(const Device& dev) : dev_(dev), Vt_(kBoltzmannEV * dev.T) {
     phi_r_ = dev.right.flat_band ? -neutral_potential(mat_.back()) : dev.right.work_function / Vt_;
     // El contacto de mayor función de trabajo es el lado "p": ahí el voltaje positivo es directo.
     forward_left_ = phi_l_ >= phi_r_;
-    refine_mesh();
+    try {
+        refine(0.0);
+    } catch (const std::runtime_error&) {
+        // solve_equilibrium() volverá a fallar, y avisará, cuando lo llame el usuario
+    }
 }
 
 // Propiedades de una capa a una distancia x de su borde izquierdo. Las que suelen variar en
@@ -213,36 +217,42 @@ void Solver::allocate() {
         if (iv_[k].iface < 0 && iv_[k].h > iv_[cut_].h) cut_ = int(k);
 }
 
-// Parte los intervalos donde una banda cambia más de max_drop kT en equilibrio. El pico de
-// recombinación de una unión mide unos pocos kT: una malla que solo mira el espesor de la
-// capa puede saltárselo. En una capa graduada las densidades siguen al gap y se pide el doble.
-void Solver::refine_mesh() {
-    for (int pass = 0; pass < 5; ++pass) {
-        try {
-            solve_equilibrium();
-        } catch (const std::runtime_error&) {
-            return;  // solve_equilibrium() volverá a fallar, y avisará, cuando lo llame el usuario
+// Parte los intervalos donde una banda cambia más de max_drop kT en el estado actual, que se
+// pierde. Dice si había alguno. El pico de recombinación de una unión mide unos pocos kT: una
+// malla que solo mira el espesor de la capa puede saltárselo. En una capa graduada las densidades
+// siguen al gap y se pide el doble.
+bool Solver::split_intervals() {
+    std::vector<Interval> iv;
+    std::vector<double> x{0.0};
+    for (size_t k = 0; k < iv_.size(); ++k) {
+        Interval part = iv_[k];
+        const Material &a = mat_[part.mat_l], &b = mat_[part.mat_r];
+        const double du = u_[k + 1] - u_[k], dc = du + (b.chi - a.chi), dv = dc + (b.Eg - a.Eg);
+        const double drop = std::max({std::abs(du), std::abs(dc), std::abs(dv)});
+        const double limit = dev_.mesh.max_drop * (part.mat_l == part.mat_r ? 1.0 : 0.5);
+        const int m = part.iface >= 0 ? 1 : std::max(1, int(std::ceil(drop / limit)));
+        part.h /= m;
+        for (int j = 1; j <= m; ++j) {
+            iv.push_back(part);
+            x.push_back(x_[k] + (x_[k + 1] - x_[k]) * j / m);
         }
-        std::vector<Interval> iv;
-        std::vector<double> x{0.0};
-        for (size_t k = 0; k < iv_.size(); ++k) {
-            Interval part = iv_[k];
-            const Material &a = mat_[part.mat_l], &b = mat_[part.mat_r];
-            const double du = u_[k + 1] - u_[k], dc = du + (b.chi - a.chi), dv = dc + (b.Eg - a.Eg);
-            const double drop = std::max({std::abs(du), std::abs(dc), std::abs(dv)});
-            const double limit = dev_.mesh.max_drop * (part.mat_l == part.mat_r ? 1.0 : 0.5);
-            const int m = part.iface >= 0 ? 1 : std::max(1, int(std::ceil(drop / limit)));
-            part.h /= m;
-            for (int j = 1; j <= m; ++j) {
-                iv.push_back(part);
-                x.push_back(x_[k] + (x_[k + 1] - x_[k]) * j / m);
-            }
-        }
-        if (iv.size() == iv_.size()) return;
-        iv_ = std::move(iv);
-        x_ = std::move(x);
-        allocate();
     }
+    if (iv.size() == iv_.size()) return false;
+    iv_ = std::move(iv);
+    x_ = std::move(x);
+    allocate();
+    return true;
+}
+
+void Solver::refine(double V) {
+    // El borde de la zona de carga con el voltaje V también debe quedar en la parte fina.
+    if (V != 0.0) V -= 0.3 + 0.2 * std::abs(V);
+    for (int pass = 0; pass < 5; ++pass) {
+        solve_equilibrium();
+        if (V != 0.0) solve(V);
+        if (!split_intervals()) break;
+    }
+    solve_equilibrium();
 }
 
 std::vector<HalfBox> Solver::half_boxes() const {
