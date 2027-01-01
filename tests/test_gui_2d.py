@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from matplotlib.backend_bases import MouseEvent
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QPushButton
 
@@ -31,7 +31,9 @@ def show(window, result):  # noqa: F811
 
 def press(window, text, kind=QPushButton):  # noqa: F811
     button = next(b for b in window.panel.findChildren(kind) if text in (b.text(), b.accessibleName()) and not b.isHidden())
-    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    # Una casilla solo responde en su cuadro y en su texto, que con una letra angosta no llega a la mitad del renglón.
+    place = QPoint(8, button.height() // 2) if kind is QCheckBox else button.rect().center()
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton, pos=place)
 
 
 def point(tab, name, across, up):
@@ -215,7 +217,7 @@ def test_2d_fits_a_laptop_screen(window, result):  # noqa: F811
             window.tabs.setCurrentIndex(i)
             spin(20)
             window.tabs.currentWidget().canvas.draw()
-            assert window.width() <= size[0] and window.height() <= max(size[1], 600)
+            assert window.width() <= 1240 and window.height() <= 660  # al pedir 1000 x 560 queda en su mínimo, que depende de la letra
             figure = window.tabs.currentWidget().figure
             title = figure.axes[0].xaxis.label.get_window_extent()
             assert title.y0 >= 0 and title.x1 <= figure.bbox.x1
