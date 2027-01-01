@@ -1,5 +1,6 @@
 """Recorre la interfaz sin pantalla, como lo haría una persona."""
 
+import copy
 import os
 import sys
 import time
@@ -17,7 +18,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLineEdit, QMessageBox, QPushButton
 from shiboken6 import isValid
 
-from sim1d import Conditions, Device, Layer, Level, load
+from sim1d import Conditions, Defect, Device, Grading, Interface, Layer, Level, OpticalLayer, load
 from sim1d.gui import app as gui
 from sim1d.gui import theme
 from sim1d.gui.widgets import DefectTable, NumberEdit, fmt
@@ -200,6 +201,43 @@ def test_a_defect_with_several_charges(window):
     assert d.degeneracy is False
     choose("donor")
     assert rows() == 2 and d.more == []
+
+
+@pytest.mark.parametrize("form", [("layer", 1), ("iface", 0), ("contact", "left"), ("conditions", None)])
+def test_no_form_is_deleted_during_a_click_on_it(window, monkeypatch, form):
+    """Un clic en cada casilla, botón y lista de un formulario. Mientras dura, no se borra ninguno de sus controles."""
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: ("", ""))
+    # Usa todas las secciones de los formularios, que así quedan abiertas.
+    defects = [Defect("custom", more=[Level(0.7), Level(0.8)]), Defect("donor", distribution="gauss")]
+    layer = Layer("Absorbente", Na=1e16, defects=defects, varshni_a=4.73e-4, trap_tunnel=True, ions=1e15,
+                  absorption={"model": "material", "name": "MAPbI3"}, grading=Grading([[0.0, 0.0], [0.5, 0.4], [1.0, 1.0]]))
+    device = Device("De todo", [Layer("Ventana", 0.1, Nd=1e17), layer], [Interface([Defect("neutral", 1e10)], tunnel=True)],
+                    left_optics=[OpticalLayer()])
+    conditions = Conditions(interference=True, Rs=1.0, fermi_dirac=True, compute_cv=True, compute_cf=True, compute_scan=True,
+                            compute_decay=True)
+    p = window.panel
+    p.tabs.setCurrentIndex(form[0] == "conditions")
+    area = p._cond_area if form[0] == "conditions" else p._editor_area
+
+    def controls():
+        """Los de un formulario recién hecho: el clic anterior pudo cambiarlo."""
+        p.device, p.conditions = copy.deepcopy(device), copy.deepcopy(conditions)
+        p._selection = ("layer", 0) if form[0] == "conditions" else form
+        p.refresh()
+        spin(0)
+        root = area.widget()
+        return [c for kind in (QPushButton, QCheckBox, QComboBox) for c in root.findChildren(kind) if c.isVisibleTo(root)]
+
+    for k in range(len(controls())):
+        before = controls()
+        control = before[k]
+        if isinstance(control, QComboBox):
+            name = control.currentText()
+            pick(control, control.itemData((control.currentIndex() + 1) % control.count()))
+        else:
+            name = control.text()
+            QTest.mouseClick(control, Qt.MouseButton.LeftButton, pos=QPoint(8, control.height() // 2))
+        assert all(map(isValid, before)), f"el clic en «{name}» borró su formulario antes de terminar"
 
 
 def test_the_form_can_change_while_a_table_is_chosen(window, monkeypatch, tmp_path):
