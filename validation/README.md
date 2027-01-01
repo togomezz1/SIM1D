@@ -296,7 +296,8 @@ COMSOL, Sentaurus, Lumerical, nextnano y Setfos son marcas de sus dueños, que n
 `python validation/two_dimensions.py`
 
 - **Igual que en 1D.** Si nada cambia a lo ancho, el cálculo en dos dimensiones debe dar lo mismo que el núcleo 1D. En seis ejemplos y dos pilas de 15 y 30 capas,
-  entre 1 mV y 0.6 V, la corriente a oscuras difiere en 7·10⁻¹² o menos, en términos relativos, y la corriente con luz en 2·10⁻¹³ o menos.
+  entre 1 mV y 0.6 V, la corriente a oscuras difiere en 7·10⁻¹² o menos, en términos relativos, y la corriente con luz en 2·10⁻¹³ o menos. La eficiencia
+  cuántica difiere en 5·10⁻¹⁰ o menos.
 - **Casos exactos.** La última columna es para la malla que usa la prueba.
 
 | Ley | Con qué se compara | Mayor diferencia |
@@ -309,7 +310,10 @@ COMSOL, Sentaurus, Lumerical, nextnano y Setfos son marcas de sus dueños, que n
 
 - **Malla.** Al dividir todos los pasos por dos, el error de la lámina baja de 0.52 a 0.22 y a 0.10 %. En una celda de silicio con dedos cada 2 mm, dividir por dos los pasos de
   la profundidad, los de lo ancho o los dos cambia la corriente 0.004 % o menos a 0 y 0.55 V, y 0.12 % a 0.65 V, casi en circuito abierto.
-- **Corriente a lo largo de una capa.** En esa celda, el voltaje que se pierde en el emisor es 20.3 mV. La fórmula usual, ρJL²/3, da 20.8 mV: supone que toda la corriente
+- **Eficiencia cuántica.** Sale de una sola cuenta lineal. Se comparó con agregar de verdad un poco de luz y restar las corrientes, en una celda de CdTe con un
+  dedo, un borde de grano cargado y una cara que recombina: la diferencia es menor que 10⁻⁸. En la celda de silicio con dedos, su suma sobre el espectro solar da
+  34.688 mA/cm² y la corriente de cortocircuito es 34.682 mA/cm².
+- **Corriente a lo largo de una capa.** En esa celda de silicio, el voltaje que se pierde en el emisor es 20.3 mV. La fórmula usual, ρJL²/3, da 20.8 mV: supone que toda la corriente
   viaja por el emisor.
 - **Borde de grano publicado.** Es la prueba TEST4 de [Sesame](https://github.com/usnistgov/sesame), que trae la corriente calculada con COMSOL: una unión n-p de 3 x 3 µm con un
   borde de grano cargado. SIM1D difiere 0.3 % entre 0 y 0.6 V, 0.5 % a 0.7 V y 0.7 % a 0.8 V. Sesame se exige 1 %.

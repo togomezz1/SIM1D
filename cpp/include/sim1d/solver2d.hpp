@@ -55,6 +55,9 @@ struct Map {
     std::vector<double> R_srh, R_rad, R_aug, G;  // [cm^-3 s^-1]. Sin la recombinación de los bordes de grano
     std::vector<double> field, field_y;      // [V/cm]
     std::vector<double> Jn, Jp, Jn_y, Jp_y;  // [A/cm^2], positivo hacia +x o hacia +y
+    // Corriente que pasa hacia +x entre el lado y = 0 y cada nodo, por cada cm de largo [A/cm]. La corriente total no tiene
+    // fuentes: entre dos curvas donde esto es constante siempre pasa la misma, y esas curvas son las líneas de corriente.
+    std::vector<double> flow;
 };
 
 class Solver2D {
@@ -79,6 +82,11 @@ public:
     double current() const;
     double voltage() const { return V_ + Rs_ * current(); }
     double internal_voltage() const { return V_; }
+
+    // Eficiencia cuántica: portadores que salen por los contactos por cada fotón que llega, si al estado actual se le
+    // agrega muy poca luz. `absorbed` trae, para cada longitud de onda, la fracción que absorbe cada media caja de la
+    // profundidad donde llega la luz. Como en 1D, el voltaje del dispositivo no cambia.
+    std::vector<double> quantum_efficiency(const std::vector<double>& absorbed);
 
     Map profile() const;
     std::vector<HalfBox> half_boxes() const { return line_.half_boxes(); }
@@ -132,7 +140,7 @@ private:
     template <class T>
     void sheet_rates(const Sheet& s, const T& u, const T& v, const T& w, T& rate, T& rho) const;
     void list_links();
-    void assemble();
+    void assemble(bool reading = false);
 
     void update_share();
     double terminal_current() const;
@@ -181,7 +189,7 @@ private:
     GridMatrix A_;                              // sistema de Newton: A d = -F
     WideVector F_;
     Balances balances_;                         // qué pasa entre las capas: ver list_links()
-    std::vector<double> current_row_;           // derivadas de la corriente, si hay resistencia en serie
+    std::vector<double> current_row_;           // derivadas de la corriente, si assemble() la leyó
     double current_now_ = 0.0;
     GridSolver linear_, one_;                   // para las tres ecuaciones, y para una sola
 };

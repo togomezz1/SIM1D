@@ -121,32 +121,69 @@ class Result:
     warnings: list[str] = field(default_factory=list)
 
 
-def measure(solver: _core.Solver, V: np.ndarray, J: np.ndarray, suns: float) -> Metrics | None:
+def _peak(power: Callable[[float], float], v: np.ndarray, p: np.ndarray, tol: float) -> tuple[float, float] | None:
+    """Máximo de `power`, por parábolas: cada una pasa por los tres puntos más altos y dice dónde probar el siguiente.
+    `v` y `p` son tres puntos que lo encierran. None si por ahí la curva no tiene un solo máximo."""
+    v, p = np.array(v), np.array(p)
+    low, high = v[0], v[2]
+    for _ in range(12):
+        a, b, _ = np.polyfit(v - v[1], p, 2)
+        x = float(v[1] - b / (2 * a)) if a < 0 else low
+        if not low < x < high:
+            return None
+        if np.abs(v - x).min() < tol:
+            return float(v[np.argmax(p)]), float(p.max())
+        worst = np.argmin(p)
+        v[worst], p[worst] = x, power(x)
+    return None
+
+
+def measure(solver: _core.Solver | _core.Solver2D, V: np.ndarray, J: np.ndarray, suns: float,
+            tick: Callable[[], None] = lambda: None, few: bool = False) -> Metrics | None:
     """Voc, Jsc, FF y eficiencia de la celda iluminada. None si el barrido no cruza Voc.
 
     El barrido solo sirve para acotar: Voc y el punto de máxima potencia se buscan
     resolviendo el dispositivo, así que no dependen del paso de voltaje elegido.
+    Antes de resolver cada voltaje llama a `tick`. Con `few` le bastan unos diez voltajes
+    en lugar de treinta: en dos dimensiones cada uno tarda.
     """
     if len(J) < 2 or J[0] >= 0 or J[-1] <= 0:
         return None
 
     def current(v: float) -> float:
+        tick()
         solver.solve(float(v))
         return 1e3 * solver.current()
 
     k = int(np.argmax(J > 0))
-    lo, hi, j_lo, j_hi = float(V[k - 1]), float(V[k]), float(J[k - 1]), float(J[k])
+    top = 1.001 * np.abs(J[:k]).max()
+
+    def height(j: float) -> float:
+        return np.log1p(j / top) if few else j  # el logaritmo es casi una recta en el voltaje
+
+    lo, hi, j_lo, j_hi = float(V[k - 1]), float(V[k]), height(float(J[k - 1])), height(float(J[k]))
     while hi - lo > 1e-6:  # secante protegida por bisección
         v = float(np.clip(lo - j_lo * (hi - lo) / (j_hi - j_lo), lo + 0.05 * (hi - lo), hi - 0.05 * (hi - lo)))
-        j = current(v)
+        j = height(current(v))
         if j > 0:
             hi, j_hi = v, j
         else:
             lo, j_lo = v, j
     voc = 0.5 * (lo + hi)
-    jsc = -current(0.0)
+    zero = int(np.argmin(np.abs(V[: len(J)])))
+    jsc = -float(J[zero]) if few and abs(V[zero]) < 1e-9 else -current(0.0)
     if voc <= 0 or jsc <= 0:
         return None
+
+    def metrics(vmp: float, pmax: float) -> Metrics:
+        return Metrics(jsc, voc, 100 * pmax / (jsc * voc), 100 * pmax / (P_SUN * suns), vmp, pmax / vmp)
+
+    P = -V[: len(J)] * J
+    m = int(np.argmax(P))
+    if few and 0 < m < len(J) - 1:
+        peak = _peak(lambda v: -v * current(v), V[m - 1 : m + 2], P[m - 1 : m + 2], 1e-5 * voc)
+        if peak:
+            return metrics(*peak)
 
     # Sección áurea sobre P(V) = -V J, que tiene un solo máximo entre 0 y Voc.
     g = (5**0.5 - 1) / 2
@@ -162,8 +199,7 @@ def measure(solver: _core.Solver, V: np.ndarray, J: np.ndarray, suns: float) -> 
             a, c, pc = c, d, pd
             d = a + g * (b - a)
             pd = -d * current(d)
-    vmp, pmax = (c, pc) if pc > pd else (d, pd)
-    return Metrics(jsc, voc, 100 * pmax / (jsc * voc), 100 * pmax / (P_SUN * suns), vmp, pmax / vmp)
+    return metrics(c, pc) if pc > pd else metrics(d, pd)
 
 
 def curve_metrics(V: np.ndarray, J: np.ndarray, suns: float) -> Metrics | None:
@@ -202,8 +238,9 @@ def _sweep(solver: _core.Solver, V: np.ndarray, tick: Callable[[str], None], lab
     return np.array(J), None
 
 
-def _light_budget(device: Device, solver: _core.Solver, light: optics.Light) -> dict[str, np.ndarray]:
-    """Dónde queda la luz [%], en el orden en que están las capas; al final, lo transmitido y lo reflejado."""
+def _light_budget(device: Device, solver: _core.Solver, light: optics.Light, shade: float) -> dict[str, np.ndarray]:
+    """Dónde queda la luz [%], en el orden en que están las capas; al final, lo transmitido, lo reflejado y lo que cae
+    sobre el metal, que es una fracción `shade` del total."""
     layer = solver.half_boxes()[0]
     names = [o.name for o in device.left_optics] + [L.name for L in device.layers] + [o.name for o in device.right_optics]
     parts = list(light.parasitic.T[: len(device.left_optics)])
@@ -215,7 +252,9 @@ def _light_budget(device: Device, solver: _core.Solver, light: optics.Light) -> 
     for name, part in [*zip(names, parts), ("Transmitida", light.transmitted), ("Reflejada", light.reflected)]:
         while name in out:
             name += " "  # dos capas con el mismo nombre
-        out[name] = 100 * part
+        out[name] = 100 * (1 - shade) * part
+    if shade > 0:
+        out["Sombra del metal"] = np.full(len(light.reflected), 100 * shade)
     return out
 
 
@@ -284,13 +323,15 @@ def make_solver(device: Device, cond: Conditions) -> _core.Solver | _core.Solver
     return _core.Solver2D(core, device.lateral.to_core(device, cond.T, cond.light_side))
 
 
-def _check_2d(device: Device, cond: Conditions) -> list[str]:
-    """Lo que se pide y todavía no se puede calcular en dos dimensiones, o no tiene sentido."""
+def problems(device: Device, cond: Conditions) -> list[str]:
+    """Lo que impide simular, en lenguaje claro. Vacía si todo está bien."""
+    out = device.validate() + cond.validate()
+    if out or device.lateral is None:
+        return out
+    # Lo que en dos dimensiones todavía no se puede calcular, o no tiene sentido.
     names = {"compute_cv": "la curva C-V", "compute_cf": "la curva C-f", "compute_scan": "el barrido en el tiempo", "compute_decay": "el decaimiento"}
-    out = [f"En dos dimensiones todavía no se calcula {name}." for key, name in names.items() if getattr(cond, key)]
-    lat = device.lateral
-    shade = sum(s.to_um - s.from_um for _, s, face in lat.spans() if face == cond.light_side and not s.transparent)
-    if cond.illuminated and cond.suns > 0 and shade > (1 - 1e-9) * lat.width_um:
+    out = [f"En dos dimensiones todavía no se calcula {name}: apáguelo en las condiciones." for key, name in names.items() if getattr(cond, key)]
+    if cond.illuminated and cond.suns > 0 and device.lateral.shade(cond.light_side) > 1 - 1e-9:
         out.append("El metal tapa toda la cara iluminada: deje un tramo libre o márquelo como transparente.")
     return out
 
@@ -301,13 +342,11 @@ def _steps(start: float, stop: float, step: float) -> np.ndarray:
 
 def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool] | None = None) -> Result:
     """Simula el dispositivo. `progress(fracción, mensaje)` devuelve False para cancelar."""
-    problems = device.validate() + cond.validate()
-    flat = device.lateral is None
-    if not flat and not problems:
-        problems = _check_2d(device, cond)
-    if problems:
-        raise ValueError("\n".join(problems))
+    wrong = problems(device, cond)
+    if wrong:
+        raise ValueError("\n".join(wrong))
 
+    flat = device.lateral is None
     V = _steps(cond.v_start, cond.v_stop, cond.v_step)
     light_on = cond.illuminated and cond.suns > 0
     dark = cond.compute_dark or not light_on
@@ -318,11 +357,14 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
     total = 2 + len(V) * (light_on + dark) + len(V_cv) + len(f) + 2 * len(V_scan) + len(t)
     done = 0
 
+    def tell(msg: str) -> None:
+        if progress is not None and progress(min(done / total, 1.0), msg) is False:
+            raise Cancelled
+
     def tick(msg: str) -> None:
         nonlocal done
         done += 1
-        if progress is not None and progress(min(done / total, 1.0), msg) is False:
-            raise Cancelled
+        tell(msg)
 
     tick("Equilibrio")
     external = cond.Rs, 1 / cond.Rsh if cond.Rsh > 0 else 0.0
@@ -338,8 +380,8 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         if warn:
             res.warnings.append(warn)
 
-    generation, efficiency = None, cond.compute_qe and flat
-    if light_on or efficiency:
+    generation = None
+    if light_on or cond.compute_qe:
         solver.solve_equilibrium()
         if light_on:
             generation = optics.solar_generation(device, cond, solver)
@@ -352,28 +394,27 @@ def run(device: Device, cond: Conditions, progress: Callable[[float, str], bool]
         except RuntimeError as e:
             res.warnings.append(f"Con luz: {e}. {HINT}")
             return res
-        if efficiency:
+        if cond.compute_qe:
             tick("Eficiencia cuántica")
             wl = np.arange(cond.wl_start, cond.wl_stop + 0.5 * cond.wl_step, cond.wl_step)
             light = optics.spread_light(device, cond, solver, wl)
+            shade = 0.0 if flat else device.lateral.shade(cond.light_side)
             res.wavelength = wl
             res.eqe = 100 * solver.quantum_efficiency(light.absorbed.ravel())
-            res.absorbed = 100 * light.absorbed.sum(axis=1)
-            res.reflected = 100 * light.reflected
-            res.light_budget = _light_budget(device, solver, light)
+            res.absorbed = 100 * (1 - shade) * light.absorbed.sum(axis=1)
+            res.reflected = 100 * (1 - shade) * light.reflected
+            res.light_budget = _light_budget(device, solver, light, shade)
         solver.set_external(*external)
     if light_on:
         res.J_light, warn = _sweep(solver, V, tick, "Con luz", True, res.profiles)
         if warn:
             res.warnings.append(warn)
         try:
-            res.metrics = measure(solver, V, res.J_light, cond.suns)
+            res.metrics = measure(solver, V, res.J_light, cond.suns, lambda: tell("Voltaje de circuito abierto y máxima potencia"), few=not flat)
         except RuntimeError as e:
             res.warnings.append(f"No se pudieron calcular los parámetros de la celda: {e}")
         if res.metrics is None and not res.warnings:
             res.warnings.append("La curva con luz no cruza corriente cero: amplíe el barrido de voltaje para obtener Voc, FF y eficiencia.")
-    if cond.compute_qe and not flat:
-        res.warnings.append("La eficiencia cuántica todavía no se calcula en dos dimensiones.")
 
     def restart(light: bool) -> None:
         solver.set_ions_follow(cond.ions_follow)

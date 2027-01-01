@@ -339,6 +339,15 @@ class Lateral:
         """Todos los tramos: contacto, tramo y cara en que está."""
         return [(side, s, s.face or side) for side in ("left", "right") for s in getattr(self, side)]
 
+    def contacts(self) -> list[tuple[str, Span, str]]:
+        """Como `spans`, pero el contacto que no tiene tramos sale con el que cubre toda su cara."""
+        whole = Span(0.0, self.width_um, transparent=True)
+        return self.spans() + [(side, whole, side) for side in ("left", "right") if not getattr(self, side)]
+
+    def shade(self, light_side: str) -> float:
+        """Fracción de la cara iluminada que tapa el metal."""
+        return sum(s.to_um - s.from_um for _, s, face in self.spans() if face == light_side and not s.transparent) / self.width_um
+
     def to_core(self, device: "Device", T: float, light_side: str = "left") -> _core.Lateral:
         c = _core.Lateral()
         c.width, c.light_from_left = self.width_um * 1e-4, light_side == "left"
@@ -668,6 +677,6 @@ def load_example(name: str) -> tuple[Device, Conditions]:
     """Uno de los dispositivos incluidos, por el nombre de su archivo en la carpeta `examples`.
 
     silicio_homounion, cds_cdte, perovskita_nip, cigs_gradual, perovskita_iones, tandem_perovskita_silicio,
-    union_pn_didactica o diodo_schottky.
+    union_pn_didactica o diodo_schottky. En dos dimensiones, silicio_dedos o cdte_borde_de_grano.
     """
     return load(EXAMPLES / f"{name}.json")

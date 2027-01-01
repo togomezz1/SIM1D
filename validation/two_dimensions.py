@@ -66,8 +66,8 @@ def uniform_case(name):
 
 
 def against_1d(device, cond, light, voltages=(0.001, 0.1, 0.3, 0.5, 0.6)):
-    """Mayor diferencia relativa entre la corriente en 2D y la del núcleo 1D, con la misma malla en la profundidad. Con luz
-    también hay resistencias en serie y en paralelo."""
+    """En qué se apartan el 2D y el núcleo 1D, con la misma malla en la profundidad: la mayor diferencia relativa en la
+    corriente y la mayor diferencia en la eficiencia cuántica. Con luz también hay resistencias en serie y en paralelo."""
     # Un borde sin defectos no hace nada, pero junta nodos a su alrededor: la malla a lo ancho queda desigual.
     lateral = Lateral(1.0, grains=[Grain(0.3, 0.0, sum(L.thickness_um for L in device.layers))])
     two = solver_2d(replace(device, lateral=lateral), cond.T, cond.fermi_dirac, finer=(1.0, 0.5), edge=(1e-8, 5e-6))
@@ -79,12 +79,16 @@ def against_1d(device, cond, light, voltages=(0.001, 0.1, 0.3, 0.5, 0.6)):
         if light:
             s.set_generation(optics.solar_generation(device, cond, s))
             s.set_external(2.0, 1e-4)
-    worst = 0.0
+    wl = np.linspace(350.0, 950.0, 5)
+    currents, efficiencies = [], []
     for V in ((0.0, *voltages) if light else voltages):
         one.solve(V)
         two.solve(V)
-        worst = max(worst, abs(two.current() / one.current() - 1))
-    return worst
+        currents.append(abs(two.current() / one.current() - 1))
+        if V in (voltages[0], voltages[-1]):
+            a, b = (np.array(s.quantum_efficiency(optics.spread_light(device, cond, s, wl).absorbed.ravel())) for s in (one, two))
+            efficiencies.append(np.abs(a - b).max())
+    return max(currents), max(efficiencies)
 
 
 # ------------------------------------------------------------------ resistencia de una lámina con contactos parciales
@@ -192,14 +196,18 @@ for N in (1e11, 1e12):
 
 # ------------------------------------------------------------------ reciprocidad
 
+def finger_and_grain():
+    base, cond = load_example("cds_cdte")
+    depth = sum(L.thickness_um for L in base.layers)
+    grain = Grain(3.0, 0.5, depth, [Defect("donor", 3e11, 0.8, 1e-14, 1e-14)])
+    return replace(base, lateral=Lateral(5.0, [Span(0.0, 0.7)], left_surface=Surface(1e5, 1e5), grains=[grain])), cond
+
+
 def reciprocity():
     """Con señales pequeñas, lo que se recoge de un par creado en un punto es lo que allí se separan los cuasi-Fermi por
     cada voltio que se aplica a oscuras (Donolato). Vale con cualquier geometría: aquí hay un dedo, un borde de grano
     cargado y una cara que recombina."""
-    base, _ = load_example("cds_cdte")
-    depth = sum(L.thickness_um for L in base.layers)
-    grain = Grain(3.0, 0.5, depth, [Defect("donor", 3e11, 0.8, 1e-14, 1e-14)])
-    d = replace(base, lateral=Lateral(5.0, [Span(0.0, 0.7)], left_surface=Surface(1e5, 1e5), grains=[grain]))
+    d, _ = finger_and_grain()
     s = solver_2d(d)
     V = 1e-7
     s.solve(V)
@@ -220,6 +228,29 @@ def reciprocity():
 
 
 case("Reciprocidad con dedo, borde de grano y cara descubierta", 1e-4)(reciprocity)
+
+
+# ------------------------------------------------------------------ eficiencia cuántica
+
+def small_light(wavelength=600.0, V=0.3):
+    """Corriente que aparece al agregar de verdad un poco de luz a una celda que ya está al sol, contra la eficiencia
+    cuántica, que sale de una sola cuenta lineal. El dispositivo es el de la prueba anterior."""
+    d, cond = finger_and_grain()
+    s = solver_2d(d)
+    sun = optics.solar_generation(d, cond, s)
+    extra = optics.spread_light(d, cond, s, np.array([wavelength])).absorbed.ravel()
+    photons = 1e-4 * sun.sum() / extra.sum()
+    J = []
+    for sign in (-1, 1):
+        s.set_generation(sun + sign * photons * extra)
+        s.solve(V)
+        J.append(s.current())
+    s.set_generation(sun)
+    s.solve(V)
+    return (J[0] - J[1]) / (2 * photons * Q), s.quantum_efficiency(extra)[0]
+
+
+case("Eficiencia cuántica contra agregar un poco de luz", 1e-8)(small_light)
 
 
 # ------------------------------------------------------------------ borde de grano publicado
@@ -265,6 +296,17 @@ def finger_currents(finer, voltages=(0.0, 0.55, 0.65)):
     return np.array(J), (s.depth_nodes, s.lateral_nodes)
 
 
+def sunlight_collected():
+    """Corriente de cortocircuito de la celda con dedos, contra la suma de su eficiencia cuántica sobre el espectro solar [mA/cm^2]."""
+    device, cond = finger_cell()
+    s = solver_2d(device, cond.T, cond.fermi_dirac)
+    s.set_generation(optics.solar_generation(device, cond, s))
+    s.solve(0.0)
+    sun = optics.SOLAR_NM
+    eqe = s.quantum_efficiency(optics.spread_light(device, cond, s, sun).absorbed.ravel())
+    return -1e3 * s.current(), 1e3 * Q * float(optics.photon_flux(sun, cond.suns) @ eqe)
+
+
 def emitter_drop():
     """Caída de voltaje a lo largo del emisor de la celda con dedos, promediada donde llega la luz, contra rho J L^2 / 3."""
     device, cond = finger_cell()
@@ -287,18 +329,21 @@ if __name__ == "__main__":
         finger = {k: pool.submit(finger_currents, k) for k in ((2.0, 2.0), (1.0, 2.0), (2.0, 1.0), (1.0, 1.0))}
         flat = {name: [pool.submit(against_1d, *uniform_case(name), light) for light in (False, True)] for name in UNIFORM}
         slabs = {same: [pool.submit(slab, same, k) for k in (1.0, 2.0, 4.0)] for same in (False, True)}
-        drop = pool.submit(emitter_drop)
+        drop, collected_sun = pool.submit(emitter_drop), pool.submit(sunlight_collected)
 
         report(CASES)
-        print("\nUniforme a lo ancho: mayor diferencia relativa con el núcleo 1D")
-        for name, (dark, light) in flat.items():
-            print(f"  {name:22s} a oscuras, desde 1 mV: {dark.result():.0e}    con luz: {light.result():.0e}", flush=True)
+        print("\nUniforme a lo ancho: mayor diferencia con el núcleo 1D, relativa en la corriente y absoluta en la eficiencia cuántica")
+        for name, runs in flat.items():
+            (dark, dark_eqe), (light, light_eqe) = (r.result() for r in runs)
+            print(f"  {name:22s} a oscuras, desde 1 mV: {dark:.0e} y {dark_eqe:.0e}    con luz: {light:.0e} y {light_eqe:.0e}", flush=True)
         print("\nLas dos láminas al dividir todos los pasos por dos cada vez")
         for same, runs in slabs.items():
             print("  contactos en la misma cara: " if same else "  contactos en caras opuestas:",
                   ", ".join(f"{100 * (v / t - 1):+.3f} %" for t, v in (r.result() for r in runs)), flush=True)
         theory, ours = drop.result()
         print(f"\nCaída media en el emisor de una celda con dedos: {1e3 * ours:.2f} mV; rho J L^2 / 3 = {1e3 * theory:.2f} mV")
+        jsc, total = collected_sun.result()
+        print(f"Su corriente de cortocircuito: {jsc:.3f} mA/cm^2; su eficiencia cuántica sumada sobre el espectro solar: {total:.3f} mA/cm^2")
         print("\nCelda con dedos: J [mA/cm^2] a 0, 0.55 y 0.65 V al afinar la malla en cada dirección")
         for k in sorted(finger):
             J, nodes = finger[k].result()

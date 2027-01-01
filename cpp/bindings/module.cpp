@@ -230,8 +230,17 @@ PYBIND11_MODULE(_core, m) {
             d["Jp"] = grid(p.Jp);
             d["Jn_y"] = grid(p.Jn_y);
             d["Jp_y"] = grid(p.Jp_y);
+            d["flow"] = grid(p.flow);
             return d;
         })
+        .def("quantum_efficiency", [](Solver2D& s, const std::vector<double>& absorbed) {
+            std::vector<double> qe;
+            {
+                py::gil_scoped_release release;
+                qe = s.quantum_efficiency(absorbed);
+            }
+            return arr(qe);
+        }, py::arg("absorbed"))
         .def("photogenerated_current", &Solver2D::photogenerated_current)
         .def("current_nonuniformity", &Solver2D::current_nonuniformity)
         .def_property_readonly("num_nodes", &Solver2D::num_nodes)

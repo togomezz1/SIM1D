@@ -9,12 +9,13 @@ import two_dimensions as two
 
 from sim1d import (Conditions, Contact, Defect, Device, Grading, Grain, Interface, Lateral, Layer, Level, Span, Surface, _core, load, load_example, optics,
                    run, save)
+from sim1d.simulation import make_solver, measure
 
 
 @pytest.mark.parametrize("light", [False, True], ids=["oscuro", "luz"])
 @pytest.mark.parametrize("name", two.UNIFORM)
 def test_a_device_uniform_across_matches_1d(name, light):
-    assert two.against_1d(*two.uniform_case(name), light) < 1e-9
+    assert max(two.against_1d(*two.uniform_case(name), light)) < 1e-9
 
 
 @pytest.mark.parametrize("light", [False, True], ids=["oscuro", "luz"])
@@ -27,7 +28,7 @@ def test_every_material_option_matches_1d(light):
                                   grading=Grading([[0.0, 0.0], [0.6, 0.2], [1.0, 1.0]], {"Eg": 1.7, "chi": 3.9}), **life),
                             Layer("p", 0.1, Eg=2.0, chi=3.6, eps=5, Na=1e18, **life)],
                [Interface([Defect("acceptor", 1e11, 0.7, distribution="uniform", width=0.2)]), Interface([Defect("neutral", 1e11, 0.7)])])
-    assert two.against_1d(d, Conditions(T=330.0, fermi_dirac=True), light) < 1e-9
+    assert max(two.against_1d(d, Conditions(T=330.0, fermi_dirac=True), light)) < 1e-9
 
 
 @pytest.mark.parametrize("name, run, tol", two.CASES, ids=[c[0] for c in two.CASES])
@@ -112,6 +113,40 @@ def test_half_a_period_gives_the_same_current():
     assert J[1] == pytest.approx(J[0], rel=1e-9)
 
 
+def test_current_lines():
+    # Entre el lado de abajo y cada nodo pasa una parte de la corriente, y hasta el otro lado, toda. Por la cara sin metal no sale nada.
+    s = two.solver_2d(CELL, finer=(0.4, 0.4), edge=(5e-8, 5e-7))
+    s.set_generation(optics.solar_generation(CELL, Conditions(), s))
+    s.solve(0.4)
+    p, total = s.profile(), (1 if s.forward_on_left else -1) * s.current() * CELL.lateral.width_um * 1e-4
+    assert np.all(p["flow"][:, 0] == 0) and p["flow"][:, -1] == pytest.approx(total, rel=1e-9)
+    bare = (p["y"] > 0.31e-4) & (p["y"] < 1.49e-4)
+    assert np.ptp(p["flow"][0, bare]) < 1e-9 * abs(total)
+    # Lo que aumenta de un nodo al siguiente es la corriente que pasa por ahí.
+    i = len(p["x"]) // 2
+    Jx = (p["Jn"] + p["Jp"])[i]
+    assert np.diff(p["flow"][i]) == pytest.approx(0.5 * (Jx[1:] + Jx[:-1]) * np.diff(p["y"]), abs=0.01 * abs(total))
+
+
+@pytest.mark.parametrize("name", ["silicio_homounion", "cds_cdte", "perovskita_nip"])
+def test_a_shorter_search_finds_the_same_cell(name):
+    device, cond = load_example(name)
+    s = make_solver(device, cond)
+    s.set_external(2.0, 1e-4)
+    s.solve_equilibrium()
+    s.set_generation(optics.solar_generation(device, cond, s))
+    V, J = np.arange(0.0, cond.v_stop, 0.05), []
+    for v in V:
+        s.solve(float(v))
+        J.append(1e3 * s.current())
+    tries = []
+    long = measure(s, V, np.array(J), 1.0)
+    short = measure(s, V, np.array(J), 1.0, lambda: tries.append(1), few=True)
+    assert len(tries) <= 15
+    assert short.Voc == pytest.approx(long.Voc, abs=2e-6) and short.Jsc == pytest.approx(long.Jsc, rel=1e-9)
+    assert short.eta == pytest.approx(long.eta, rel=1e-6)
+
+
 def test_tiny_currents_through_an_isolated_layer():
     # El pozo del medio solo se comunica con los contactos por fugas ínfimas: ninguna factorización las ve.
     wide = dict(Eg=4.0, chi=2.6, eps=5.0, tau_n=1e-9, tau_p=1e-9)
@@ -148,7 +183,7 @@ def test_a_1d_file_does_not_change(tmp_path):
 
 def test_run():
     device, cond = load_example("cds_cdte")
-    cond = replace(cond, v_step=0.1, compute_dark=False, compute_qe=False)
+    cond = replace(cond, v_step=0.1, compute_dark=False)
     full = run(device, cond)
     device.lateral = Lateral(2.0, [Span(0.0, 0.2)])
     r = run(device, cond)
@@ -157,7 +192,11 @@ def test_run():
     p = next(iter(r.profiles.values()))
     assert p["n"].shape == (len(p["x"]), len(p["y"]))
     assert np.all(p["G"][1:-1, 0] == 0) and np.any(p["G"][:, -1] > 0)
-    assert "eficiencia cuántica" in run(device, replace(cond, illuminated=False, compute_dark=True, compute_qe=True, v_stop=0.1)).warnings[0]
+    # La luz se reparte por completo, y la que cae en el metal se pierde. La eficiencia cuántica, sumada sobre el espectro, es Jsc.
+    assert np.sum(list(r.light_budget.values()), axis=0) == pytest.approx(100.0)
+    assert r.light_budget["Sombra del metal"] == pytest.approx(10.0) and "Sombra del metal" not in full.light_budget
+    assert np.all(r.eqe < r.absorbed + 1e-9) and r.absorbed == pytest.approx(0.9 * full.absorbed)
+    assert 1e3 * two.Q * optics.photon_flux(r.wavelength) @ r.eqe / 100 == pytest.approx(r.metrics.Jsc, rel=0.01)
 
 
 @pytest.mark.parametrize("message, device, cond", [

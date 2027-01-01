@@ -360,8 +360,9 @@ void Solver2D::list_links() {
 //   U: flujo eléctrico que sale + carga = 0
 //   V: Jn que sale - (Rn - G) = 0
 //   W: Jp que sale + (Rp - G) = 0
-// Se suma en 32 cifras, porque los flujos casi se cancelan. Al mismo tiempo se arman los balances por capas.
-void Solver2D::assemble() {
+// Se suma en 32 cifras, porque los flujos casi se cancelan. Al mismo tiempo se arman los balances por capas y, con
+// `reading`, la corriente y sus derivadas.
+void Solver2D::assemble(bool reading) {
     using F3 = Fine<3>;
     A_.clear();
     std::fill(F_.begin(), F_.end(), DoubleDouble{});
@@ -369,7 +370,7 @@ void Solver2D::assemble() {
     const int layers = layer_.back() + 1;
     const size_t captures = 2 * (layers - 1), pairs = captures + 4 * (layers - 1), outward = pairs + layers;  // ver list_links()
     DoubleDouble current{};
-    if (circuit_.on) std::fill(current_row_.begin(), current_row_.end(), 0.0);
+    if (reading) std::fill(current_row_.begin(), current_row_.end(), 0.0);
 
     // Suma `weight` f a la ecuación `row` del nodo n. Las derivadas de f son respecto a u, v, w de los vecinos `sides`.
     const auto put = [&](size_t n, int row, const auto& f, double weight, std::array<int, 2> sides) {
@@ -398,7 +399,7 @@ void Solver2D::assemble() {
                 put(b, row, *f[row], -size, from_b);
             }
             for (int c = 0; c < 2 && crosses; ++c) pass(2 * layer_[a / ny_] + c, *f[1 + c], size, a, b);
-            if (circuit_.on) read(a, b, Jn + Jp, size * (share_[a] - share_[b]));
+            if (reading) read(a, b, Jn + Jp, size * (share_[a] - share_[b]));
         },
         [&](size_t a, size_t b, const auto& r, double size) {
             const std::array<int, 2> from_a{GridMatrix::kSelf, GridMatrix::kMoreX}, from_b{GridMatrix::kLessX, GridMatrix::kSelf};
@@ -413,7 +414,7 @@ void Solver2D::assemble() {
             pass(first + 1, r.Up_l, size, a, b);
             pass(first + 2, r.Un_r, size, a, b);
             pass(first + 3, r.Up_r, size, a, b);
-            if (circuit_.on) {
+            if (reading) {
                 read(a, b, r.Up_l - r.Un_l, size * share_[a]);
                 read(a, b, r.Up_r - r.Un_r, size * share_[b]);
             }
@@ -677,9 +678,11 @@ bool Solver2D::newton(int max_it) {
     constexpr double tol = 1e-7;
     const size_t N = u_.size();
     double before = 1e300;  // cambio en la iteración anterior
+    double least = 1e300;   // el menor cambio del potencial hasta ahora
+    int lost = 0;           // cuántas veces no ha bajado de ese, lejos de la solución
     for (int it = 0; it < max_it; ++it) {
         ++iterations_;
-        assemble();
+        assemble(circuit_.on);
         linear_.factorize(A_, &balances_);
         WideVector d = linear_.solve(negative(F_), negative(balances_.totals()));
 
@@ -705,6 +708,8 @@ bool Solver2D::newton(int max_it) {
         double du = 0.0;
         for (size_t n = 0; n < N; ++n) du = std::max(du, std::isfinite(d[3 * n].hi) ? std::abs(d[3 * n].hi) : 1e300);
         if (du > 1e4) return false;  // divergió: no insistir
+        if (du < least) least = du;
+        else if (du > 4.0 && ++lost > 4) return false;  // da vueltas: es más rápido preparar otro punto de partida
         const double t = du > 4.0 ? 4.0 / du : 1.0;
         // Paso en densidades, siempre positivas. Los pasos muy pequeños ya son lineales, y así conservan las 32 cifras.
         const auto step = [&](DoubleDouble su, DoubleDouble q, double sign) {
@@ -901,6 +906,35 @@ void Solver2D::solve(double V) {
 
 // ---------------------------------------------------------------- resultados
 
+std::vector<double> Solver2D::quantum_efficiency(const std::vector<double>& absorbed) {
+    const size_t M = G_.size();
+    if (absorbed.size() % M) throw std::invalid_argument("la absorción va por media caja");
+    if (!settled_) throw std::runtime_error("la eficiencia cuántica se calcula sobre un estado estacionario");
+    assemble(true);
+    linear_.factorize(A_, &balances_);
+    std::vector<double> qe(absorbed.size() / M);
+    for (size_t k = 0; k < qe.size(); ++k) {
+        // F(x, G) = 0  =>  A dx = -dF/dG dG
+        WideVector b(F_.size()), each(balances_.row.size());
+        for (int i = 0; i < nx_; ++i)
+            for (const Piece& part : pieces_[i]) {
+                const double pairs = absorbed[k * M + part.half[0]] + (part.count > 1 ? absorbed[k * M + part.half[1]] : 0.0);
+                for (int j = 0; j < ny_; ++j)
+                    for (int c = 0; c < 2; ++c) {
+                        const double light = (c ? 1.0 : -1.0) * lit_[j] * pairs;
+                        DoubleDouble &at = b[3 * node(i, j) + kV + c], &all = each[2 * layer_[i] + c];
+                        at = at + light;
+                        all = all + light;
+                    }
+            }
+        b = linear_.solve(b, balances_.totals(each));
+        DoubleDouble I{};
+        for (size_t i = 0; i < b.size(); ++i) I = add_product(I, {current_row_[i], 0.0}, b[i]);
+        qe[k] = (forward_left_ ? -1.0 : 1.0) * I.hi / lat_.width;
+    }
+    return qe;
+}
+
 Map Solver2D::profile() const {
     const size_t N = u_.size();
     const double Vt = line_.Vt_;
@@ -933,9 +967,14 @@ Map Solver2D::profile() const {
     // Las corrientes y el campo están en las aristas: en cada nodo, el promedio de las que llegan de cada lado. Las
     // que cruzan una interfaz no cuentan, porque cada cara debe mostrar lo de su propia capa.
     std::vector<double> size_x(N, 0.0), size_y(N, 0.0);
+    std::vector<double> through(N, 0.0), out(N, 0.0);  // corriente que pasa al nodo que sigue en x, y la que sale de cada uno
     edges<0>([&](size_t a, size_t b, int side, const auto&, const auto& Jn, const auto& Jp, double size, bool crosses) {
                  if (crosses) return;
                  const bool x = side == GridMatrix::kMoreX;
+                 const double total = size * kQ * (Jn.v + Jp.v).hi;
+                 if (x) through[a] = total;
+                 out[a] += total;
+                 out[b] -= total;
                  const size_t i = a / ny_, j = a % ny_;
                  const double h = x ? line_.iv_[i].h : y_[j + 1] - y_[j], F = -(u_[b] - u_[a]).hi / h * Vt;
                  for (size_t n : {a, b}) {
@@ -954,6 +993,23 @@ Map Solver2D::profile() const {
         const size_t j = n % ny_;
         const bool side = j == 0 || int(j) == ny_ - 1;  // nada cruza un lado de simetría
         for (auto* a : {&r.field_y, &r.Jn_y, &r.Jp_y}) (*a)[n] = side ? 0.0 : (*a)[n] / size_y[n];
+    }
+    // Las líneas de corriente: a lo ancho se suma lo que cruza un plano. Entre dos nodos hay un plano, y a cada nodo le
+    // toca el promedio de los dos vecinos que estén en su capa. En las caras se suma lo que entra o sale por el metal.
+    r.flow.assign(N, 0.0);
+    for (int i = 0; i < nx_; ++i) {
+        const bool face = i == 0 || i == nx_ - 1;
+        const double behind = i > 0 && line_.iv_[i - 1].iface < 0 ? line_.iv_[i - 1].h : 0.0, ahead = !face && line_.iv_[i].iface < 0 ? line_.iv_[i].h : 0.0;
+        const double f = behind > 0 && ahead > 0 ? ahead / (behind + ahead) : double(behind > 0);  // el más cercano pesa más
+        double before = 0.0;
+        for (int j = 0; j < ny_; ++j) {
+            const size_t n = node(i, j);
+            const double metal = metal_[i ? 1 : 0][j] >= 0 ? (i ? -out[n] : out[n]) : 0.0;
+            const double here = face ? metal : f * through[n - ny_] + (1.0 - f) * through[n];
+            const double start = j ? 0.5 * (y_[j - 1] + y_[j]) : 0.0;  // donde empieza la caja del nodo
+            r.flow[n] = before + here * (y_[j] - start) / width_[j];
+            before += here;
+        }
     }
     return r;
 }
