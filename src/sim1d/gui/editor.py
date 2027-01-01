@@ -209,6 +209,12 @@ class DevicePanel(QWidget):
         self._rebuild_editor()
         self._cond_area.setWidget(self._conditions_form())
 
+    def commit(self) -> None:
+        """Guarda en el modelo lo que esté a medio escribir, como al pulsar Enter. El cursor no se mueve."""
+        field = QApplication.focusWidget()
+        if isinstance(field, QLineEdit) and self.isAncestorOf(field):
+            field.editingFinished.emit()
+
     def _rebuild_stack(self) -> None:
         # Al borrar un botón que tiene el foco, Qt lo pasa a otro control y desplaza la lista: se deja todo donde estaba.
         bar, focus = self._stack_area.verticalScrollBar(), QApplication.focusWidget()

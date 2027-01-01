@@ -68,6 +68,8 @@ class NumberEdit(QLineEdit):
         self.style().polish(self)
 
     def _commit(self) -> None:
+        if self.text() == fmt(self._value):  # nadie lo cambió: leerlo le quitaría las cifras que no se muestran
+            return
         v = self._parse()
         if v is None:  # texto no válido: se recupera el último valor bueno
             v = self._value

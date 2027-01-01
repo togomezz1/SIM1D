@@ -308,6 +308,11 @@ def test_half_typed_values_are_kept(window):
         focus = QApplication.focusWidget()
         assert focus is None or not p.stack.isAncestorOf(focus), "la tecla siguiente cambiaría de capa"
 
+    p.tabs.setCurrentIndex(1)
+    half_type(window, find_field(window, "Temperatura"), "321.5")
+    window.retheme()
+    assert p.conditions.T == 321.5 and find_field(window, "Temperatura").text() == "321.5"
+
 
 def test_unmarking_the_grading_is_an_edit(window):
     """Al desmarcar la composición gradual, el cambio queda registrado y la celda se vuelve a simular."""
@@ -355,6 +360,55 @@ def test_removing_a_point_ends_the_typing(window):
         half_type(window, table.cellWidget(1, 0), text)
         click_on(window, table.cellWidget(2, 2))
         assert grading.profile == left
+
+
+@pytest.mark.parametrize("name, texts, read", [
+    ("Espesor", ("0.123456789", "0.2", "0.4"), lambda device, conditions: device.layers[0].thickness_um),
+    ("Temperatura", ("321.5", "310.5", "305.5"), lambda device, conditions: conditions.T),
+    ("Nombre del dispositivo", ("Una", "Otra", "La tercera"), lambda device, conditions: device.name)],
+    ids=["capa", "condiciones", "nombre"])
+def test_saving_includes_what_is_half_typed(window, monkeypatch, tmp_path, name, texts, read):
+    """Ni los botones de guardar ni el atajo sacan el cursor del campo. Aun así, el archivo lleva lo que se ve escrito."""
+    p, path, suggested = window.panel, tmp_path / "celda.json", []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: suggested.append(a[2]) or (str(path), ""))
+    p.tabs.setCurrentIndex(name == "Temperatura")
+    field, buttons = find_field(window, name), {b.text(): b for b in window.findChildren(gui.QToolButton)}
+    for text, save in zip(texts, (lambda: click_on(window, buttons["Guardar como…"]), lambda: click_on(window, buttons["Guardar"]),
+                                  lambda: QTest.keyClick(field, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier))):
+        half_type(window, field, text)
+        save()
+        assert str(read(*load(path))) == text
+        assert QApplication.focusWidget() is field and not window.isWindowModified()
+        field.clearFocus()  # el campo solo muestra seis cifras, pero salir de él no cambia lo que se guardó
+        assert str(read(p.device, p.conditions)) == text and not window.isWindowModified()
+        assert len(suggested) == 1 and (name != "Nombre del dispositivo" or suggested[0].endswith("Una.json"))
+
+
+def test_what_is_half_typed_is_not_discarded_without_asking(window, monkeypatch):
+    """Lo que está a medio escribir también es un cambio sin guardar."""
+    asked = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda self: asked.append(self.text()) or QMessageBox.StandardButton.Cancel)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: ("", ""))
+    device, buttons = window.panel.device, {b.text(): b for b in window.findChildren(gui.QToolButton)}
+    for text, leave in (("0.4", lambda: click_on(window, buttons["Nuevo"])), ("0.5", lambda: click_on(window, buttons["Abrir…"])),
+                        ("0.6", window.close)):
+        half_type(window, find_field(window, "Espesor"), text)
+        leave()
+        assert len(asked) == 1 and window.isVisible()
+        assert window.panel.device is device and device.layers[0].thickness_um == float(text)
+        asked.clear()
+        window.setWindowModified(False)
+
+
+def test_the_simulate_shortcut_uses_what_is_half_typed(window):
+    """El botón saca el cursor del campo; el atajo, no."""
+    field = find_field(window, "Espesor")
+    half_type(window, field, "0.4")
+    QTest.keyClick(field, Qt.Key.Key_R, Qt.KeyboardModifier.ControlModifier)
+    end = time.time() + 20
+    while window._result is None and time.time() < end:
+        spin(10)
+    assert window._result.device.layers[0].thickness_um == 0.4
 
 
 def test_auto_simulation_reruns_after_edits(window):

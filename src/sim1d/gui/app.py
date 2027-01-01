@@ -220,6 +220,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{self._path.name if self._path else 'Sin guardar'}[*] – SIM1D")
 
     def _confirm_discard(self) -> bool:
+        self.panel.commit()  # lo que está a medio escribir también es un cambio
         if not self.isWindowModified():
             return True
         B = QMessageBox.StandardButton
@@ -267,9 +268,11 @@ class MainWindow(QMainWindow):
         self._load(device, conditions, None if as_template else path)
 
     def save(self) -> bool:
+        self.panel.commit()  # el botón y el atajo no mueven el cursor: sin esto, faltaría lo que está a medio escribir
         return self._write(self._path) if self._path else self.save_as()
 
     def save_as(self) -> bool:
+        self.panel.commit()
         suggested = self._path or Path.home() / f"{self.panel.device.name.replace('/', '-')}.json"
         path, _ = QFileDialog.getSaveFileName(self, "Guardar dispositivo", str(suggested), "SIM1D (*.json)")
         return self._write(Path(path)) if path else False
@@ -328,6 +331,7 @@ class MainWindow(QMainWindow):
         if self._worker:
             self._worker.stop()
         else:
+            self.panel.commit()
             self.simulate()
 
     def simulate(self) -> None:
@@ -417,6 +421,7 @@ class MainWindow(QMainWindow):
 
     def retheme(self) -> None:
         theme.apply(QApplication.instance(), theme.current())
+        self.panel.commit()  # los formularios se rehacen
         self.panel.refresh()
         for i in range(self.tabs.count()):
             self.tabs.widget(i).toolbar.restyle()
