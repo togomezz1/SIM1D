@@ -121,6 +121,7 @@ La sección 2 de la [documentación](docs/SIM1D_documentacion.pdf) explica cómo
 
 La ventana abre con una celda de silicio cargada: pulse **Simular** y debe obtener 19.86 % de eficiencia. En **Ejemplos** hay otros siete
 dispositivos: CdS/CdTe, CIGS gradual, perovskita, perovskita con iones móviles, un tándem de perovskita y silicio, un diodo Schottky y una unión p-n.
+Y dos en dos dimensiones: silicio con dedos metálicos y CdTe con un borde de grano.
 
 También se puede usar [desde Python](#con-python), por ejemplo para barrer un parámetro:
 
@@ -136,8 +137,13 @@ for espesor in (0.2, 0.4, 0.6, 0.8):
 
 ### En dos dimensiones (en desarrollo)
 
-Desde Python también se puede resolver la profundidad junto con una dirección lateral. Sirve para lo que no cabe en una dimensión: contactos que cubren
-solo una parte de la cara, bordes de grano y corriente a lo largo de las capas. Basta con agregarle `lateral` a un dispositivo:
+También se puede resolver la profundidad junto con una dirección lateral. Sirve para lo que no cabe en una dimensión: contactos que cubren solo una parte
+de la cara, bordes de grano y corriente a lo largo de las capas.
+
+En la ventana, elija la dirección lateral debajo de las capas y marque **Simular en dos dimensiones**. Los resultados traen además la pestaña **Mapa**, con
+las líneas de corriente. Las pestañas de bandas, portadores, campo, corrientes y recombinación muestran un corte por donde usted elija.
+
+Desde Python, basta con agregarle `lateral` a un dispositivo:
 
 ```python
 from sim1d import Lateral, Span, Surface, load_example, run
@@ -149,9 +155,11 @@ m = run(celda, condiciones).metrics
 print(f"{m.Voc:.3f} V, {m.Jsc:.2f} mA/cm2, eficiencia {m.eta:.2f} %")  # 0.651 V, 34.68 mA/cm2, eficiencia 18.18 %
 ```
 
-Un borde de grano se agrega con `grains=[Grain(at_um=..., from_um=..., to_um=..., defects=[...])]`. Este ejemplo calcula 76 voltajes en 13 790 puntos y
-tarda cerca de un minuto en un Apple M2. Todavía no están en dos dimensiones: la ventana, la eficiencia cuántica, el túnel, los iones móviles, las curvas C-V
-y C-f y los cálculos en el tiempo. Si un dispositivo pide algo de esto, SIM1D lo avisa.
+Un borde de grano se agrega con `grains=[Grain(at_um=..., from_um=..., to_um=..., defects=[...])]`. Este ejemplo calcula 76 voltajes a
+oscuras y 76 con luz en 13 790 puntos, y tarda unos 50 s en un Apple M2. El que trae la ventana solo hace la curva con luz, con 15 voltajes, y tarda unos 10.
+
+Todavía no están en dos dimensiones el túnel, los iones móviles, las curvas C-V y C-f ni los cálculos en el tiempo. Si un dispositivo pide algo de esto,
+SIM1D lo avisa.
 
 ## Validación
 

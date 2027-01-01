@@ -15,7 +15,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLineEdit, QMessageBox, QPushButton
 from shiboken6 import isValid
 
-from sim1d import Conditions, Device, Lateral, Layer, Level, load, save
+from sim1d import Conditions, Device, Layer, Level, load
 from sim1d.gui import app as gui
 from sim1d.gui import theme
 from sim1d.gui.widgets import DefectTable, NumberEdit, fmt
@@ -66,6 +66,11 @@ def test_number_format(value, text):
 
 def visible_tabs(window):
     return [i for i in range(window.tabs.count()) if window.tabs.isTabVisible(i)]
+
+
+def open_tab(window, title):
+    window.tabs.setCurrentIndex(next(i for i in visible_tabs(window) if window.tabs.tabText(i) == title))
+    return window.tabs.currentWidget()
 
 
 @pytest.mark.parametrize("everything", [False, True])
@@ -213,15 +218,6 @@ def test_problems_are_reported_in_the_window(window):
     assert "el gap debe ser mayor que cero" in window._notice.text() and window._notice.isVisibleTo(window)
 
 
-def test_a_2d_file_is_not_opened(window, monkeypatch, tmp_path):
-    # La ventana no muestra la dirección lateral: abrirlo sin avisar sería simular otra cosa.
-    messages, before = [], window.panel.device
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a: messages.append(a[2]))
-    save(tmp_path / "d.json", Device(layers=[Layer()], lateral=Lateral(1.0)), Conditions())
-    window.open_path(tmp_path / "d.json")
-    assert "una sola dimensión" in messages[0] and window.panel.device is before
-
-
 def test_save_and_export(window, monkeypatch, tmp_path):
     window.simulate()
     wait(window)
@@ -290,8 +286,7 @@ def test_many_layers_stay_usable(window):
 
     window.simulate()
     wait(window)
-    window.tabs.setCurrentIndex(1)
-    tab = window.tabs.currentWidget()
+    tab = open_tab(window, "Bandas")
     tab.canvas.draw()
     labels = [t for t in tab.figure.axes[0].get_xticklabels() if t.get_text()]
     boxes = [t.get_window_extent() for t in labels]
@@ -328,9 +323,9 @@ def test_fits_a_laptop_screen(window):
     assert window.panel._stack_area.widget().width() <= window.panel._stack_area.viewport().width()
     assert window.panel.stack.selected_button().toolTip() == device.layers[0].name
 
-    window.tabs.setCurrentIndex(1)
-    figure = window.tabs.currentWidget().figure
-    window.tabs.currentWidget().canvas.draw()
+    tab = open_tab(window, "Bandas")
+    figure = tab.figure
+    tab.canvas.draw()
     names = [t.get_window_extent() for t in figure.axes[0].texts if t.get_text()]
     assert len(names) == 3 and all(a.x1 < b.x0 for a, b in zip(names, names[1:])), "los nombres de las capas se enciman"
 

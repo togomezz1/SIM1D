@@ -25,7 +25,7 @@ from sim1d.gui.widgets import DefectTable  # noqa: E402
 
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "latex" / "capturas"
 # Las pestañas de resultados, en su orden. Las que no se pidieron están ocultas.
-TABS = ("jv", "bandas", "portadores", "campo", "corrientes", "recombinacion", "eqe", "luz", "oscuridad", "histeresis", "cv", "cf", "decaimiento")
+TABS = ("jv", "mapa", "bandas", "portadores", "campo", "corrientes", "recombinacion", "eqe", "luz", "oscuridad", "histeresis", "cv", "cf", "decaimiento")
 
 
 def wait(ms):
@@ -126,7 +126,7 @@ if __name__ == "__main__":
     app = QApplication([])
     w = window("perovskita_nip", 1360, 820)
     shoot(w, "ventana")
-    w.tabs.setCurrentIndex(1)
+    w.tabs.setCurrentIndex(TABS.index("bandas"))
     wait(200)
     shoot(w, "ventana_bandas")
 

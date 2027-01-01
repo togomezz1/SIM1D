@@ -58,7 +58,7 @@ def check(out: Path) -> None:
                 for kind in ("png", "pdf", "svg"):
                     window.tabs.currentWidget().figure.savefig(out / f"grafica_{i + 1}.{kind}")
         if example.stem == "perovskita_nip":
-            window.tabs.setCurrentIndex(1)
+            window.tabs.setCurrentIndex([window.tabs.tabText(i) for i in range(window.tabs.count())].index("Bandas"))
             wait(100)
             window.grab().save(str(out / "ventana.png"))
             QFileDialog.getSaveFileName = lambda *a, **k: (str(out / "dispositivo.json"), "")

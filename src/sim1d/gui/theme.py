@@ -2,14 +2,19 @@
 
 Las gráficas usan siempre el mismo color para lo mismo: azul = electrones,
 naranja = huecos. La paleta está verificada para daltonismo en ambos modos.
+
+En los mapas, una magnitud va en un solo tono, del más cercano al fondo al más
+lejano. Lo que tiene signo va de azul a rojo, con gris en cero.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import matplotlib as mpl
+from matplotlib.colors import LinearSegmentedColormap
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPalette
 from PySide6.QtWidgets import QApplication
@@ -41,6 +46,25 @@ LIGHT = Theme(False, "#f4f5f7", "#ffffff", "#f8f9fb", "#dcdfe4", "#191919", "#5f
 DARK = Theme(True, "#111112", "#191919", "#212123", "#343437", "#efefef", "#a3a3a6", "#338ced", "#ffffff",
              "#2a2a2c", "#212124", "#338ced", "#e76624",
              ("#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"), "#eb6263", "#3b3118")
+
+
+# De claro a oscuro. Las tres tienen la misma claridad en cada paso.
+RAMPS = {
+    "blue": ("#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e"),
+    "orange": ("#fbd8c9", "#f5c6b1", "#f3b397", "#ed9f7d", "#e88b62", "#e17746", "#dd6019", "#cc5303", "#b94a03", "#a84200", "#953a00", "#803100", "#6b2801"),
+    "red": ("#ffd5d1", "#fdc0bb", "#fcaca5", "#f7958e", "#f47f78", "#ee6762", "#eb4949", "#dd363a", "#c92d33", "#ba2129", "#a71420", "#920b19", "#7a0913"),
+}
+
+
+@lru_cache
+def colormap(name: str, dark: bool) -> LinearSegmentedColormap:
+    """Colores de un mapa: "blue", "orange" o, para lo que tiene signo, "signed"."""
+    step = -1 if dark else 1
+    if name != "signed":
+        return LinearSegmentedColormap.from_list(name, RAMPS[name][::step])
+    arm = slice(1, 11)  # sin los extremos: el cero es gris y no debe confundirse con ellos
+    negative, positive = RAMPS["blue"][arm][::step], RAMPS["red"][arm][::step]
+    return LinearSegmentedColormap.from_list(name, [*negative[::-1], "#383838" if dark else "#efefef", *positive])
 
 
 def current() -> Theme:

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QPainter
+from itertools import pairwise
+
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QPushButton, QSizePolicy, QTableWidget, QVBoxLayout, QWidget)
 
 from .. import optics
-from ..model import LINEAR, MAX_LEVELS, MULTIVALENT, Defect, Layer, Level, OpticalLayer
+from ..model import LINEAR, MAX_LEVELS, MULTIVALENT, Conditions, Defect, Device, Lateral, Layer, Level, OpticalLayer, Span
+from . import theme
 
 
 def fmt(value: float) -> str:
@@ -512,6 +515,120 @@ class OpticsTable(RowTable):
             edit.setEnabled(not o.material)
             if o.material:
                 edit.setText("–")
+
+
+CONTACTS = {"left": "izq.", "right": "der."}  # para decir cuál es cada uno donde no cabe el nombre completo
+
+
+class SpanTable(RowTable):
+    """Tramos de las caras que cubre un contacto."""
+
+    HEAD = ("Desde (µm)", "Hasta (µm)", "Cara", "Pasa la luz")
+    FIXED = {2: 100, 3: 84}
+    ADD, REMOVE = "Agregar tramo", "Quitar este tramo"
+
+    def __init__(self, lateral: Lateral, side: str):
+        self._lateral, self._side = lateral, side
+        super().__init__(getattr(lateral, side))
+        self.tips(_0="Posición a lo ancho", _1="Posición a lo ancho", _2="Los dos contactos pueden ir en la misma cara",
+                  _3="Un electrodo transparente. Si no se marca, debajo del contacto hay sombra")
+
+    def new(self) -> Span:
+        """El primero empieza en el lado, donde va la mitad de un dedo. Los demás, en medio del mayor espacio libre."""
+        W = self._lateral.width_um
+        taken = sorted((s.from_um, s.to_um) for _, s, face in self._lateral.spans() if face == self._side)
+        if not taken:
+            return Span(0.0, 0.05 * W)
+        end, start = max(((a[1], b[0]) for a, b in pairwise([(0.0, 0.0), *taken, (W, W)])), key=lambda gap: gap[1] - gap[0])
+        middle, half = 0.5 * (start + end), min(0.025 * W, 0.25 * abs(start - end))
+        return Span(float(f"{middle - half:.4g}"), float(f"{middle + half:.4g}"))
+
+    def fill(self, row: int, s: Span) -> None:
+        for column, attr in ((0, "from_um"), (1, "to_um")):
+            self.number(row, column, getattr(s, attr), lambda v, a=attr: setattr(s, a, v)).setAccessibleName(f"{self.HEAD[column]}, tramo {row + 1}")
+        face = self.combo((("left", "Izquierda"), ("right", "Derecha")), s.face or self._side, lambda f: setattr(s, "face", None if f == self._side else f))
+        face.setAccessibleName(f"Cara del tramo {row + 1}")
+        self._table.setCellWidget(row, 2, face)
+        clear = QCheckBox()
+        clear.setAccessibleName(f"Pasa la luz por el tramo {row + 1}")
+        clear.setChecked(s.transparent)
+        clear.toggled.connect(lambda on: (setattr(s, "transparent", on), self.changed.emit()))
+        holder = QWidget()
+        box = QHBoxLayout(holder)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(clear, 0, Qt.AlignmentFlag.AlignCenter)
+        self._table.setCellWidget(row, 3, holder)
+
+
+class SectionView(QWidget):
+    """El dispositivo visto de lado, como en los mapas: la profundidad de izquierda a derecha y el ancho de abajo arriba.
+    Cada capa se dibuja del mismo tamaño."""
+
+    def __init__(self, device: Device, conditions: Conditions):
+        super().__init__()
+        self._device, self._conditions = device, conditions
+        self.setFixedHeight(170)
+        self.setAccessibleName("Dibujo del dispositivo visto de lado")
+        self.setToolTip("Capas, contactos (llenos si son de metal, vacíos si dejan pasar la luz) y bordes de grano. Las flechas son la luz")
+
+    def paintEvent(self, _event) -> None:
+        t, lat, layers = theme.current(), self._device.lateral, self._device.layers
+        if lat is None or not lat.width_um > 0:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        line = p.fontMetrics().height()
+        metal, light = 9.0, 20.0  # ancho de un contacto y espacio para las flechas
+        body = QRectF(light + metal, 4, self.width() - 2 * (light + metal), self.height() - line - 10)
+        level = lambda um: body.bottom() - min(max(um / lat.width_um, 0.0), 1.0) * body.height()
+
+        edges = [0.0]
+        for L in layers:
+            edges.append(edges[-1] + L.thickness_um)
+        size = body.width() / len(layers)
+        for k, L in enumerate(layers):
+            net = L.Nd - L.Na
+            color = QColor(t.electrons if net > 0 else t.holes if net < 0 else t.muted)
+            color.setAlphaF(0.22)
+            p.fillRect(QRectF(body.left() + k * size, body.top(), size - (k + 1 < len(layers)), body.height()), color)
+
+        def depth(um: float) -> float:
+            k = next((k for k in range(len(layers)) if um <= edges[k + 1]), len(layers) - 1)
+            return body.left() + size * (k + min(max((um - edges[k]) / max(layers[k].thickness_um, 1e-30), 0.0), 1.0))
+
+        p.setPen(QPen(QColor(t.text), 2))
+        for g in lat.grains:
+            p.drawLine(QPointF(depth(g.from_um), level(g.at_um)), QPointF(depth(g.to_um), level(g.at_um)))
+
+        contacts = lat.contacts()
+        mixed = any(face != side for side, _, face in contacts)  # entonces hay que decir cuál es cuál
+        for side, s, face in contacts:
+            box = QRectF(body.left() - metal if face == "left" else body.right(), level(s.to_um), metal, level(s.from_um) - level(s.to_um))
+            p.setPen(QPen(QColor(t.text), 1))
+            p.setBrush(QColor(t.surface if s.transparent else t.text))
+            p.drawRect(box)
+            if mixed:
+                near = QRectF(body.left() + 4, box.center().y() - 0.5 * line, body.width() - 8, line)
+                p.drawText(near, Qt.AlignmentFlag.AlignLeft if face == "left" else Qt.AlignmentFlag.AlignRight, CONTACTS[side])
+
+        c = self._conditions
+        if c.illuminated and c.suns > 0:
+            left = c.light_side == "left"
+            tip, sign = (body.left() - metal - 2, 1) if left else (body.right() + metal + 2, -1)
+            p.setPen(QPen(QColor(t.series[3]), 1.6))
+            for k in range(9):
+                y = (k + 0.5) / 9 * lat.width_um
+                if not any(face == c.light_side and not s.transparent and s.from_um <= y <= s.to_um for _, s, face in contacts):
+                    at = QPointF(tip, level(y))
+                    p.drawLine(QPointF(tip - sign * 14, level(y)), at)
+                    for side in (-3, 3):
+                        p.drawLine(at, QPointF(tip - sign * 4, level(y) + side))
+
+        p.setPen(QColor(t.muted))
+        text = QRectF(body.left(), body.bottom() + 4, body.width(), line)
+        p.drawText(text, Qt.AlignmentFlag.AlignLeft, "cara izquierda")
+        p.drawText(text, Qt.AlignmentFlag.AlignRight, "cara derecha")
+        p.drawText(text, Qt.AlignmentFlag.AlignHCenter, "profundidad →")
 
 
 class GradingTable(QWidget):

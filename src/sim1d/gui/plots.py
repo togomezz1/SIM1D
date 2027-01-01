@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from contourpy import contour_generator
 from matplotlib import rcParams
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.collections import LineCollection
+from matplotlib.colors import LogNorm, Normalize, SymLogNorm
 from matplotlib.figure import Figure
+from matplotlib.image import NonUniformImage
+from matplotlib.patches import FancyArrowPatch, Rectangle
+from matplotlib.patheffects import withStroke
 from matplotlib.text import Text
 from matplotlib.transforms import IdentityTransform
-from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Signal
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
 
-from ..model import Conditions
+from ..model import Conditions, Device
 from ..simulation import Result
 from . import theme
-from .widgets import fmt
+from .widgets import CONTACTS, fmt
 
 
 class Toolbar(NavigationToolbar2QT):
@@ -57,6 +64,23 @@ class Toolbar(NavigationToolbar2QT):
             QMessageBox.warning(self, "No se pudo guardar", str(e))
 
 
+@dataclass(frozen=True)
+class Cut:
+    """Línea por donde se corta un resultado en dos dimensiones, dada por los nodos de la malla."""
+
+    across: bool  # a lo ancho, a la profundidad del nodo i; si no, en profundidad, en el nodo lateral j
+    i: int
+    j: int
+
+    def of(self, p: dict) -> dict:
+        """Los perfiles a lo largo de la línea, con los mismos nombres que en una dimensión. El campo y las corrientes son
+        los que van en su dirección."""
+        line = {k: v[self.i] if self.across else v[:, self.j] for k, v in p.items() if v.ndim == 2}
+        if self.across:
+            line.update({k: line[f"{k}_y"] for k in ("field", "Jn", "Jp")})
+        return {**line, "x": p["y"] if self.across else p["x"], "ions": np.zeros(len(line["n"]))}
+
+
 class PlotTab(QWidget):
     """Base: lienzo de matplotlib con barra de herramientas y lectura con el cursor."""
 
@@ -87,10 +111,11 @@ class PlotTab(QWidget):
         self.canvas.mpl_connect("axes_leave_event", lambda _: self._leave())
         self.result: Result | None = None
         self.profile_key: float | None = None  # None = equilibrio
+        self.cut: Cut | None = None  # solo en dos dimensiones
 
     # --- para las subclases
     @staticmethod
-    def wanted(cond: Conditions) -> bool:
+    def wanted(device: Device, cond: Conditions) -> bool:
         """False para no mostrar la pestaña: nadie ha pedido ese cálculo."""
         return True
 
@@ -112,8 +137,8 @@ class PlotTab(QWidget):
         return None
 
     # --- comunes
-    def show_result(self, result: Result | None, profile_key: float | None, expanded: bool) -> None:
-        self.result, self.profile_key, self.expanded = result, profile_key, expanded
+    def show_result(self, result: Result | None, profile_key: float | None, expanded: bool, cut: Cut | None = None) -> None:
+        self.result, self.profile_key, self.expanded, self.cut = result, profile_key, expanded, cut
         self.figure.clear()
         self._cursors, self._series = [], None
         self.readout.setText(" ")
@@ -124,9 +149,12 @@ class PlotTab(QWidget):
             self.figure.text(0.5, 0.5, message, ha="center", va="center", color=theme.current().muted, fontsize=11)
             self._series = None
         else:
-            self._cursors = [a.axvline(np.nan, color=theme.current().muted, lw=0.8) for a in self.figure.axes]
+            self._cursors = self.cursors()
         self.toolbar.update()
         self.canvas.draw_idle()
+
+    def cursors(self) -> list:
+        return [a.axvline(np.nan, color=theme.current().muted, lw=0.8) for a in self.figure.axes]
 
     def readable(self, x, x_format: str, series) -> None:
         """Registra las curvas que se leen con el cursor: (nombre, valores, formato)."""
@@ -242,6 +270,51 @@ class LayerName(Text):
         super().draw(renderer)
 
 
+def layer_edges(device: Device) -> np.ndarray:
+    return np.concatenate([[0.0], np.cumsum([L.thickness_um for L in device.layers])])
+
+
+def nodes_by_layer(device: Device, x: np.ndarray) -> list[np.ndarray]:
+    """Los nodos de cada capa, contando los de sus bordes. De los nodos dobles de una interfaz, cada capa tiene el suyo."""
+    edges, out = layer_edges(device), []
+    for k in range(len(edges) - 1):
+        idx = np.flatnonzero((x >= edges[k] - 1e-9) & (x <= edges[k + 1] + 1e-9))
+        if k > 0 and len(idx) > 1 and x[idx[0]] == x[idx[1]]:
+            idx = idx[1:]
+        if k < len(edges) - 2 and len(idx) > 1 and x[idx[-1]] == x[idx[-2]]:
+            idx = idx[:-1]
+        out.append(idx)
+    return out
+
+
+def depth_axis(ax, device: Device, x: np.ndarray, expanded: bool, color: str) -> tuple[np.ndarray, np.ndarray]:
+    """Pone la profundidad en el eje horizontal, con los nombres de las capas encima. Devuelve dónde queda cada nodo de `x`
+    [um] y dónde, cada borde de capa.
+
+    Con `expanded` cada capa ocupa el mismo ancho y dentro de ella se avanza por nodo de malla: se ven a la vez una ventana
+    de 25 nm y una oblea de 180 µm.
+    """
+    edges = layer_edges(device)
+    if expanded:
+        X = np.empty_like(x)
+        for k, idx in enumerate(nodes_by_layer(device, x)):
+            X[idx] = k + np.linspace(0, 1, len(idx))
+        shown = np.arange(len(edges), dtype=float)
+        # Caben unos 14 números: con más capas se rotula una de cada tantas, y siempre la última.
+        keep = np.arange(0, len(edges), -(-len(edges) // 14))
+        keep[-1] = len(edges) - 1
+        ax.set_xticks(shown[keep], [f"{e:.4g}" for e in edges[keep]])
+        ax.set_xlabel("Posición en los bordes de capa (µm); escala expandida")
+    else:
+        X, shown = x, edges
+        ax.set_xlabel("Posición (µm)")
+    ax.set_title(" ", fontsize=9)  # reserva el renglón de los nombres
+    for k, L in enumerate(device.layers):
+        LayerName(ax, shown[k], shown[k + 1], L.name, color)
+    ax.set_xlim(shown[0], shown[-1])
+    return X, shown
+
+
 class ProfileTab(PlotTab):
     """Magnitudes en función de la posición, con las capas marcadas al fondo."""
 
@@ -249,50 +322,43 @@ class ProfileTab(PlotTab):
 
     def profile(self) -> dict | None:
         r = self.result
-        return r.equilibrium if self.profile_key is None else r.profiles.get(self.profile_key)
+        p = r.equilibrium if self.profile_key is None else r.profiles.get(self.profile_key)
+        return p if p is None or self.cut is None else self.cut.of(p)
 
     def draw(self, ax):
         p = self.profile()
         if p is None:
             return "No hay solución para este voltaje."
-        self._p, r = p, self.result
-        x = p["x"] * 1e4
-        edges = np.concatenate([[0.0], np.cumsum([L.thickness_um for L in r.device.layers])])
-        if self.expanded:
-            # Cada capa ocupa el mismo ancho y dentro de ella se avanza por nodo de malla:
-            # se ven a la vez una ventana de 25 nm y una oblea de 180 µm.
-            X = np.empty_like(x)
-            for k in range(len(edges) - 1):
-                inside = (x >= edges[k] - 1e-9) & (x <= edges[k + 1] + 1e-9)
-                idx = np.flatnonzero(inside)
-                # Los nodos dobles de una interfaz caen en las dos capas: cada uno va a su lado.
-                if k > 0 and len(idx) > 1 and x[idx[0]] == x[idx[1]]:
-                    idx = idx[1:]
-                if k < len(edges) - 2 and len(idx) > 1 and x[idx[-1]] == x[idx[-2]]:
-                    idx = idx[:-1]
-                X[idx] = k + np.linspace(0, 1, len(idx))
-            shown = np.arange(len(edges), dtype=float)
-            # Caben unos 14 números: con más capas se rotula una de cada tantas, y siempre la última.
-            keep = np.arange(0, len(edges), -(-len(edges) // 14))
-            keep[-1] = len(edges) - 1
-            ax.set_xticks(shown[keep], [f"{e:.4g}" for e in edges[keep]])
-            ax.set_xlabel("Posición en los bordes de capa (µm); escala expandida")
+        t, device = theme.current(), self.result.device
+        self._at = p["x"] * 1e4
+        if self.cut is not None and self.cut.across:
+            X = self._across(ax, t)
         else:
-            X, shown = x, edges
-            ax.set_xlabel("Posición (µm)")
-        self._x_um = x
-        t = theme.current()
-        ax.set_title(" ", fontsize=9)  # reserva el renglón de los nombres
-        for k, L in enumerate(r.device.layers):
-            if k % 2:
+            X, shown = depth_axis(ax, device, self._at, self.expanded, t.muted)
+            for k in range(1, len(device.layers), 2):
                 ax.axvspan(shown[k], shown[k + 1], color=t.band, lw=0, zorder=0)
-            LayerName(ax, shown[k], shown[k + 1], L.name, t.muted)
-        ax.set_xlim(shown[0], shown[-1])
         ax.grid(axis="x", visible=False)
         return self.curves(ax, X, p, t)
 
+    def _across(self, ax, t) -> np.ndarray:
+        """El ancho en el eje horizontal, con los contactos de la cara más cercana y los bordes de grano que cruza el corte."""
+        r, lat = self.result, self.result.device.lateral
+        x, depth = r.equilibrium["x"][self.cut.i] * 1e4, layer_edges(r.device)[-1]
+        near = "left" if x < 0.5 * depth else "right"
+        ax.set_title(" ", fontsize=9)
+        for side, s, face in lat.spans():
+            if face == near:
+                ax.axvspan(s.from_um, s.to_um, color=t.band, lw=0, zorder=0)
+                LayerName(ax, s.from_um, s.to_um, f"Contacto {'izquierdo' if side == 'left' else 'derecho'}", t.muted)
+        for g in lat.grains:
+            if g.from_um <= x <= g.to_um:
+                ax.axvline(g.at_um, color=t.muted, lw=0.8, ls=(0, (2, 2)), zorder=0)
+        ax.set_xlabel("Posición a lo ancho (µm)")
+        ax.set_xlim(0, lat.width_um)
+        return self._at
+
     def _x_text(self, i, x, x_format):
-        return f"x = {self._x_um[i]:.4g} µm"
+        return f"{'y' if self.cut is not None and self.cut.across else 'x'} = {self._at[i]:.4g} µm"
 
     def curves(self, ax, x, p, t) -> str | None:
         raise NotImplementedError
@@ -303,7 +369,8 @@ class ProfileTab(PlotTab):
         p = self.profile()
         if p is None:
             return None
-        return ["x [um]"] + [h for h, _ in self.COLUMNS], np.column_stack([p["x"] * 1e4] + [p[k] for _, k in self.COLUMNS])
+        across = self.cut is not None and self.cut.across
+        return ["y [um]" if across else "x [um]"] + [h for h, _ in self.COLUMNS], np.column_stack([p["x"] * 1e4] + [p[k] for _, k in self.COLUMNS])
 
 
 class BandsTab(ProfileTab):
@@ -363,7 +430,7 @@ class CurrentsTab(ProfileTab):
         ax.plot(x, jn, color=t.electrons, label="Electrones, Jn")
         ax.plot(x, jp, color=t.holes, label="Huecos, Jp")
         ax.plot(x, jn + jp, color=t.text, ls=(0, (4, 2.5)), lw=1.6, label="Total")
-        ax.set_ylabel("Corriente hacia +x (mA/cm²)")
+        ax.set_ylabel(f"Corriente hacia +{'y' if self.cut is not None and self.cut.across else 'x'} (mA/cm²)")
         self.figure.legend(loc="outside lower center", ncol=3)
         self.readable(x, "", [("Jn", jn, ".4g"), ("Jp", jp, ".4g"), ("Total", jn + jp, ".4g")])
 
@@ -393,7 +460,7 @@ class EQETab(PlotTab):
     title = "EQE"
 
     @staticmethod
-    def wanted(cond):
+    def wanted(device, cond):
         return cond.compute_qe
 
     def draw(self, ax):
@@ -421,7 +488,7 @@ class LightTab(PlotTab):
     COLORS = 5  # capas con color propio: las que más absorben
 
     @staticmethod
-    def wanted(cond):
+    def wanted(device, cond):
         return cond.compute_qe
 
     def draw(self, ax):
@@ -429,13 +496,14 @@ class LightTab(PlotTab):
         if r.light_budget is None:
             return "Active «Calcular la EQE» en Condiciones."
         parts = {k.strip(): v for k, v in r.light_budget.items() if v.max() > 0.3}
-        out = {k: parts.pop(k) for k in ("Transmitida", "Reflejada") if k in parts}
+        out = {k: parts.pop(k) for k in ("Transmitida", "Reflejada", "Sombra del metal") if k in parts}
         largest = sorted(parts, key=lambda k: -parts[k].sum())[: self.COLORS]
         areas = [(k, parts[k], c) for k, c in zip((k for k in parts if k in largest), t.series)]
         rest = [v for k, v in parts.items() if k not in largest]
         if rest:
             areas.append(("Otras capas", np.sum(rest, axis=0), t.muted))
-        areas += [(k, v, theme.mix(t.muted, t.surface, 0.55 if k == "Transmitida" else 0.25)) for k, v in out.items()]
+        grays = {"Transmitida": 0.55, "Reflejada": 0.25, "Sombra del metal": 0.85}
+        areas += [(k, v, theme.mix(t.muted, t.surface, grays[k])) for k, v in out.items()]
         ax.stackplot(r.wavelength, [v for _, v, _ in areas], colors=[c for *_, c in areas], labels=[k for k, *_ in areas],
                      edgecolor=t.surface, lw=1)
         ax.set_xlabel("Longitud de onda (nm)")
@@ -457,7 +525,7 @@ class CapacitanceVoltageTab(PlotTab):
     title = "C-V"
 
     @staticmethod
-    def wanted(cond):
+    def wanted(device, cond):
         return cond.compute_cv
 
     def absorber(self):
@@ -497,7 +565,7 @@ class CapacitanceFrequencyTab(PlotTab):
     title = "C-f"
 
     @staticmethod
-    def wanted(cond):
+    def wanted(device, cond):
         return cond.compute_cf
 
     def draw(self, ax):
@@ -523,7 +591,7 @@ class HysteresisTab(PlotTab):
     title = "Histéresis"
 
     @staticmethod
-    def wanted(cond):
+    def wanted(device, cond):
         return cond.compute_scan
 
     def draw(self, ax):
@@ -555,7 +623,7 @@ class DecayTab(PlotTab):
     title = "Decaimiento"
 
     @staticmethod
-    def wanted(cond):
+    def wanted(device, cond):
         return cond.compute_decay
 
     def draw(self, ax):
@@ -588,5 +656,180 @@ class DecayTab(PlotTab):
         return ["t [s]", "V [V]", "tiempo de vida [s]"], np.column_stack([d.t, d.y, d.lifetime(self.result.conditions.T)])
 
 
-ALL_TABS = (JVTab, BandsTab, CarriersTab, FieldTab, CurrentsTab, RecombinationTab, EQETab, LightTab, DarkTab, HysteresisTab,
+class MapTab(PlotTab):
+    """Una magnitud en todo el dispositivo, con las líneas por donde va la corriente."""
+
+    title = "Mapa"
+    uses_voltage = True
+    picked = Signal(int, int)  # nodo de la malla donde se hizo clic
+    SMALLEST = 1e-25  # [mA/cm^2]: por debajo no hay corriente que mostrar
+    # (texto, símbolo, unidad, escala, colores, valores a partir del perfil)
+    QUANTITIES = (
+        ("Corriente total", "|J|", "mA/cm²", "log", "blue", lambda p: 1e3 * np.hypot(p["Jn"] + p["Jp"], p["Jn_y"] + p["Jp_y"])),
+        ("Corriente de electrones", "|Jn|", "mA/cm²", "log", "blue", lambda p: 1e3 * np.hypot(p["Jn"], p["Jn_y"])),
+        ("Corriente de huecos", "|Jp|", "mA/cm²", "log", "orange", lambda p: 1e3 * np.hypot(p["Jp"], p["Jp_y"])),
+        ("Electrones", "n", "cm⁻³", "log", "blue", lambda p: p["n"]),
+        ("Huecos", "p", "cm⁻³", "log", "orange", lambda p: p["p"]),
+        ("Generación", "G", "cm⁻³ s⁻¹", "log", "blue", lambda p: p["G"]),
+        ("Recombinación", "R", "cm⁻³ s⁻¹", "log", "blue", lambda p: p["R_srh"] + p["R_rad"] + p["R_aug"]),
+        ("Banda de conducción", "Ec", "eV", "linear", "blue", lambda p: p["Ec"]),
+        ("Separación de los cuasi-Fermi", "EFn − EFp", "eV", "linear", "blue", lambda p: p["EFn"] - p["EFp"]),
+        ("Campo eléctrico", "|E|", "kV/cm", "linear", "blue", lambda p: 1e-3 * np.hypot(p["field"], p["field_y"])),
+        ("Carga", "ρ/q", "cm⁻³", "signed", "signed", lambda p: p["rho"]),
+    )
+    DECADES = {"|J|": 4, "|Jn|": 4, "|Jp|": 4, "n": 22, "p": 22, "G": 8, "R": 8}  # las que se muestran, desde el máximo
+    PLAIN = str.maketrans({"²": "2", "³": "3", "¹": "1", "⁻": "-", "−": "-", "ρ": "carga"})  # para los encabezados al exportar
+
+    def __init__(self):
+        super().__init__()
+        self.quantity = QComboBox()
+        self.quantity.setAccessibleName("Magnitud del mapa")
+        for name, symbol, *_ in self.QUANTITIES:
+            self.quantity.addItem(f"{name}, {symbol}")
+        self.quantity.currentIndexChanged.connect(lambda _: self._again())
+        self.lines = QCheckBox("Líneas de corriente")
+        self.lines.setToolTip("Entre dos líneas vecinas pasa siempre la misma corriente")
+        self.lines.setChecked(True)
+        self.lines.toggled.connect(lambda _: self._again())
+        row = QHBoxLayout()
+        row.addWidget(self.quantity)
+        row.addWidget(self.lines)
+        row.addStretch(1)
+        self.layout().insertLayout(1, row)
+        self.canvas.setMinimumSize(320, 205)  # el renglón de más cabe porque aquí no hay leyenda
+        self.canvas.mpl_connect("button_press_event", self._click)
+
+    @staticmethod
+    def wanted(device, cond):
+        return device.lateral is not None
+
+    def _again(self) -> None:
+        self.show_result(self.result, self.profile_key, self.expanded, self.cut)
+
+    def cursors(self):
+        return []
+
+    def _field(self) -> tuple[dict, np.ndarray] | None:
+        r = self.result
+        p = r.equilibrium if self.profile_key is None else r.profiles.get(self.profile_key)
+        return None if p is None or self.cut is None else (p, self.QUANTITIES[self.quantity.currentIndex()][5](p))
+
+    def _norm(self, symbol: str, scale: str, v: np.ndarray):
+        top = np.abs(v).max()
+        if scale == "linear":
+            return Normalize(v.min(), v.max())
+        if scale == "signed":  # en línea recta cerca de cero y logarítmica en las cuatro décadas de arriba
+            return SymLogNorm(1e-4 * top, vmin=-top, vmax=top)
+        return LogNorm(max(v[v > 0].min(), top * 10.0 ** -self.DECADES[symbol]), top)
+
+    def draw(self, ax):
+        if self.cut is None:
+            return "Este resultado es de una sola dimensión. Pulse Simular para ver el mapa."
+        found = self._field()
+        if found is None:
+            return "No hay solución para este voltaje."
+        p, v = found
+        _, symbol, unit, scale, color, _ = self.QUANTITIES[self.quantity.currentIndex()]
+        if not np.abs(v).max() > (self.SMALLEST if unit.startswith("mA") else 0.0):
+            return "En equilibrio no circula corriente. Elija un voltaje." if unit.startswith("mA") else "Aquí vale cero en todo el dispositivo."
+        t, lat = theme.current(), self.result.device.lateral
+        x, y = 1e4 * p["x"], 1e4 * p["y"]
+        X, shown = depth_axis(ax, self.result.device, x, self.expanded, t.muted)
+        norm = self._norm(symbol, scale, v)
+        image = NonUniformImage(ax, interpolation="bilinear", extent=(X[0], X[-1], y[0], y[-1]), norm=norm, cmap=theme.colormap(color, t.dark))
+        image.set_data(X, y, np.maximum(v, norm.vmin).T if scale == "log" else v.T)
+        ax.add_image(image)
+        image.set_clip_path(Rectangle((shown[0], 0), shown[-1] - shown[0], lat.width_um, transform=ax.transData))
+        bar = self.figure.colorbar(image, ax=ax, pad=0.015, aspect=32)
+        bar.outline.set_visible(False)
+        if scale == "signed":
+            powers = 10.0 ** np.arange(np.ceil(np.log10(norm.vmax)) - 3, np.ceil(np.log10(norm.vmax)))
+            bar.set_ticks([*-powers[::-1], 0, *powers])
+            bar.minorticks_off()
+        bar.set_label(f"{symbol} ({unit})")
+        for edge in shown[1:-1]:
+            ax.axvline(edge, color=t.surface, lw=1)
+        if self.lines.isChecked() and self.profile_key is not None:
+            self._draw_lines(ax, X, y, p, t)
+        for g in lat.grains:
+            ends = [X[np.argmin(np.abs(x - um))] for um in (g.from_um, g.to_um)]
+            ax.plot(ends, [g.at_um, g.at_um], color=t.text, lw=1.4, path_effects=[withStroke(linewidth=3.4, foreground=t.surface)], solid_capstyle="butt")
+        self._draw_contacts(ax, shown, lat, t)
+        draw, at = (ax.axvline, X[self.cut.i]) if self.cut.across else (ax.axhline, y[self.cut.j])
+        draw(at, color=t.surface, lw=3)
+        draw(at, color=t.text, lw=1, ls=(0, (5, 4)))
+        ax.set_ylabel("Posición a lo ancho (µm)")
+        ax.grid(False)
+        self._map = X, x, y, v, symbol, unit
+        return None
+
+    @staticmethod
+    def _draw_contacts(ax, shown, lat, t) -> None:
+        """Los contactos, al lado de la cara donde están. Los que dejan pasar la luz van sin relleno."""
+        room = 0.022 * (shown[-1] - shown[0])
+        contacts = lat.contacts()
+        mixed = any(face != side for side, _, face in contacts)  # entonces hay que decir cuál es cuál
+        for side, s, face in contacts:
+            left = face == "left"
+            ax.add_patch(Rectangle((shown[0] - room if left else shown[-1], s.from_um), room, s.to_um - s.from_um, lw=0.8,
+                                   edgecolor=t.text, facecolor=t.surface if s.transparent else t.text))
+            if mixed:
+                ax.annotate(CONTACTS[side], (shown[0] if left else shown[-1], 0.5 * (s.from_um + s.to_um)), (4 if left else -4, 0),
+                            textcoords="offset points", ha="left" if left else "right", va="center", fontsize=9, color=t.text,
+                            path_effects=[withStroke(linewidth=2.5, foreground=t.surface)])
+        ax.set_xlim(shown[0] - 1.3 * room, shown[-1] + 1.3 * room)
+        ax.set_ylim(0, lat.width_um)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_visible(False)
+
+    @staticmethod
+    def _draw_lines(ax, X, y, p, t) -> None:
+        """Las líneas de corriente son las de nivel de la corriente que cruza entre el borde de abajo y cada nodo."""
+        flow = p["flow"]
+        low, high = flow.min(), flow.max()
+        if not high - low > 0:
+            return
+        contours = contour_generator(X, y, flow.T)
+        lines = [line for level in np.linspace(low, high, 14)[1:-1] for line in contours.lines(level) if len(line) > 2]
+        halo = [withStroke(linewidth=2.2, foreground=t.surface, alpha=0.35)]
+        ax.add_collection(LineCollection(lines, colors=t.text, linewidths=0.8, alpha=0.8, path_effects=halo), autolim=False)
+        Jx, Jy = p["Jn"] + p["Jp"], p["Jn_y"] + p["Jp_y"]
+        for line in lines:  # una flecha en la mitad de cada una, medida como se ve
+            run = np.cumsum(np.hypot(*(np.diff(line, axis=0) / (X[-1], y[-1])).T))
+            k = np.searchsorted(run, 0.5 * run[-1])
+            a, b = line[k], line[k + 1]
+            i, j = np.argmin(np.abs(X - b[0])), np.argmin(np.abs(y - b[1]))
+            if (b - a) @ (Jx[i, j], Jy[i, j]) < 0:
+                a, b = b, a
+            ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=11, lw=0, color=t.text, path_effects=halo))
+
+    def _node(self, event) -> tuple[int, int] | None:
+        if self.result is None or not self.figure.axes or event.inaxes is not self.figure.axes[0] or self.cut is None:
+            return None
+        X, _, y, *_ = self._map
+        return int(np.argmin(np.abs(X - event.xdata))), int(np.argmin(np.abs(y - event.ydata)))
+
+    def _hover(self, event) -> None:
+        if node := self._node(event):
+            X, x, y, v, symbol, unit = self._map
+            self.readout.setText(f"x = {x[node[0]]:.4g} µm,  y = {y[node[1]]:.4g} µm     {symbol} = {v[node]:.4g} {unit}")
+
+    def _leave(self) -> None:
+        self.readout.setText(" ")
+
+    def _click(self, event) -> None:
+        if event.button == 1 and not self.toolbar.mode and (node := self._node(event)):
+            self.picked.emit(*node)
+
+    def table(self):
+        found = self._field()
+        if found is None:
+            return None
+        p, v = found
+        _, symbol, unit, *_ = self.QUANTITIES[self.quantity.currentIndex()]
+        x, y = np.meshgrid(1e4 * p["x"], 1e4 * p["y"], indexing="ij")
+        return ["x [um]", "y [um]", f"{symbol} [{unit}]".translate(self.PLAIN)], np.column_stack([x.ravel(), y.ravel(), v.ravel()])
+
+
+ALL_TABS = (JVTab, MapTab, BandsTab, CarriersTab, FieldTab, CurrentsTab, RecombinationTab, EQETab, LightTab, DarkTab, HysteresisTab,
             CapacitanceVoltageTab, CapacitanceFrequencyTab, DecayTab)

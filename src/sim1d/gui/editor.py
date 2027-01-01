@@ -11,9 +11,10 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialo
                                QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
 from .. import optics
-from ..model import Conditions, Contact, Defect, Device, Grading, Interface, Layer
+from ..model import Conditions, Contact, Defect, Device, Grading, Grain, Interface, Lateral, Layer
 from . import theme
-from .widgets import DefectTable, Elided, Form, GradingTable, NumberEdit, OpticsTable, ProfileTable, fmt
+from .widgets import (DefectTable, Elided, Form, GradingTable, NumberEdit, OpticsTable, ProfileTable, SectionView,
+                      SpanTable, fmt)
 
 
 ABSORPTION = (("none", "Transparente"), ("sqrt", "Borde directo"), ("silicon", "Silicio cristalino"),
@@ -29,6 +30,10 @@ def doping_type(L: Layer) -> tuple[str, float]:
 
 def thickness_text(um: float) -> str:
     return f"{fmt(um * 1000)} nm" if um < 1 else f"{fmt(um)} µm"
+
+
+def count(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
 
 
 def numbers(line: str) -> list[float]:
@@ -72,7 +77,7 @@ class LayerRow(QPushButton):
 
 
 class StackView(QWidget):
-    """Capas en el orden en que se apilan, con contactos e interfaces seleccionables."""
+    """Capas en el orden en que se apilan, con contactos e interfaces seleccionables. Al final, la dirección lateral."""
 
     selected = Signal(tuple)
 
@@ -103,7 +108,9 @@ class StackView(QWidget):
         def contact(side: str, label: str) -> None:
             lit = conditions.illuminated and conditions.light_side == side
             optical = len(getattr(device, f"{side}_optics")) if conditions.interference else 0
-            b = QPushButton(f"Contacto {label}" + (f"  ·  {optical} capa{'s' * (optical > 1)} óptica{'s' * (optical > 1)}" if optical else "")
+            spans = len(getattr(device.lateral, side)) if device.lateral else 0
+            b = QPushButton("  ·  ".join([f"Contacto {label}", *([count(spans, "tramo", "tramos")] if spans else []),
+                                          *([count(optical, "capa óptica", "capas ópticas")] if optical else [])])
                             + ("   ☀ entra la luz" if lit else ""))
             b.setObjectName("iface")
             b.setFixedHeight(26)
@@ -121,6 +128,14 @@ class StackView(QWidget):
                 b.setFixedHeight(22)
                 add(b, ("iface", i))
         contact("right", "derecho")
+
+        lat = device.lateral
+        b = QPushButton("  ·  ".join(["Dirección lateral", *(["apagada"] if lat is None else [
+            f"{fmt(lat.width_um)} µm", *([count(len(lat.grains), "borde de grano", "bordes de grano")] if lat.grains else [])])]))
+        b.setObjectName("iface")
+        b.setFixedHeight(26)
+        b.setToolTip("Para simular en dos dimensiones: contactos que cubren una parte de la cara y bordes de grano")
+        add(b, ("lateral", None))
 
     def selected_button(self) -> QPushButton | None:
         return self._group.checkedButton() if self._group else None
@@ -291,6 +306,8 @@ class DevicePanel(QWidget):
             w = self._layer_form(self.device.layers[which])
         elif kind == "iface":
             w = self._interface_form(which)
+        elif kind == "lateral":
+            w = self._lateral_form()
         else:
             w = self._contact_form(which)
         # El formulario anterior puede tener la casilla o la lista que pidió el cambio, y Qt la sigue usando hasta que termina
@@ -540,6 +557,90 @@ class DevicePanel(QWidget):
         optical.changed.connect(self._edited)
         f.full(optical)
         return f
+
+    def _lateral_form(self) -> Form:
+        f, device = Form(), self.device
+        title = QLabel("Dirección lateral")
+        title.setObjectName("title")
+        f.full(title)
+
+        def turn(on: bool) -> None:
+            if on:
+                depth = sum(L.thickness_um for L in device.layers)
+                device.lateral = getattr(device, "unused_lateral", None) or Lateral(float(f"{depth:.1g}"))
+            else:
+                device.unused_lateral, device.lateral = device.lateral, None  # por si se vuelve a marcar
+            self._edited()
+            self._refresh_editor()
+
+        f.check("Simular en dos dimensiones", device.lateral is not None, turn,
+                "La profundidad y una dirección lateral. Tarda bastante más que en una sola")
+        lat = device.lateral
+        if lat is None:
+            f.note("Sirve para contactos que cubren solo una parte de la cara, bordes de grano y corriente a lo largo de las capas. "
+                   "Todavía no admite túnel, iones móviles, capacitancia ni cálculos en el tiempo.")
+            return f
+
+        sketch = SectionView(device, self.conditions)
+
+        def ch() -> None:
+            sketch.update()
+            self._edited()
+
+        f.full(sketch)
+        f.number(lat, "width_um", "Ancho", "µm", ch)
+        f.note("Los dos lados son espejos: basta con medio periodo, por ejemplo desde el centro de un dedo metálico hasta la mitad de "
+               "la distancia al siguiente. Las capas son iguales en todo el ancho.")
+        for side, name in (("left", "izquierdo"), ("right", "derecho")):
+            f.section(f"Contacto {name}")
+            whole = f.note("Cubre toda la cara y deja pasar la luz.")
+            table = SpanTable(lat, side)
+            table.changed.connect(lambda spans=getattr(lat, side), w=whole: (w.setHidden(bool(spans)), ch()))
+            whole.setHidden(bool(getattr(lat, side)))
+            f.full(table)
+        f.section("Recombinación donde no hay metal (0 = no hay)")
+        for side, name in (("left", "Cara izquierda"), ("right", "Cara derecha")):
+            surface = getattr(lat, f"{side}_surface")
+            f.number(surface, "Sn", f"{name}, electrones", "cm/s", ch, tip="Velocidad de un nivel neutro a mitad del gap. Hacen falta las dos")
+            f.number(surface, "Sp", f"{name}, huecos", "cm/s", ch, tip="Velocidad de un nivel neutro a mitad del gap. Hacen falta las dos")
+
+        def change(action) -> None:
+            action()
+            ch()
+            self._refresh_editor()
+
+        for k, g in enumerate(lat.grains, 1):
+            f.section(f"Borde de grano {k}")
+            f.number(g, "at_um", "Posición a lo ancho", "µm", ch)
+            f.number(g, "from_um", "Desde la profundidad", "µm", ch, tip="Contada desde la cara izquierda")
+            f.number(g, "to_um", "Hasta la profundidad", "µm", ch, tip="Contada desde la cara izquierda")
+            table = DefectTable(g.defects, "cm⁻²", "Energía sobre la banda de valencia de cada capa que cruza", self._grain_defect())
+            table.changed.connect(ch)
+            f.full(table)
+            remove = QPushButton(f"Quitar el borde de grano {k}")
+            remove.clicked.connect(lambda _, at=k - 1: change(lambda: lat.grains.pop(at)))
+            f.full(remove)
+        f.section("Otro borde de grano" if lat.grains else "Bordes de grano")
+        more = QPushButton("Agregar borde de grano")
+        more.clicked.connect(lambda _: change(lambda: lat.grains.append(self._new_grain())))
+        f.full(more)
+        return f
+
+    def _absorber(self) -> tuple[Layer, float]:
+        """La capa más gruesa y dónde empieza [um]."""
+        layers = self.device.layers
+        k = max(range(len(layers)), key=lambda k: layers[k].thickness_um)
+        return layers[k], sum(L.thickness_um for L in layers[:k])
+
+    def _grain_defect(self) -> Defect:
+        return Defect("neutral", 1e12, round(0.5 * self._absorber()[0].Eg, 3), 1e-15, 1e-15)
+
+    def _new_grain(self) -> Grain:
+        """Cruza la capa más gruesa, en medio del ancho o del mayor espacio libre."""
+        layer, start = self._absorber()
+        stops = [0.0, *sorted(g.at_um for g in self.device.lateral.grains), self.device.lateral.width_um]
+        a, b = max(zip(stops, stops[1:]), key=lambda gap: gap[1] - gap[0])
+        return Grain(float(f"{0.5 * (a + b):.4g}"), start, start + layer.thickness_um, [self._grain_defect()])
 
     def _conditions_form(self) -> QWidget:
         f, c = Form(), self.conditions

@@ -8,16 +8,16 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QLibraryInfo, QObject, Qt, QThread, QTimer, QTranslator, Signal
 from PySide6.QtGui import QAction, QCloseEvent, QIcon, QKeySequence
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMenu,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QMessageBox, QProgressBar, QPushButton, QSizePolicy, QSlider, QSplitter, QTabWidget,
                                QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 from .. import __version__, model
 from ..model import EXAMPLES
-from ..simulation import Cancelled, Result, run
+from ..simulation import Cancelled, Result, problems, run
 from . import theme
 from .editor import DevicePanel
-from .plots import ALL_TABS
+from .plots import ALL_TABS, Cut, MapTab, layer_edges, nodes_by_layer
 from .widgets import Elided, card
 
 
@@ -67,6 +67,106 @@ class Metric(QWidget):
     def set(self, v: float | None) -> None:
         unit = f' <span style="font-size:13px; font-weight:400;">{self._unit}</span>'
         self._value.setText("–" if v is None else f"{v:.{self._decimals}f}{unit}")
+
+
+def stops(x: np.ndarray, marks, least: float) -> np.ndarray:
+    """Nodos donde se detiene el deslizador: los extremos, los que están en `marks` y, entre ellos, otros separados al
+    menos `least`. La malla junta muchos nodos donde algo cambia, y pasar por todos sería eterno."""
+    fixed = sorted({0, len(x) - 1, *(int(np.argmin(np.abs(x - m))) for m in marks)})
+    out = fixed[:1]
+    for end in fixed[1:]:
+        for k in range(out[-1] + 1, end):
+            if x[k] - x[out[-1]] >= least and x[end] - x[k] >= least:
+                out.append(k)
+        out.append(end)
+    return np.array(out)
+
+
+class CutBar(QWidget):
+    """Elige por dónde se corta un resultado en dos dimensiones para ver sus perfiles."""
+
+    changed = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self._device: model.Device | None = None
+        self._at = [0, 0]  # nodo en la profundidad y nodo a lo ancho
+        self._direction = QComboBox()
+        self._direction.addItems(["En profundidad", "A lo ancho"])
+        self._direction.setAccessibleName("Dirección del corte")
+        self._direction.currentIndexChanged.connect(lambda _: (self._show(), self.changed.emit()))
+        self._slider = QSlider(Qt.Orientation.Horizontal)
+        self._slider.setMinimumWidth(80)
+        self._slider.setMaximumWidth(220)
+        self._slider.setAccessibleName("Posición del corte")
+        self._slider.valueChanged.connect(self._slid)
+        self._label = Elided("")
+        box = QHBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.addWidget(QLabel("Corte"))
+        box.addWidget(self._direction)
+        box.addWidget(self._slider, 100)
+        box.addWidget(self._label, 200)
+
+    def _across(self) -> int:
+        return self._direction.currentIndex()
+
+    def set_result(self, result: Result | None) -> None:
+        """Conserva el lugar del corte, aunque la malla sea otra, si todavía está dentro del dispositivo."""
+        lateral = result.device.lateral if result else None
+        before = [float(self._x[self._at[0]]), float(self._y[self._at[1]])] if self._device else None
+        self._device = result.device if lateral else None
+        if lateral is None:
+            return
+        self._x, self._y = (1e4 * result.equilibrium[k] for k in ("x", "y"))
+        layers = nodes_by_layer(self._device, self._x)
+        sizes = [L.thickness_um for L in self._device.layers]
+        marks = [*(um for _, s, _ in lateral.spans() for um in (s.from_um, s.to_um)), *(g.at_um for g in lateral.grains)]
+        self._stops = (stops(self._y, marks, 0.01 * lateral.width_um),
+                       np.unique(np.concatenate([idx[stops(self._x[idx], [], size / 30)] for idx, size in zip(layers, sizes)])))
+        if before is None or before[0] > self._x[-1] or before[1] > self._y[-1]:
+            # Al comienzo, en medio de la capa más gruesa y del mayor espacio sin bordes de contactos ni de granos.
+            k, free = int(np.argmax(sizes)), sorted({0.0, *marks, lateral.width_um})
+            a, b = max(zip(free, free[1:]), key=lambda gap: gap[1] - gap[0])
+            before = [layer_edges(self._device)[k] + 0.5 * sizes[k], 0.5 * (a + b)]
+        self._at = [int(np.argmin(np.abs(a - b))) for a, b in zip((self._x, self._y), before)]
+        self._show()
+
+    def cut(self) -> Cut | None:
+        return Cut(bool(self._across()), *self._at) if self._device else None
+
+    def pick(self, i: int, j: int) -> None:
+        self._at = [i, j]
+        self._show()
+        self.changed.emit()
+
+    def _slid(self, value: int) -> None:
+        across = self._across()
+        self._at[0 if across else 1] = int(self._stops[across][value])
+        self._tell()
+        self.changed.emit()
+
+    def _show(self) -> None:
+        """Pone el deslizador donde está el corte."""
+        if self._device is None:
+            return
+        across = self._across()
+        nodes = self._stops[across]
+        self._slider.blockSignals(True)
+        self._slider.setRange(0, len(nodes) - 1)
+        self._slider.setValue(int(np.argmin(np.abs(nodes - self._at[0 if across else 1]))))
+        self._slider.blockSignals(False)
+        self._tell()
+
+    def _tell(self) -> None:
+        i, j = self._at
+        if self._across():
+            k = next(k for k, idx in enumerate(nodes_by_layer(self._device, self._x)) if i in idx)
+            text = f"en x = {self._x[i]:.4g} µm, capa {self._device.layers[k].name}"
+        else:
+            text = f"en y = {self._y[j]:.4g} µm"
+        self._label.setText(text)
+        self._label.setToolTip(text + ". En el mapa también se puede elegir con un clic")
 
 
 class MainWindow(QMainWindow):
@@ -128,8 +228,12 @@ class MainWindow(QMainWindow):
         examples.setText("Ejemplos ▾")
         examples.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(examples)
-        for path in sorted(EXAMPLES.glob("*.json")):
-            menu.addAction(model.load(path)[0].name, lambda p=path: self._confirm_discard() and self.open_path(p, as_template=True))
+        included = [(path, model.load(path)[0]) for path in sorted(EXAMPLES.glob("*.json"))]
+        for title, wide in (("En una dimensión", False), ("En dos dimensiones", True)):
+            menu.addAction(title).setEnabled(False)
+            for path, device in included:
+                if (device.lateral is not None) == wide:
+                    menu.addAction(device.name, lambda p=path: self._confirm_discard() and self.open_path(p, as_template=True))
         examples.setMenu(menu)
         bar.addWidget(examples)
 
@@ -182,9 +286,14 @@ class MainWindow(QMainWindow):
         for cls in ALL_TABS:
             tab = cls()
             self.tabs.addTab(tab, tab.title)
+            if cls is MapTab:
+                tab.picked.connect(lambda i, j: self._cut.pick(i, j))
         self.tabs.currentChanged.connect(lambda _: self._redraw())
         inner.addWidget(self.tabs, 1)
 
+        self._cut = CutBar()
+        self._cut.changed.connect(self._redraw)
+        inner.addWidget(self._cut)
         controls = QHBoxLayout()
         self._bias = QWidget()
         bias = QHBoxLayout(self._bias)
@@ -233,7 +342,7 @@ class MainWindow(QMainWindow):
     def _show_tabs(self) -> None:
         """Deja a la vista las gráficas de lo que se pidió calcular."""
         for i in range(self.tabs.count()):
-            self.tabs.setTabVisible(i, self.tabs.widget(i).wanted(self.panel.conditions))
+            self.tabs.setTabVisible(i, self.tabs.widget(i).wanted(self.panel.device, self.panel.conditions))
 
     def _load(self, device: model.Device, conditions: model.Conditions, path: Path | None) -> None:
         self._path = path
@@ -263,11 +372,6 @@ class MainWindow(QMainWindow):
             device, conditions = model.load(path)
         except (OSError, ValueError, KeyError, TypeError) as e:
             QMessageBox.warning(self, "No se pudo abrir el archivo", f"{path.name}: {e}")
-            return
-        if device.lateral is not None:
-            QMessageBox.warning(self, "Dispositivo en dos dimensiones",
-                                f"{path.name} describe la dirección lateral, y la ventana todavía trabaja en una sola dimensión. "
-                                "Se puede simular desde Python con sim1d.load y sim1d.run.")
             return
         self._load(device, conditions, None if as_template else path)
 
@@ -340,9 +444,9 @@ class MainWindow(QMainWindow):
             self._rerun = True
             self._worker.stop()
             return
-        problems = self.panel.device.validate() + self.panel.conditions.validate()
-        if problems:
-            self._set_notice(problems)
+        wrong = problems(self.panel.device, self.panel.conditions)
+        if wrong:
+            self._set_notice(wrong)
             self.statusBar().showMessage("Corrija los parámetros marcados para simular.")
             return
         self._worker = Worker(self.panel.device, self.panel.conditions)
@@ -407,18 +511,21 @@ class MainWindow(QMainWindow):
         self._slider.setEnabled(bool(keys))
         self._slider.blockSignals(False)
         self._export.setEnabled(r is not None)
+        self._cut.set_result(r)
         self._redraw()
 
     def _redraw(self) -> None:
-        tab = self.tabs.currentWidget()
+        tab, cut = self.tabs.currentWidget(), self._cut.cut()
         self._bias.setVisible(tab.uses_voltage)
+        self._cut.setVisible(tab.uses_voltage and cut is not None)
+        self._expanded.setEnabled(cut is None or not cut.across or isinstance(tab, MapTab))  # a lo ancho no hay capas que expandir
         key = self._keys[self._slider.value()]
         if key is None:
             self._bias_label.setText("Equilibrio (0 V, oscuridad)")
         else:
             lit = self._result.J_light is not None
             self._bias_label.setText(f"{key:.3f} V, {'con luz' if lit else 'oscuridad'}")
-        tab.show_result(self._result, key, self._expanded.isChecked())
+        tab.show_result(self._result, key, self._expanded.isChecked(), cut)
 
     def retheme(self) -> None:
         theme.apply(QApplication.instance(), theme.current())
