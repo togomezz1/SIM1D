@@ -284,11 +284,11 @@ COMSOL, Sentaurus, Lumerical, nextnano y Setfos son marcas de sus dueños, que n
   que 2·10⁻⁷.
 - **Malla:** en 57 dispositivos al azar, frente a mallas mucho más finas, el 95 % queda dentro de 0.07 mV en Voc,
   0.007 mA/cm² en Jsc y 0.4 % en corriente oscura.
-- **Procesador y compilador:** los ocho ejemplos y doce dispositivos al azar, con todas las opciones, se corrieron en el núcleo compilado para Apple Silicon
+- **Procesador y compilador:** los ocho ejemplos de una dimensión y doce dispositivos al azar, con todas las opciones, se corrieron en el núcleo compilado para Apple Silicon
   y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre
   la marcha, en cuatro, salvo corrientes menores que 10⁻⁹ A/cm².
 - **Memoria:** ningún error con los detectores de Clang (AddressSanitizer y UndefinedBehaviorSanitizer).
-- **Sistemas:** GitHub instala SIM1D, corre las 278 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
+- **Sistemas:** GitHub instala SIM1D, corre las pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
   ([resultados](https://github.com/togomezz1/SIM1D/actions)).
 
 ## 8. Dos dimensiones

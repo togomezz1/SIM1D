@@ -1,0 +1,36 @@
+\documentclass[border=2pt]{standalone}
+\input{comun}
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm]
+  % (a) la caja de un nodo
+  \node[anchor=west] at (-0.3,4.75) {(a)~~Una caja y sus cuatro vecinos};
+  \foreach \x in {0.3,2.4,4.0,6.6} {\draw[draw=borderpurple] (\x,0) -- (\x,4.2);}
+  \foreach \y in {0.4,2.0,3.9} {\draw[draw=borderpurple] (0,\y) -- (7.0,\y);}
+  \fill[bgpurple] (1.35,1.2) rectangle (3.2,2.95);
+  \draw[draw=borderpurple] (2.4,1.2) -- (2.4,2.95) (1.35,2.0) -- (3.2,2.0);
+  \draw[draw=mainpurple, dashed, line width=0.8pt] (1.35,1.2) rectangle (3.2,2.95);
+  \foreach \x in {0.3,2.4,4.0,6.6} \foreach \y in {0.4,2.0,3.9} {\fill[borderpurple] (\x,\y) circle (1.6pt);}
+  \foreach \x/\y in {2.4/2.0, 0.3/2.0, 4.0/2.0, 2.4/0.4, 2.4/3.9} {\fill[mainpurple] (\x,\y) circle (2.4pt);}
+  \foreach \ax/\ay/\bx/\by in {0.98/2.0/1.72/2.0, 2.83/2.0/3.57/2.0, 2.4/0.83/2.4/1.57, 2.4/2.58/2.4/3.32} {\draw[flecha, draw=naranja] (\ax,\ay) -- (\bx,\by);}
+  \node[anchor=south west] at (2.44,2.02) {$i,j$};
+  \node[anchor=south] at (0.72,2.04) {$i{-}1,j$};
+  \node[anchor=south] at (4.5,2.04) {$i{+}1,j$};
+  \node[anchor=west] at (2.46,3.66) {$i,j{+}1$};
+  \node[anchor=west] at (2.46,0.62) {$i,j{-}1$};
+  \draw[cota] (1.35,-0.35) -- node[below] {$a_i$} (3.2,-0.35);
+  \draw[cota] (7.3,1.2) -- node[right] {$b_j$} (7.3,2.95);
+  \draw[draw=gris, dotted] (1.35,1.15) -- (1.35,-0.3) (3.2,1.15) -- (3.2,-0.3) (3.25,1.2) -- (7.25,1.2) (3.25,2.95) -- (7.25,2.95);
+  % (b) disección anidada
+  \begin{scope}[xshift=9.0cm]
+    \node[anchor=west] at (-0.1,4.75) {(b)~~En qué orden se eliminan los nodos};
+    \foreach \i in {0,...,14} \foreach \j in {0,...,8} {\fill[borderpurple] (0.1+\i*0.46,0.3+\j*0.46) circle (1.7pt);}
+    \foreach \j in {0,...,8} {\fill[mainpurple] (0.1+7*0.46,0.3+\j*0.46) circle (2.9pt);}
+    \foreach \i in {0,...,6,8,9,...,14} {\fill[naranja] (0.1+\i*0.46,0.3+4*0.46) circle (2.6pt);}
+    \foreach \i in {3,11} \foreach \j in {0,1,2,3,5,6,7,8} {\fill[electron!60] (0.1+\i*0.46,0.3+\j*0.46) circle (2.3pt);}
+    \foreach \x/\y in {1/1.5, 5/1.5, 9/1.5, 13/1.5, 1/6.5, 5/6.5, 9/6.5, 13/6.5} {\node[fill=white, inner sep=1.5pt] at (0.1+\x*0.46,0.3+\y*0.46) {\bfseries 1};}
+    \foreach \x in {3,11} \foreach \y in {1.5,6.5} {\node[fill=white, inner sep=1.5pt, text=electron!80] at (0.1+\x*0.46,0.3+\y*0.46) {\bfseries 2};}
+    \foreach \x in {3,11} {\node[fill=white, inner sep=1.5pt, text=naranja] at (0.1+\x*0.46,0.3+4*0.46) {\bfseries 3};}
+    \node[fill=white, inner sep=1.5pt, text=mainpurple] at (0.1+7*0.46,0.3+4*0.46) {\bfseries 4};
+  \end{scope}
+\end{tikzpicture}
+\end{document}

@@ -21,7 +21,7 @@ El resultado es
 \begin{consola}
 Voc = 0.653 V, Jsc = 36.51 mA/cm2, FF = 83.3 %, eficiencia = 19.86 %
 \end{consola}
-Los otros ejemplos se llaman \code{cds\_cdte}, \code{perovskita\_nip}, \code{perovskita\_iones}, \code{cigs\_gradual}, \code{tandem\_perovskita\_silicio}, \code{diodo\_schottky} y \code{union\_pn\_didactica} (apéndice~\ref{sec:parametros_ejemplos}). Un dispositivo propio, guardado
+Los otros ejemplos se llaman \code{cds\_cdte}, \code{perovskita\_nip}, \code{perovskita\_iones}, \code{cigs\_gradual}, \code{tandem\_perovskita\_silicio}, \code{diodo\_schottky} y \code{union\_pn\_didactica} (apéndice~\ref{sec:parametros_ejemplos}). Hay dos más en dos dimensiones: \code{silicio\_dedos} y \code{cdte\_borde\_de\_grano} (sección~\ref{sec:dosd}). Un dispositivo propio, guardado
 desde la ventana, se abre con \code{load("mi\_celda.json")}.
 
 La curva se dibuja con cualquier biblioteca; con Matplotlib, que ya queda instalada:
@@ -118,7 +118,7 @@ if __name__ == "__main__":    # indispensable en Windows y macOS
 \end{center}
 Lo que no se pidió vale \code{None}.
 
-Cada perfil es un diccionario de arreglos con un valor por nodo de la malla:
+Cada perfil es un diccionario de arreglos con un valor por nodo de la malla. En dos dimensiones son matrices, y hay algunas claves más (sección~\ref{sec:dosd_python}).
 
 \begin{center}
 \small
@@ -300,4 +300,4 @@ for t in (1e-10, 1e-9, 1e-8, 1e-7):    # segundos
 1e-08 s: -3.714 mA/cm2
 1e-07 s: -0.000 mA/cm2
 \end{consola}
-La tabla~\ref{tab:solver} lista todos sus métodos.
+La tabla~\ref{tab:solver} lista todos sus métodos. En dos dimensiones el objeto es \code{Solver2D} (sección~\ref{sec:dosd_python}).

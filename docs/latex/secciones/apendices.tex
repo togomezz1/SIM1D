@@ -65,6 +65,13 @@ $\omega$, $f$ & Frecuencia angular y frecuencia & rad/s, Hz \\
 $W$ & Ancho de la zona de carga & cm \\
 $f_t$, $\tau_{ap}$ & Frecuencia característica de un defecto y tiempo de vida aparente & Hz, s \\
 $c$, $\bar c$, $D_c$ & Densidad de iones, su promedio y su coeficiente de difusión & $\cmcub$, $\cmcub$, $\mathrm{cm^2/s}$ \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{\color{mainpurple}De las dos dimensiones}} \\
+$y$, $W$ & Posición a lo ancho y ancho del dispositivo & cm \\
+$a_i$, $b_j$ & Lados de la caja de un nodo, en la profundidad y a lo ancho & cm \\
+$R_{cara}$, $R_{gb}$ & Recombinación en una cara sin metal y en un borde de grano & $\mathrm{cm^{-2}\,s^{-1}}$ \\
+$\rho_{gb}$ & Carga de un borde de grano & $\mathrm{C/cm^2}$ \\
+$I$ & Corriente por unidad de largo & A/cm \\
 \end{longtable}
 }
 
@@ -113,6 +120,7 @@ Temperatura & Cambian $\kT$, $N_C$, $N_V$ y las velocidades térmicas & Igual y,
 Óptica & Beer-Lambert, con reflexión en las dos caras & Beer-Lambert, o interferencia con vidrio, antirreflejo y metal \\
 En el tiempo & No & Barrido de ida y vuelta, decaimiento e iones móviles \\
 Capas & Hasta 7 & Sin máximo fijo \\
+Dimensiones & Una & Una, o dos (sección~\ref{sec:dosd}) \\
 Archivo & \archivo{.def}, en unidades del SI & \archivo{.json}, en las unidades de la tabla~\ref{tab:capa} \\
 \bottomrule
 \end{tabularx}
@@ -259,6 +267,10 @@ $2.2\times10^{18}$. El SnO\textsubscript{2} y la perovskita usan \code{sqrt} con
 
 En los cuatro, las velocidades de recombinación de los contactos son $10^7$~cm/s.
 
+\paragraph{Silicio con dedos} Es \code{silicio\_homounion} con 1~mm de ancho, metal en los primeros 50~\um\ de la cara izquierda y una recombinación de $10^4$~cm/s en el resto de esa cara. Va de 0 a 0.7~V cada 0.05~V, sin la curva a oscuras.
+
+\paragraph{CdTe con un borde de grano} Es \code{cds\_cdte} con 3~\um\ de ancho y un borde en la mitad, que cruza el CdTe. Sus defectos son donores, con $N_t=3\times10^{11}~\cmsq$, $E_t=0.8$~eV y $\sigma_n=\sigma_p=10^{-14}~\mathrm{cm^2}$. Va de 0 a 1~V cada 0.05~V, también sin la curva a oscuras.
+
 \section{Materiales de la biblioteca}\label{ap:materiales}
 
 Son mediciones publicadas de $n_r$ y $k$, tomadas de la base de datos refractiveindex.info \cite{polyanskiy2024}, que las ofrece como dominio público (CC0). No se suavizaron. Se recortaron entre 250 y 2500~nm, se quitaron los puntos separados por menos de 2~nm y, en la perovskita, se puso $k=0$ por encima de 800~nm, donde ya no debería absorber. Fuera del intervalo de la tabla se repite el último valor.
@@ -302,7 +314,7 @@ python docs/graficas.py silicio sq       # solo las que se nombren
 python docs/capturas.py                  # las imágenes de la ventana
 python docs/validacion_datos.py          # repite la comparación con SCAPS-1D
 \end{terminal}
-\archivo{estilo.py} define los colores y los tamaños, y \archivo{graficas\_opciones.py} contiene las gráficas de las opciones. \archivo{validacion_datos.py} usa solo los datos incluidos; con las opciones de la sección~\ref{sec:repetir} suma los que hay que descargar aparte.
+\archivo{estilo.py} define los colores y los tamaños, \archivo{graficas\_opciones.py} contiene las gráficas de las opciones y \archivo{graficas\_2d.py}, las de dos dimensiones. \archivo{validacion_datos.py} usa solo los datos incluidos; con las opciones de la sección~\ref{sec:repetir} suma los que hay que descargar aparte.
 
 
 El documento está en \archivo{docs/latex/}. Si tiene LaTeX instalado, lo compila

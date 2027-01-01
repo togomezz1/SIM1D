@@ -1,7 +1,7 @@
 % !TEX root = ../main.tex
 \section{El código}\label{sec:codigo}
 
-El programa es pequeño: unas 3400 líneas de C++ y 3700 de Python. Esta sección explica qué hace cada archivo, por dónde pasa una simulación y
+El programa es pequeño: unas 5600 líneas de C++ y 4500 de Python. Esta sección explica qué hace cada archivo, por dónde pasa una simulación y
 cómo agregar algo nuevo.
 
 \subsection{Tres niveles}
@@ -47,32 +47,36 @@ La tabla~\ref{tab:archivos} recorre el repositorio: el núcleo, el paquete, la v
 \archivo{include/sim1d/fermi.hpp} & 98 & Estadística de Fermi-Dirac: tabla de $\ln\gamma$ y nivel de Fermi (sección~\ref{sec:fermi}) \\
 \archivo{include/sim1d/hurkx.hpp} & 81 & Túnel hacia los defectos de una capa: la integral~\eqref{eq:hurkx} \\
 \archivo{include/sim1d/band_matrix.hpp} & 333 & Matriz de banda, LU con pivoteo, aritmética doble-doble y elementos lejanos (secciones~\ref{sec:lineal} y~\ref{sec:tunel_num}) \\
-\archivo{include/sim1d/solver.hpp} & 333 & Declaración de \code{Solver} y de los perfiles \\
+\archivo{include/sim1d/solver.hpp} & 335 & Declaración de \code{Solver} y de los perfiles \\
 \archivo{include/sim1d/physics.hpp} & 586 & \textbf{La física}: densidades, recombinación, corrientes, interfaces, contactos, iones y armado del sistema \\
 \archivo{src/solver.cpp} & 820 & Malla, temperatura, Gummel, Newton, voltaje, EQE y perfiles \\
 \archivo{src/tunnel.cpp} & 545 & Túnel dentro de una banda, de banda a banda y hacia los defectos de una interfaz; estabilidad (secciones~\ref{sec:tunel_num} y~\ref{sec:varias}) \\
 \archivo{src/dynamics.cpp} & 273 & Admitancia, avance en el tiempo e iones móviles (secciones~\ref{sec:admitancia} y~\ref{sec:bdf}) \\
-\archivo{bindings/module.cpp} & 160 & Conexión con Python \\
+\archivo{include/sim1d/solver2d.hpp} & 197 & Declaración de \code{Solver2D}, para dos dimensiones \\
+\archivo{include/sim1d/grid_matrix.hpp} & 756 & Matriz de una malla rectangular, disección anidada en 16 y en 32 cifras y balances por capas (sección~\ref{sec:dosd_metodo}) \\
+\archivo{include/sim1d/fine.hpp} & 99 & Números duales con el valor en 32 cifras \\
+\archivo{src/solver2d.cpp} & 1018 & Dos dimensiones: malla, ecuaciones, Newton, voltaje, EQE y mapas \\
+\archivo{bindings/module.cpp} & 253 & Conexión con Python \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Paquete: \archivo{src/sim1d/}}} \\
-\archivo{model.py} & 521 & \code{Layer}, \code{Defect}, \code{Level}, \code{Grading}, \code{Interface}, \code{Contact}, \code{OpticalLayer}, \code{Device} y \code{Conditions}; revisión de los valores; archivos JSON \\
+\archivo{model.py} & 682 & \code{Layer}, \code{Defect}, \code{Level}, \code{Grading}, \code{Interface}, \code{Contact}, \code{OpticalLayer}, \code{Lateral}, \code{Device} y \code{Conditions}; revisión de los valores; archivos JSON \\
 \archivo{optics.py} & 371 & Espectro solar, modelos de absorción, biblioteca de materiales, Beer-Lambert e interferencia (sección~\ref{sec:optica_num}) \\
-\archivo{simulation.py} & 398 & \code{run}: barridos, EQE, búsqueda de $\Voc$ y de la potencia máxima, capacitancia, curva de ida y vuelta y decaimiento \\
+\archivo{simulation.py} & 464 & \code{run}: barridos, EQE, búsqueda de $\Voc$ y de la potencia máxima, capacitancia, curva de ida y vuelta y decaimiento \\
 \archivo{data/am15g.csv} & & Espectro AM1.5G de la norma ASTM G173 \\
 \archivo{data/si_alpha.csv} & & Absorción del silicio, de 250 a 1450 nm \\
 \archivo{data/nk/*.csv} & & Índice de refracción de los 18 materiales (apéndice~\ref{ap:materiales}) \\
-\archivo{examples/*.json} & & Los ocho dispositivos incluidos \\
+\archivo{examples/*.json} & & Los diez dispositivos incluidos \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Interfaz: \archivo{src/sim1d/gui/}}} \\
-\archivo{app.py} & 447 & Ventana principal, menús y cálculo en segundo plano \\
-\archivo{editor.py} & 614 & Pila de capas y formularios de capa, interfaz, contacto y condiciones \\
-\archivo{plots.py} & 592 & Las pestañas de gráficas \\
-\archivo{widgets.py} & 580 & Campos numéricos, tablas de defectos y de composición, secciones plegables \\
-\archivo{theme.py} & 150 & Colores del modo claro y del oscuro \\
+\archivo{app.py} & 559 & Ventana principal, menús y cálculo en segundo plano \\
+\archivo{editor.py} & 720 & Pila de capas y formularios de capa, interfaz, contacto, dirección lateral y condiciones \\
+\archivo{plots.py} & 835 & Las pestañas de gráficas, el mapa y los cortes \\
+\archivo{widgets.py} & 697 & Campos numéricos, tablas de defectos, de composición y de tramos, dibujo del dispositivo y secciones plegables \\
+\archivo{theme.py} & 174 & Colores del modo claro y del oscuro \\
 \midrule
 \multicolumn{3}{@{}l}{\textbf{\color{mainpurple}Lo demás}} \\
-\archivo{tests/} & 1033 & Pruebas automáticas (sección~\ref{sec:pruebas}) \\
-\archivo{validation/} & 3492 & Comparaciones con fórmulas, SCAPS-1D y otros programas (sección~\ref{sec:validacion}) \\
+\archivo{tests/} & 1509 & Pruebas automáticas (sección~\ref{sec:pruebas}) \\
+\archivo{validation/} & 3846 & Comparaciones con fórmulas, SCAPS-1D y otros programas (sección~\ref{sec:validacion}) \\
 \archivo{docs/} & & Este documento, sus gráficas y los programas que las hacen (apéndice~\ref{sec:regenerar}) \\
 \archivo{instaladores/} & & Cómo se arma el programa para cada sistema (apéndice~\ref{sec:publicar}) \\
 \archivo{CMakeLists.txt} & & Cómo se compila el C++ \\
@@ -86,7 +90,7 @@ La tabla~\ref{tab:archivos} recorre el repositorio: el núcleo, el paquete, la v
 \item La ventana copia el dispositivo y las condiciones, y llama a \code{run} en otro hilo para no congelarse.
 \item \code{run} revisa los valores (\code{validate}). Si algo no tiene sentido lo explica y no calcula.
 \item \code{Device.to\_core} pasa los datos a las estructuras de C++. Ahí el espesor cambia de micras a centímetros, el gap se corrige según la temperatura y el dopaje, los defectos distribuidos se vuelven niveles y las capas graduales se muestrean en varias posiciones.
-\item El constructor de \code{Solver} ajusta los demás parámetros a la temperatura, los pasa a unidades de $\kT$ y hace la malla.
+\item El constructor de \code{Solver} ajusta los demás parámetros a la temperatura, los pasa a unidades de $\kT$ y hace la malla. Si el dispositivo tiene dirección lateral se usa \code{Solver2D}, que toma de ahí los materiales y las fórmulas.
 \item Se resuelve el equilibrio y, si se pidió, la curva a oscuras.
 \item \code{optics.solar\_generation} reparte la luz en la malla. Se calculan la EQE en cortocircuito, la curva iluminada y los parámetros de la celda.
 \item Si se pidieron, siguen las curvas C-V y C-f, cada una con su propio \code{Solver} de malla más fina, y luego el barrido de ida y vuelta y el decaimiento.
@@ -209,7 +213,7 @@ equivalente, $1.11\times10^{-9}~\mathrm{cm^3/s}$. Esa es la clase de comprobaci�
 
 \subsection{Pruebas automáticas}\label{sec:pruebas}
 
-\code{pytest} corre 278 pruebas en unos dos minutos. GitHub las repite en Linux, Windows y macOS con cada cambio, abre la ventana en los tres y
+\code{pytest} corre 351 pruebas en unos minutos. GitHub las repite en Linux, Windows y macOS con cada cambio, abre la ventana en los tres y
 sigue las instrucciones de instalación en Windows y en cuatro distribuciones de Linux. El resultado se ve en \url{https://github.com/togomezz1/SIM1D/actions}.
 
 \begin{center}
@@ -219,13 +223,15 @@ sigue las instrucciones de instalación en Windows y en cuatro distribuciones de
 \textbf{Archivo} & \textbf{Pruebas} & \textbf{Qué comprueba} \\
 \midrule
 \archivo{test_exact_laws.py} & 99 & Casos con solución exacta: el modelo básico y las opciones \\
+\archivo{test_two_dimensions.py} & 58 & Dos dimensiones: igual que en una si nada cambia a lo ancho, casos exactos, un borde de grano publicado, conservación de la corriente, eficiencia cuántica y malla \\
 \archivo{test_options.py} & 36 & Las opciones: que cada fotón se cuente una vez, que un barrido lento dé la curva estacionaria, que al apagar la luz se llegue a la oscuridad, que el túnel no tenga saltos, que se guarden en los archivos \\
 \archivo{test_commercial.py} & 31 & Resultados publicados de COMSOL, Sentaurus, Lumerical, nextnano y SCAPS-1D \\
 \archivo{test_scaps.py} & 29 & Celdas de SCAPS-1D, a partir de sus archivos originales \\
-\archivo{test_gui.py} & 24 & La ventana: editar, simular, guardar, detener, dibujar y caber en un portátil \\
+\archivo{test_gui.py} & 25 & La ventana: editar, simular, guardar, detener, dibujar y caber en un portátil \\
 \archivo{test_physics.py} & 17 & Leyes de conservación, diodo de Shockley, simetría de espejo y convergencia de la malla \\
 \archivo{test_setfos.py} & 13 & Una perovskita con iones, contra Setfos: frecuencia y tiempo \\
-\archivo{test_model.py} & 11 & Archivos, valores no válidos y ejemplos incluidos \\
+\archivo{test_model.py} & 13 & Archivos, valores no válidos y ejemplos incluidos \\
+\archivo{test_gui_2d.py} & 12 & La ventana en dos dimensiones: el formulario, el mapa y los cortes \\
 \archivo{test_independent.py} & 8 & Dispositivos al azar, contra el segundo método de solución \\
 \archivo{test_layers.py} & 3 & Pilas de 15 y 30 capas; partir una capa en doce no cambia nada \\
 \archivo{test_articles.py} & 3 & La ventana y la validación dan lo mismo \\

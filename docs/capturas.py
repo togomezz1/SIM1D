@@ -34,14 +34,14 @@ def wait(ms):
     loop.exec()
 
 
-def shoot(window, name, widget=None, trim=False, to=None):
-    """Guarda la ventana, o la parte que ocupa `widget` (hasta `to`, si se da). Con `trim` quita lo que sobra debajo del contenido."""
+def shoot(window, name, widget=None, trim=False, to=None, margin=(-10, -6, 10, 10)):
+    """Guarda la ventana, o la parte que ocupa `widget`; con `to`, hasta él y con un margen. Con `trim` quita lo que sobra debajo del contenido."""
     path = OUT / f"{name}.png"
     area = window.rect()
     if widget is not None:
         area = QRect(widget.mapTo(window, QPoint(0, 0)), widget.size())
     if to is not None:
-        area = area.united(QRect(to.mapTo(window, QPoint(0, 0)), to.size())).adjusted(-10, -6, 10, 10)
+        area = area.united(QRect(to.mapTo(window, QPoint(0, 0)), to.size())).adjusted(*margin)
     window.grab(area).save(str(path))
     image = Image.open(path).convert("RGB")
     if trim:
@@ -141,6 +141,18 @@ if __name__ == "__main__":
     for name in ("cv", "cf"):
         tab(w, name)
     tab(window("silicio_homounion", 1372, 720, change=fading), "decaimiento")
+
+    # En dos dimensiones, con la barra que elige el corte.
+    w = window("silicio_dedos", 1372, 760)
+    w.tabs.setCurrentIndex(TABS.index("mapa"))
+    wait(200)
+    shoot(w, "grafica_mapa", w.tabs.currentWidget(), to=w._cut, margin=(-8, 0, 8, 4))
+    w = window("cdte_borde_de_grano", 1372, 760)
+    w._cut._direction.setCurrentText("A lo ancho")
+    w.tabs.setCurrentIndex(TABS.index("bandas"))
+    wait(200)
+    shoot(w, "grafica_corte", w.tabs.currentWidget(), to=w._cut, margin=(-8, 0, 8, 4))
+    form(window("silicio_dedos", 1360, 2500, simulate=False), ("lateral", None), "panel_lateral")
 
     # Los formularios, en una ventana alta para que se vean completos.
     w = window("cds_cdte", 1360, 2500, simulate=False)

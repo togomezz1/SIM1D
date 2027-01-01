@@ -1,0 +1,341 @@
+% !TEX root = ../main.tex
+\section{Dos dimensiones}\label{sec:dosd}
+
+Las secciones anteriores suponen que la celda es igual en todo su ancho. Muchas no lo son. El metal del frente de una celda de silicio cubre solo unas franjas, y la corriente tiene que viajar por el emisor hasta
+ellas. Una película policristalina está cortada por bordes de grano. Para estudiar eso, SIM1D puede resolver la profundidad junto con una segunda dirección, a lo ancho de las capas. Esta sección reúne todo lo del cálculo en dos dimensiones:
+cómo se describe el dispositivo, qué ecuaciones se agregan, cómo se resuelven, dos ejemplos y su validación.
+
+\begin{purplebox}[title=Cuándo vale la pena]
+\begin{itemize}
+\item \textbf{Sí:} contactos que cubren solo una parte de la cara, bordes de grano con carga, corriente que va a lo largo de una capa, los dos contactos en la misma cara.
+\item \textbf{No:} si nada cambia a lo ancho. El resultado es el mismo que en una dimensión y tarda mucho más: segundos o minutos en vez de un segundo.
+\item \textbf{Todavía no se puede:} túnel, iones móviles, capacitancia ni cálculos en el tiempo. Si el dispositivo o las condiciones piden algo de eso, SIM1D lo avisa y no calcula.
+\end{itemize}
+\end{purplebox}
+
+\subsection{Qué se describe}\label{sec:dosd_describir}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{lateral}
+\caption{Un dispositivo en dos dimensiones. Se describe solo lo que hay entre los dos espejos; lo de afuera, en color suave, es su reflejo. Los electrones cruzan las capas y siguen por la del frente hasta el metal.}
+\label{fig:lateral}
+\end{figure}
+
+El dispositivo de siempre no cambia: las mismas capas, interfaces y contactos. Se le agrega la \emph{dirección lateral} (figura~\ref{fig:lateral}), que tiene cuatro cosas:
+\begin{itemize}
+\item \textbf{El ancho.} Los dos lados son espejos, así que nada los cruza. Basta con describir medio periodo: por ejemplo, del centro de un dedo metálico a la mitad de la distancia al siguiente. Las capas son iguales en todo el ancho.
+\item \textbf{Los tramos de cada contacto.} Dicen qué parte de la cara cubre. Debajo de un tramo de metal hay sombra; uno marcado como transparente deja pasar la luz. Un contacto sin tramos cubre toda su cara y es transparente, como en una
+dimensión. Los dos contactos pueden ir en la misma cara.
+\item \textbf{La recombinación de la cara donde no hay metal.} Dos velocidades, $S_n$ y $S_p$. En cero, la cara no recombina.
+\item \textbf{Los bordes de grano.} Son planos que cruzan las capas de una profundidad a otra. Sus defectos se describen como los de una interfaz, con una densidad por área.
+\end{itemize}
+
+Un borde de grano que está justo en un espejo cuenta una sola vez, no dos: la mitad es de este lado y la otra, de su reflejo. Así se describe una película con un borde cada $L$~micras: con un ancho de $L/2$ y el borde en uno de los lados.
+
+\subsection{En la ventana}\label{sec:dosd_ventana}
+
+\begin{figure}[!htb]
+\centering
+\begin{minipage}[t]{0.40\linewidth}
+\vspace{0pt}
+\includegraphics[width=\linewidth]{panel_lateral}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.56\linewidth}
+\vspace{0pt}\small
+\textbf{Encenderla.} Debajo de las capas está \menu{Dirección lateral}. Al elegirla y marcar \menu{Simular en dos dimensiones} aparece este formulario. Si se desmarca no se pierde lo escrito: vuelve al marcarla otra vez.
+
+\textbf{El dibujo.} Es el dispositivo visto de lado, con la profundidad hacia la derecha. Cambia con cada número que se escribe: conviene mirarlo antes de simular. Los contactos llenos son de metal; los vacíos dejan pasar la luz.
+
+\textbf{Contactos.} Cada renglón es un tramo: desde dónde, hasta dónde, en qué cara y si deja pasar la luz. Sin renglones, el contacto cubre toda su cara.
+
+\textbf{Recombinación donde no hay metal.} Hacen falta las dos velocidades. Si una es cero, no hay.
+
+\textbf{Bordes de grano.} Los que se necesiten. Cada uno tiene su posición a lo ancho, las dos profundidades entre las que va y su tabla de defectos. La energía se mide desde la banda de valencia de cada capa que cruza.
+
+\vspace{0.5em}
+Los ejemplos \code{silicio\_dedos} y \code{cdte\_borde\_de\_grano} ya la traen encendida.
+\end{minipage}
+\caption{El formulario de la dirección lateral, con la celda de silicio \code{silicio\_dedos}.}
+\label{fig:panel_lateral}
+\end{figure}
+
+El formulario de la figura~\ref{fig:panel_lateral} describe lo que hay a lo ancho. Se abre desde la pila de capas.
+
+Los resultados traen una pestaña más, \menu{Mapa} (figura~\ref{fig:mapa2d}), con once magnitudes para elegir: la corriente total y la de cada portador, los electrones, los huecos, la generación, la recombinación, la banda de conducción, la separación de los cuasi-Fermi, el
+campo y la carga. Encima van las líneas de corriente: entre dos vecinas pasa siempre la misma, así que donde se juntan hay más.
+
+Las pestañas \menu{Bandas}, \menu{Portadores}, \menu{Campo}, \menu{Corrientes} y \menu{Recombinación} muestran un corte, \menu{En profundidad} o \menu{A lo ancho}. Se elige debajo de la gráfica o con un clic en el mapa. El voltaje se escoge como siempre, con \menu{Punto de operación}.
+
+\begin{figure}[!htb]
+\centering
+\begin{subfigure}[t]{0.485\linewidth}\centering\includegraphics[width=\linewidth]{grafica_mapa}\caption{Mapa de la corriente}\end{subfigure}\hfill
+\begin{subfigure}[t]{0.485\linewidth}\centering\includegraphics[width=\linewidth]{grafica_corte}\caption{Bandas en un corte a lo ancho}\end{subfigure}
+\caption{Resultados en dos dimensiones. (a)~En \code{silicio\_dedos}, la corriente entra por el dedo, se reparte por el emisor y cruza la base de frente. Los electrones van al revés. (b)~En \code{cdte\_borde\_de\_grano}, la carga del borde de grano dobla las bandas.}
+\label{fig:mapa2d}
+\end{figure}
+
+\subsection{Desde Python y en el archivo}\label{sec:dosd_python}
+
+Basta con darle un \code{Lateral} al dispositivo. Esta es media rejilla: 50~\um\ de metal en un ancho de 1~mm.
+\begin{python}
+from sim1d import Lateral, Span, Surface, load_example, run
+
+celda, condiciones = load_example("silicio_homounion")
+condiciones.compute_dark = condiciones.compute_qe = False    # aquí no hacen falta
+celda.lateral = Lateral(width_um=1000, left=[Span(0, 50)],
+                        left_surface=Surface(Sn=1e4, Sp=1e4))
+m = run(celda, condiciones).metrics
+print(f"{m.Voc:.3f} V, {m.Jsc:.2f} mA/cm2, {m.eta:.2f} %")
+\end{python}
+\begin{consola}
+0.651 V, 34.68 mA/cm2, 18.18 %
+\end{consola}
+
+Y este, un borde de grano que cruza el CdTe:
+\begin{python}
+from sim1d import Defect, Grain
+
+celda, condiciones = load_example("cds_cdte")
+condiciones.compute_dark = condiciones.compute_qe = False
+trampa = Defect("donor", Nt=1e11, Et=0.8, sigma_n=1e-14, sigma_p=1e-14)    # Nt en cm-2
+celda.lateral = Lateral(width_um=2.0, grains=[
+    Grain(at_um=1.0, from_um=0.525, to_um=4.525, defects=[trampa])])
+r = run(celda, condiciones)
+
+p = r.profiles[0.6]                       # el interior a 0.6 V
+i = abs(p["x"] - 2.5e-4).argmin()         # a 2.5 µm de profundidad
+j = abs(p["y"] - 1.0e-4).argmin()         # en el borde de grano
+print(f"{r.metrics.eta:.2f} %, y las bandas bajan "
+      f"{1e3 * (p['Ec'][i, 0] - p['Ec'][i, j]):.0f} meV en el borde")
+\end{python}
+\begin{consola}
+10.52 %, y las bandas bajan 97 meV en el borde
+\end{consola}
+
+\begin{table}[!htb]
+\centering\small
+\caption{La dirección lateral, \code{Lateral}, y sus partes. Las posiciones a lo ancho se cuentan desde uno de los lados; las profundidades, desde la cara izquierda.}\label{tab:lateral}
+\begin{tabularx}{\linewidth}{@{}P{0.26\linewidth}cP{0.13\linewidth}L@{}}
+\toprule
+\textbf{Campo} & \textbf{Unidad} & \textbf{Defecto} & \textbf{Significado} \\
+\midrule
+\code{width\_um} & \um & 1 & Ancho, de un espejo al otro \\
+\code{left}, \code{right} & & ninguno & Tramos de cada contacto, \code{Span}. Sin tramos cubre toda su cara \\
+\code{left\_surface}, \code{right\_surface} & & apagadas & Recombinación de cada cara donde no hay metal, \code{Surface} \\
+\code{grains} & & ninguno & Bordes de grano, \code{Grain} \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{\code{Span}: un tramo de contacto}} \\
+\code{from\_um}, \code{to\_um} & \um & 0 y 1 & Entre qué posiciones está \\
+\code{face} & & la suya & Cara en que está, \code{"left"} o \code{"right"} \\
+\code{transparent} & & no & Deja pasar la luz \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{\code{Surface}: una cara sin metal}} \\
+\code{Sn}, \code{Sp} & cm/s & 0 & Velocidades de recombinación. Si alguna es cero, no hay \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{\code{Grain}: un borde de grano}} \\
+\code{at\_um} & \um & 0.5 & Posición a lo ancho \\
+\code{from\_um}, \code{to\_um} & \um & 0 y 1 & Entre qué profundidades va \\
+\code{defects} & & ninguno & Sus defectos, con $N_t$ en $\cmsq$ y $E_t$ desde la banda de valencia de cada capa. Un solo nivel o una distribución (tabla~\ref{tab:defecto}); no los de varias cargas \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+En cada perfil, \code{x} y \code{y} son las posiciones, en cm, y las demás claves traen una matriz con una fila por profundidad. Además de las de una dimensión están \code{field\_y}, \code{Jn\_y} y \code{Jp\_y}, las componentes a lo ancho, y \code{flow}, la corriente que pasa entre el lado $y=0$ y
+cada punto, en A por cada centímetro de largo. Las curvas donde \code{flow} es constante son las líneas de corriente. Las corrientes y la eficiencia de \code{run} se reparten siempre en todo el ancho, con la sombra incluida.
+
+En el archivo \archivo{.json} la dirección lateral es un campo más del dispositivo:
+\begin{consola}
+"lateral": {
+  "width_um": 1000,
+  "left": [{"from_um": 0, "to_um": 50}],
+  "left_surface": {"Sn": 1e4, "Sp": 1e4}
+}
+\end{consola}
+Solo los archivos que la tienen llevan el número de versión 3. Los demás siguen en la 2 y se abren también en SIM1D~0.2.0.
+
+Para manejar el cálculo paso a paso está \code{\_core.Solver2D}, que se usa como el \code{Solver} de la sección~\ref{sec:nucleo}:
+\begin{python}
+from sim1d import optics
+from sim1d.simulation import make_solver
+
+celda, condiciones = load_example("silicio_dedos")
+s = make_solver(celda, condiciones)    # un Solver2D, porque la celda tiene lateral
+s.solve_equilibrium()
+s.set_generation(optics.solar_generation(celda, condiciones, s))
+s.solve(0.5)
+print(f"{s.depth_nodes} x {s.lateral_nodes} nodos, {1e3 * s.current():.3f} mA/cm2")
+\end{python}
+\begin{consola}
+197 x 70 nodos, -34.432 mA/cm2
+\end{consola}
+
+\subsection{Ecuaciones}\label{sec:dosd_ecuaciones}
+
+Son las mismas de la sección~\ref{sec:fisica}, con una derivada más. En estado estacionario, con $\phi$, $\mathbf{J}_n$ y $\mathbf{J}_p$ que dependen de $x$ y de $y$,
+
+\begin{equationbox}{Poisson y continuidad en dos dimensiones}
+\vspace{-2mm}
+\begin{gather}
+\frac{\partial}{\partial x}\!\left(\varepsilon\,\frac{\partial\phi}{\partial x}\right)+\frac{\partial}{\partial y}\!\left(\varepsilon\,\frac{\partial\phi}{\partial y}\right)=-\rho \label{eq:poisson2d}\\
+\frac1q\left(\frac{\partial J_{n,x}}{\partial x}+\frac{\partial J_{n,y}}{\partial y}\right)=R-G, \qquad
+\frac1q\left(\frac{\partial J_{p,x}}{\partial x}+\frac{\partial J_{p,y}}{\partial y}\right)=G-R \label{eq:continuidad2d}
+\end{gather}
+\end{equationbox}
+
+con $J_{n,y}=\mu_n\,n\,\partial\EFn/\partial y$ y $J_{p,y}=\mu_p\,p\,\partial\EFp/\partial y$. La recombinación, los defectos, las interfaces, la óptica y las opciones de gap, composición gradual y Fermi-Dirac son las que ya se explicaron. Lo que cambia está en los bordes:
+
+\paragraph{Espejos} En $y=0$ y $y=W$ no hay campo ni corriente a lo ancho: $\partial\phi/\partial y=0$ y $J_{n,y}=J_{p,y}=0$.
+
+\paragraph{Contactos} Donde hay metal valen las condiciones de la sección~\ref{sec:contactos}. Un contacto tiene un solo voltaje en todos sus tramos.
+
+\paragraph{Caras sin metal} El campo no las cruza. Los portadores recombinan en ellas a través de un nivel neutro en la mitad del gap,
+\begin{equation}
+R_{cara}=\frac{np-n_i^2}{\dfrac{n+n_i}{S_p}+\dfrac{p+n_i}{S_n}},
+\label{eq:cara}
+\end{equation}
+en $\mathrm{cm^{-2}\,s^{-1}}$. En una cara tipo~p con poca luz queda $R_{cara}\approx S_n\,(n-n_0)$, la misma forma de un contacto.
+
+\paragraph{Bordes de grano} Cada defecto captura y emite como los de la sección~\ref{sec:recombinacion}, pero sobre un plano. Con $N_t$ por unidad de área, la recombinación y la carga son
+\begin{equation}
+R_{gb}=\frac{N_t\,c_n\,c_p\left(np-n_i^2\right)}{c_n\,(n+n_t)+c_p\,(p+p_t)}, \qquad \rho_{gb}=q\,N_t\left[q_0+(q_1-q_0)\,f\right],
+\label{eq:grano}
+\end{equation}
+donde $f$ es la fracción de defectos ocupados, la misma de la ecuación~\eqref{eq:srh}, y $q_0$ y $q_1$ son las cargas del defecto vacío y ocupado. La corriente a lo ancho y el campo cambian de golpe al cruzar el borde, en $q\,R_{gb}$ y en $\rho_{gb}/\varepsilon$. Los dos lados son el mismo material, así que no hay escalón de bandas.
+
+La densidad de corriente es la de todo el dispositivo: la que sale por el metal, $I$ por unidad de largo, dividida por el ancho completo, $J=I/W$. Por eso es comparable con la de una dimensión.
+
+\subsection{Cómo se resuelven}\label{sec:dosd_metodo}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\linewidth]{caja_2d}
+\caption{(a)~La caja de un nodo intercambia corriente y flujo eléctrico con las de sus cuatro vecinos. (b)~Disección anidada: una línea de nodos separa la malla en dos partes que no se tocan, y cada parte se vuelve a partir. Los números dicen el orden en que se
+eliminan.}
+\label{fig:caja2d}
+\end{figure}
+
+\paragraph{Malla y balances} La malla es rectangular, con pasos desiguales. En la profundidad se hace como en la sección~\ref{sec:malla}, con pasos mayores: el primero mide $10^{-8}$~cm y cada uno crece 50~\%. A lo ancho, los pasos crecen desde el borde de cada tramo de metal y desde cada borde
+de grano, donde miden $10^{-7}$~cm. Después se parte todo intervalo donde, en equilibrio, una banda cambie más de 1~$\kT$ en la profundidad o 2~$\kT$ a lo ancho. El balance de cada caja es el mismo de la sección~\ref{sec:cajas}, con cuatro vecinos en vez de dos (figura~\ref{fig:caja2d}(a)). Para los electrones,
+\begin{equation}
+b_j\left(J_{n,\,i+\frac12,\,j}-J_{n,\,i-\frac12,\,j}\right)+a_i\left(J_{n,\,i,\,j+\frac12}-J_{n,\,i,\,j-\frac12}\right)=q\,a_i\,b_j\left(R-G\right)_{ij}+q\,a_i\,R_{gb},
+\label{eq:caja2d}
+\end{equation}
+donde $a_i$ y $b_j$ son los lados de la caja y el último término está solo en los nodos de un borde de grano. Cada corriente es la de Scharfetter y Gummel, ecuación~\eqref{eq:sg}, a lo largo de su arista. Así la corriente se conserva también aquí con cualquier malla.
+
+\paragraph{Por qué 32 cifras} En una dimensión las corrientes son incógnitas aparte y así nunca se restan números casi iguales (sección~\ref{sec:newton}). En dos costaría demasiado: las incógnitas son solo $u$, $v$ y $w$. A cambio se guardan en 32 cifras, y en 32 cifras se suman los balances. Las derivadas van en 16.
+
+\paragraph{Sistema lineal} Una malla de $500\times100$ nodos tiene 150\,000 incógnitas. Escrita como una banda, que es como se resuelve en una dimensión, factorizar la matriz tomaría cerca de medio minuto y 3~GB, según lo medido en mallas menores. SIM1D usa \emph{disección anidada} \cite{george1973}: se quita una línea de nodos y el rectángulo queda en dos partes que no se ven entre
+sí; cada una se elimina aparte, partida de la misma manera, y la línea, al final (figura~\ref{fig:caja2d}(b)). La factorización está en \archivo{grid_matrix.hpp}, sin bibliotecas externas.
+
+Se factoriza en 16 cifras, que es unas siete veces más rápido, y la solución se corrige con el residuo calculado en 32 \cite{carson2018}. Cada corrección debe ser al menos diez veces menor que la anterior. Si no, a la matriz le faltan cifras y se usan dos recursos, en este orden:
+\begin{enumerate}
+\item \textbf{Balances por capas.} El nivel de una capa aislada por barreras altas lo deciden fugas diminutas, invisibles junto a lo que circula por dentro. Al sumar las ecuaciones de todos sus nodos se cancela lo de adentro y queda solo lo que cruza sus bordes. Esa suma, hecha a mano, reemplaza a una de las ecuaciones.
+\item \textbf{Factorizar en 32 cifras}, como en una dimensión.
+\end{enumerate}
+
+\paragraph{Newton y el voltaje} El paso de Newton es el mismo de la sección~\ref{sec:newton}, y no termina hasta que la corriente se conserva en una parte en $10^7$. Para subir el voltaje hay que adivinar dónde va a caer. SIM1D resuelve primero una red de resistencias con la conductividad que tiene cada punto en ese momento, y reparte el cambio según ella. Si aun
+así no converge, prepara el arranque con el método de Gummel, parte el paso de voltaje o deja que el dispositivo evolucione en el tiempo hasta que se quede quieto.
+
+\paragraph{Corriente y eficiencia cuántica} La misma red da una función $s$ que vale 1 en un contacto y 0 en el otro. Como la corriente total no tiene fuentes, $I=\sum J\,(s_a-s_b)$ sobre todas las aristas da la del contacto. Es mejor que sumarla en el metal: pesan más los lugares de mucha resistencia, donde la corriente se calcula con más cifras.
+Es la idea de Ramo y Shockley \cite{yoder1996}. La eficiencia cuántica sale de una sola cuenta lineal alrededor del estado a cortocircuito, sin volver a iterar, como en la sección~\ref{sec:eqe_num}.
+
+\paragraph{Cuánto cuesta} Depende de los nodos y de cuántos voltajes se pidan. En un Mac con procesador M2, una iteración en una malla de $363\times130$ nodos tarda 0.4~s y el programa ocupa 0.7~GB de memoria. Con todo en 32 cifras serían 1.8~s y 1.1~GB. Cada voltaje toma unas
+cinco iteraciones. Los dos ejemplos incluidos, que usan una malla menor y pocos voltajes, tardan de 5 a 15~s. Si un cálculo se hace largo, pida menos voltajes y apague la curva a oscuras.
+
+\subsection{Ejemplo: ¿cuánto separar los dedos metálicos?}\label{sec:ej_dedos}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{dos_dedos}
+\caption{Celda de silicio con dedos de 100~\um, para dos emisores. Al separar los dedos (a)~sube la corriente, (b)~baja el factor de forma y (c)~la eficiencia pasa por un máximo. A trazos, la misma celda en una dimensión.}
+\label{fig:dos_dedos}
+\end{figure}
+
+El metal del frente hace sombra, así que conviene separar los dedos. Pero si quedan lejos, la corriente recorre más camino por el emisor, que es muy delgado, y pierde voltaje. En el medio hay una distancia mejor que las demás.
+
+El ejemplo \code{silicio\_dedos} es la celda de silicio de siempre, con un dedo de 100~\um\ cada 2~mm. Su emisor tiene 189~$\Omega$ por cuadro. En la figura~\ref{fig:dos_dedos} cambia la distancia, con ese emisor y con uno tres veces más dopado, de 63~$\Omega$ por cuadro.
+\begin{itemize}
+\item Con el primer emisor, pasar de 0.6 a 4~mm sube la corriente de 30.4 a 35.6~$\mAcm$ y baja el factor de forma de 83.1 a 70.0~\%.
+\item Su mejor distancia es cerca de 2~mm, con una eficiencia de 18.18~\%. Con el segundo es cerca de 2.5~mm, y se llega a 18.60~\%: la corriente viaja con menos pérdida y los dedos pueden ir más lejos.
+\end{itemize}
+
+\paragraph{La misma cuenta en una dimensión} También se puede, con dos cambios: la sombra se suma a la reflectancia, y el emisor entra como una resistencia en serie
+\begin{equation}
+R_s=\frac{\rho_\square\,L\,W}{3},
+\label{eq:rs_emisor}
+\end{equation}
+donde $\rho_\square$ es su resistencia por cuadro; $W$, la mitad de la distancia entre dedos, y $L$, la parte de $W$ sin metal. Hasta 2.5~mm las dos cuentas dan la misma eficiencia, con 0.02 puntos de diferencia. A 4~mm y con 189~$\Omega$ por cuadro ya son 0.30 puntos. El voltaje que se pierde en el
+emisor, en promedio $\rho_\square JL^2/3$, pasa de 21~mV a 2~mm a 88~mV a 4~mm, más de tres veces $\kT/q$. Lo que está lejos del dedo trabaja entonces a otro voltaje que lo que está cerca, y una sola resistencia no lo describe.
+
+\subsection{Ejemplo: ¿cuánto cuesta un borde de grano?}\label{sec:ej_grano}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{dos_grano}
+\caption{Celda CdS/CdTe con bordes de grano. (a)~Bandas a lo ancho en \code{cdte\_borde\_de\_grano}, a 0.6~V y 2.5~\um\ de profundidad. (b) y (c)~Eficiencia según la distancia entre bordes y la densidad de sus defectos. A trazos, los mismos defectos repartidos en todo el CdTe, en una dimensión.}
+\label{fig:dos_grano}
+\end{figure}
+
+Una película de CdTe está hecha de muchos granos, y los defectos se juntan en los bordes. El ejemplo \code{cdte\_borde\_de\_grano} tiene uno cada 3~\um, que cruza todo el CdTe, con $3\times10^{11}$ donores por $\mathrm{cm^2}$. Vacíos tienen carga positiva y bajan las bandas 115~meV (figura~\ref{fig:dos_grano}(a)): el
+borde atrae a los electrones y aleja a los huecos.
+
+En una dimensión no hay bordes, y lo usual es repartir sus defectos en toda la capa. ¿Da lo mismo?
+\begin{itemize}
+\item \textbf{Si no tienen carga, casi.} El borde solo recombina. Con $10^{11}\,\cmsq$ la diferencia es de 0.01 puntos de eficiencia o menos. Con $10^{12}\,\cmsq$ y un borde cada micra llega a 0.65.
+\item \textbf{Si tienen carga, no.} Con $10^{11}$ donores por $\mathrm{cm^2}$ y un borde cada 2~\um, la celda da 10.5~\%; repartidos, 5.7~\%. Repartidos son $5\times10^{14}\,\cmcub$, más que los aceptores del CdTe, $2\times10^{14}\,\cmcub$: los compensan, y la capa completa deja de ser tipo~p. En un borde esa carga se queda en su plano y solo cambia lo que tiene
+cerca.
+\end{itemize}
+
+Lo que cuesta depende sobre todo de qué tan juntos están. Sin bordes la celda da 13.5~\%. Con $10^{11}$ donores por $\mathrm{cm^2}$, un borde cada 8~\um\ la deja en 12.9~\%, y uno cada micra, en 6.9~\%. Gaury y Haney \cite{gaury2016} explican con fórmulas cómo un borde cargado baja el voltaje.
+
+Estos resultados casi no dependen de la malla. En tres de los casos, entre ellos el más cargado y con los bordes más juntos, se partieron por dos todos los pasos: las corrientes a 0 y a 0.6~V cambian 0.7~\% o menos.
+
+\subsection{Validación}\label{sec:val_dosd}
+
+\begin{table}[!htb]
+\centering\small
+\caption{Comprobaciones del cálculo en dos dimensiones.}\label{tab:val_dosd}
+\begin{tabularx}{\linewidth}{@{}P{0.36\linewidth}LP{0.18\linewidth}@{}}
+\toprule
+\textbf{Caso} & \textbf{Con qué se compara} & \textbf{Mayor diferencia} \\
+\midrule
+Ocho dispositivos iguales en todo su ancho & El núcleo de una dimensión, con la misma malla & $7\times10^{-10}$~\% \\
+Lámina con contactos en una parte de la cara & Resistencia exacta, por transformación conforme & 0.22~\% \\
+Borde de grano que recombina & Difusión hasta un plano & 0.05~\% \\
+Cara sin metal que recombina & Difusión hasta una superficie & 0.011~\% \\
+Borde de grano cargado & Carga y barrera, con Poisson-Boltzmann & 0.32~\% \\
+Un dedo, un borde de grano y una cara que recombina, juntos & Reciprocidad de Donolato \cite{donolato1985} & 0.0001~\% \\
+Eficiencia cuántica de ese mismo dispositivo & Agregar de verdad un poco de luz & $<10^{-6}$~\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics{val_dos_dimensiones}
+\caption{(a)~Unión n-p de 3~\um\ con un borde de grano cargado, con luz. Los puntos son de COMSOL y los publica Sesame. (b)~El error frente a dos soluciones exactas baja al partir todos los pasos de la malla.}
+\label{fig:val_dosd}
+\end{figure}
+
+\paragraph{Igual que en una dimensión} Si nada cambia a lo ancho, debe salir lo mismo de siempre. En seis ejemplos y dos pilas de 15 y 30 capas, la corriente coincide en once cifras desde 1~mV, también a oscuras, donde es muy pequeña.
+
+\paragraph{Casos exactos} La tabla~\ref{tab:val_dosd} los resume. El error baja al afinar la malla: en la lámina pasa de 0.52 a 0.22 y a 0.10~\% al partir por dos todos los pasos, dos veces seguidas (figura~\ref{fig:val_dosd}(b)).
+
+\paragraph{Otro programa} Sesame \cite{gaury2019}, del NIST, trae entre sus pruebas una unión n-p con un borde de grano cargado, calculada con COMSOL. SIM1D se aparta 0.3~\% entre 0 y 0.6~V, 0.5~\% a 0.7~V y 0.7~\% a 0.8~V, donde la curva ya cae casi vertical (figura~\ref{fig:val_dosd}(a)). En esa prueba Sesame acepta 1~\%.
+
+\paragraph{La celda con dedos} El voltaje que se pierde en su emisor es de 20.3~mV, y $\rho_\square JL^2/3$ da 20.8: la fórmula supone que toda la corriente viaja por ahí. Su eficiencia cuántica, sumada sobre el espectro solar, da $34.688\,\mAcm$, y su corriente de cortocircuito es $34.682\,\mAcm$. Partir por dos los pasos de la malla cambia la
+corriente 0.004~\% o menos a 0 y a 0.55~V.
+
+Todo esto lo repite \archivo{validation/two_dimensions.py} en cerca de un minuto, y las pruebas automáticas exigen que siga así.
+
+\subsection{Qué falta}\label{sec:dosd_falta}
+
+\begin{itemize}
+\item \textbf{Túnel, iones, capacitancia y tiempo.} Las ecuaciones son las mismas; falta llevarlas a la malla de dos dimensiones.
+\item \textbf{La tercera dimensión.} Un grano real tiene bordes en todas las direcciones, y aquí solo en una. Con granos del mismo tamaño en las dos direcciones hay cerca del doble de área de borde. Tampoco se pueden describir contactos en puntos.
+\item \textbf{Otras formas.} Los bordes de grano son perpendiculares a las capas, y las capas, iguales en todo el ancho. No hay bordes inclinados, superficies con relieve ni zonas dopadas solo bajo el metal.
+\item \textbf{La resistencia del metal.} Cada contacto tiene un mismo voltaje en todos sus puntos. Lo que se pierde a lo largo de los dedos va en la resistencia en serie (sección~\ref{sec:circuito}).
+\item \textbf{La luz.} Cruza las capas de frente, y la sombra de un dedo termina en línea recta.
+\item \textbf{Otros sistemas.} Hasta ahora esta parte solo se ha probado en macOS.
+\end{itemize}

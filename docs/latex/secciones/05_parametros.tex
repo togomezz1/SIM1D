@@ -148,6 +148,9 @@ Por fuera de cada contacto puede haber capas que solo actúan sobre la luz: el v
 \code{right\_optics} del dispositivo, ordenadas de izquierda a derecha, y solo cuentan cuando se calcula la interferencia. Cada una (\code{OpticalLayer}) tiene nombre, espesor en
 \um\ (\code{thickness\_um}, defecto 1000) y, o bien un material de la biblioteca (\code{material}), o bien su índice $n_r+\mathrm{i}k$ (\code{n}, defecto 1.5, y \code{k}, defecto 0).
 
+\paragraph{Dirección lateral}
+Para simular en dos dimensiones, el dispositivo lleva además \code{lateral}. Sus campos están en la tabla~\ref{tab:lateral}.
+
 \subsection{Condiciones}\label{sec:par_condiciones}
 
 La tabla~\ref{tab:condiciones} reúne todo lo que no es el dispositivo: cómo se mide, con qué modelos y qué se quiere calcular.
@@ -218,7 +221,7 @@ inadvertido. Este archivo está completo y se puede simular:
   "conditions": {"reflectance": 0.05, "v_stop": 0.75, "v_step": 0.01}
 }
 \end{consola}
-Los archivos de SIM1D~0.1, que dicen \code{"sim1d":~1} y describen cada interfaz solo con su lista de defectos, se siguen leyendo y dan los mismos resultados.
+Los archivos de SIM1D~0.1, que dicen \code{"sim1d":~1} y describen cada interfaz solo con su lista de defectos, se siguen leyendo y dan los mismos resultados. Los que tienen dirección lateral dicen \code{"sim1d":~3} (sección~\ref{sec:dosd_python}).
 
 \subsection{Errores frecuentes al llenar los parámetros}\label{sec:errores}
 

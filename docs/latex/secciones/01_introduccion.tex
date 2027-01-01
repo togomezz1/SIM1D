@@ -9,7 +9,7 @@ Un simulador de dispositivos calcula ese interior. A partir de las propiedades d
 predice tanto la curva medible como los perfiles internos. Sirve para entender una medida, para saber qué parámetro importa y para comparar
 diseños antes de fabricarlos. No reemplaza al experimento: responde qué pasaría \emph{si} los materiales fueran como se describieron.
 
-SIM1D hace ese cálculo en una dimensión, la dirección en que se apilan las capas. Sigue el mismo enfoque de SCAPS-1D
+SIM1D hace ese cálculo en una dimensión, la dirección en que se apilan las capas. Si algo cambia a lo ancho, lo hace en dos (sección~\ref{sec:dosd}). Sigue el mismo enfoque de SCAPS-1D
 \cite{burgelman2000,burgelman2013}, un programa de la Universidad de Gante que se usa mucho en la literatura de celdas de película delgada, y
 de otros simuladores como wxAMPS \cite{liu2012}, PC1D \cite{clugston1997}, Sesame \cite{gaury2019} y SIMsalabim \cite{koopmans2022}. Es un
 programa independiente: no contiene código de ninguno de ellos, y cualquiera puede leerlo, usarlo y modificarlo.
@@ -28,12 +28,13 @@ Los defectos de cada interfaz y los dos contactos & Eficiencia cuántica externa
 La temperatura, la luz y los barridos & Para cada voltaje: diagrama de bandas, densidades de portadores, campo, corrientes, generación y
 recombinación \\
 Si se quiere: vidrio, antirreflejo y metal; iones móviles; voltaje, frecuencia o velocidad de medida & Capacitancia según el voltaje y la frecuencia; curva J-V de ida y vuelta; lo que pasa al apagar la luz \\
+Si algo cambia a lo ancho: contactos que cubren solo una parte de la cara y bordes de grano & Las mismas curvas y mapas del interior en dos dimensiones, con las líneas de corriente \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 El modelo básico es el mismo con el que se calculan la mayoría de los artículos. Encima hay opciones, apagadas al empezar: resistencias externas, defectos distribuidos en energía o con varias cargas, composición gradual, túnel entre bandas y hacia los defectos, capacitancia, interferencia de la luz, estadística de Fermi-Dirac, gap según la temperatura y el dopaje, y cálculos en el tiempo con iones
-móviles. La tabla~\ref{tab:opciones} dice dónde se explica cada una. Lo que todavía falta, empezando por la segunda y la tercera dimensión, está en la sección~\ref{sec:limites}.
+móviles. La tabla~\ref{tab:opciones} dice dónde se explica cada una. Lo que todavía falta está en la sección~\ref{sec:limites}.
 
 \subsection{Cómo leer este documento}
 
@@ -51,6 +52,7 @@ Entender la física & Sección~\ref{sec:fisica} \\
 Entender cómo se resuelven las ecuaciones & Sección~\ref{sec:numerico} \\
 Leer o modificar el código & Sección~\ref{sec:codigo} \\
 Ver qué se puede estudiar & Sección~\ref{sec:ejemplos} \\
+Simular contactos parciales, bordes de grano o corriente a lo largo de una capa & Sección~\ref{sec:dosd} \\
 Saber cuánto confiar en los resultados & Secciones~\ref{sec:validacion} y~\ref{sec:limites} \\
 \bottomrule
 \end{tabularx}

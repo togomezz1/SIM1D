@@ -2,11 +2,12 @@
 \section{Ejemplos de aplicación}\label{sec:ejemplos}
 
 Cada ejemplo parte de uno de los dispositivos incluidos y responde una pregunta concreta. Los parámetros de esos dispositivos son
-representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}. Los nueve últimos usan las opciones de la tabla~\ref{tab:opciones}.
+representativos de cada tecnología; no describen una celda medida. Están en el apéndice~\ref{sec:parametros_ejemplos}. La tabla~\ref{tab:preguntas} los reúne. Los nueve del segundo grupo usan las opciones de la tabla~\ref{tab:opciones}, y los dos últimos, que están en la sección~\ref{sec:dosd}, son en dos dimensiones.
 
-\begin{center}
-\small
-\begin{tabularx}{\linewidth}{@{}P{0.085\linewidth}LP{0.30\linewidth}P{0.22\linewidth}@{}}
+\begin{table}[!htb]
+\centering\small
+\caption{Los ejemplos de aplicación.}\label{tab:preguntas}
+\begin{tabularx}{\linewidth}{@{}P{0.08\linewidth}LP{0.28\linewidth}P{0.17\linewidth}@{}}
 \toprule
 \textbf{Sección} & \textbf{Pregunta} & \textbf{Dispositivo} & \textbf{Opción que usa} \\
 \midrule
@@ -26,9 +27,12 @@ representativos de cada tecnología; no describen una celda medida. Están en el
 \ref{sec:ej_schottky} & ¿Qué dice la capacitancia de un defecto? & \code{diodo\_schottky} & C-V y C-f \\
 \ref{sec:ej_histeresis} & ¿Por qué la curva depende del sentido? & \code{perovskita\_iones} & Iones móviles, ida y vuelta \\
 \ref{sec:ej_decaimiento} & ¿Qué se lee al apagar la luz? & \code{silicio\_homounion} & Decaimiento \\
+\midrule
+\ref{sec:ej_dedos} & ¿Cuánto separar los dedos metálicos? & \code{silicio\_dedos} & Dos dimensiones \\
+\ref{sec:ej_grano} & ¿Cuánto cuesta un borde de grano? & \code{cdte\_borde\_de\_grano} & Dos dimensiones \\
 \bottomrule
 \end{tabularx}
-\end{center}
+\end{table}
 
 \subsection{Una unión p-n: teoría y simulación}\label{sec:ej_pn}
 

@@ -1,7 +1,7 @@
 <h1 align="center">SIM1D</h1>
 
 <p align="center">
-<b>Simulador de celdas solares en una dimensión</b><br>
+<b>Simulador de celdas solares en una y dos dimensiones</b><br>
 Describa una celda capa por capa y obtenga su curva J-V, su eficiencia y lo que ocurre adentro.
 </p>
 
@@ -159,7 +159,7 @@ Un borde de grano se agrega con `grains=[Grain(at_um=..., from_um=..., to_um=...
 oscuras y 76 con luz en 13 790 puntos, y tarda unos 50 s en un Apple M2. El que trae la ventana solo hace la curva con luz, con 15 voltajes, y tarda unos 10.
 
 Todavía no están en dos dimensiones el túnel, los iones móviles, las curvas C-V y C-f ni los cálculos en el tiempo. Si un dispositivo pide algo de esto,
-SIM1D lo avisa.
+SIM1D lo avisa. La sección 11 de la [documentación](docs/SIM1D_documentacion.pdf) explica las ecuaciones, el método, dos ejemplos y su validación.
 
 ## Validación
 
@@ -195,7 +195,7 @@ El detalle, incluido lo que no coincide, está en [validation/README.md](validat
 
 ## Lo que no incluye
 
-Dos y tres dimensiones, superficies texturizadas, movilidades que cambien con el dopaje, ni defectos metaestables. La sección 11 de la documentación
+Tres dimensiones, superficies texturizadas, movilidades que cambien con el dopaje, ni defectos metaestables. La sección 12 de la documentación
 da la lista completa, qué implica cada ausencia y qué hacer mientras tanto.
 
 No hay un número máximo de capas. Una simulación completa tarda cerca de 1 s con 7 capas y de 7 a 10 s con 100 (medido en un Mac con Apple Silicon).
@@ -203,7 +203,7 @@ No hay un número máximo de capas. Una simulación completa tarda cerca de 1 s 
 ## Documentación
 
 [**SIM1D_documentacion.pdf**](docs/SIM1D_documentacion.pdf) reúne la instalación, el manual, la teoría física, los métodos numéricos, la explicación del
-código, quince ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
+código, diecisiete ejemplos de aplicación y la validación con sus referencias. Está escrita en LaTeX: la fuente está en [docs/latex](docs/latex), y
 se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.githubusercontent.com/togomezz1/SIM1D/main/docs/SIM1D_overleaf.zip)
 (pide iniciar sesión).
 
@@ -213,7 +213,7 @@ se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.
 |---|---|
 | [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
 | [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
-| [`tests/`](tests) | 278 pruebas automáticas |
+| [`tests/`](tests) | 351 pruebas automáticas |
 | [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros programas, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
 | [`instaladores/`](instaladores) | Cómo se arma el programa para Windows, Linux y macOS |

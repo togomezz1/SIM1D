@@ -10,7 +10,8 @@
 \toprule
 \textbf{Falta} & \textbf{Qué implica} & \textbf{Qué hacer} \\
 \midrule
-Dos o tres dimensiones & No hay bordes de grano, contactos que cubran solo una parte ni corriente a lo largo de la capa & Usar propiedades promedio. Las pérdidas en la rejilla van en la resistencia en serie \\
+Tres dimensiones & A lo ancho solo hay una dirección (sección~\ref{sec:dosd}). Un grano real tiene bordes en todas, y un contacto puede ser un punto & En dos dimensiones, poner los bordes que den la misma área por volumen \\
+Túnel, iones, capacitancia y tiempo en dos dimensiones & Solo se calculan en una & Calcular esa parte en una dimensión, con propiedades promedio \\
 Superficies texturizadas & La luz cruza capas planas en dirección perpendicular. En el silicio real recorre más camino & Ajustar la reflectancia, o aumentar la absorción \\
 Otros espectros en la ventana & Solo está el AM1.5G, multiplicado por la concentración & Desde Python sirve cualquier luz (sección~\ref{sec:nucleo}) \\
 Túnel con fonones & De banda a banda se supone un gap directo. En uno indirecto, como el del silicio, pasa mucha menos corriente & Usar la masa de túnel como parámetro de ajuste \\
@@ -25,7 +26,7 @@ Varios iones a la vez & Un solo tipo por capa, positivo, que no sale de ella ni 
 \end{tabularx}
 \end{table}
 
-La tabla~\ref{tab:limites} reúne lo que falta. Lo que más se nota es lo primero, las dos y tres dimensiones, y es también lo más costoso: con apenas 100 nodos en la segunda dirección, una malla de 500 pasa a 50\,000.
+La tabla~\ref{tab:limites} reúne lo que falta. Lo más costoso es lo primero: en dos dimensiones una malla tiene miles o decenas de miles de nodos, y con una tercera dirección serían millones.
 
 \subsection{Número de capas}
 
@@ -68,6 +69,8 @@ De lo más inmediato a lo más largo:
 \item Movilidades que dependan del dopaje y de la temperatura, con los modelos publicados para el silicio.
 \item Defectos metaestables, para el CIGS.
 \item Un modelo sencillo de atrapamiento de luz para superficies texturizadas.
-\item Dos dimensiones, y después tres. Las ecuaciones y los volúmenes finitos son los mismos: la corriente de Scharfetter y Gummel se usa en cada arista de una malla de triángulos \cite{bank1983}. Cambian la malla, el sistema lineal, que deja de ser una banda angosta, y la forma de dibujar el dispositivo.
+\item En dos dimensiones, el túnel, los iones móviles, la capacitancia y los cálculos en el tiempo.
+\item Mallas de triángulos, para bordes de grano inclinados y superficies con relieve. La corriente de Scharfetter y Gummel se usa igual en cada arista \cite{bank1983}.
+\item La tercera dimensión. Las ecuaciones son las mismas, pero factorizar la matriz completa costaría demasiado: convendría un método iterativo.
 \end{enumerate}
 La sección~\ref{sec:extender} muestra cómo empezar. Las contribuciones son bienvenidas en el repositorio.

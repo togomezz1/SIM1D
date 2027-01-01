@@ -4,7 +4,8 @@
     python docs/graficas.py optica sq     solo las que se nombren
 
 Todas salen de correr SIM1D, salvo las diferencias de la validación, que se leen de docs/datos/ (ver validacion_datos.py).
-Las de las opciones físicas (túnel, interferencia, iones...) están en graficas_opciones.py, y el estilo, en estilo.py.
+Las de las opciones físicas (túnel, interferencia, iones...) están en graficas_opciones.py; las de dos dimensiones, en graficas_2d.py,
+y el estilo, en estilo.py.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from matplotlib.colors import LinearSegmentedColormap
 
 from estilo import (AMBAR, EPS0, FONDO, GRIS, HERE, KB, MORADO, NARANJA, OUT, Q, RAMPA, TINTA, TURQUESA, VT, bands, expand, figure, fine_mesh,
                     layer_axis, metrics, panel, save, solver, style)
+import graficas_2d
 import graficas_opciones
 from sim1d import Defect, _core, load_example, optics, run
 
@@ -637,7 +639,8 @@ def val_articulos():
 
 
 FIGURES = [optica, bandas_perovskita, bernoulli, malla, convergencia, pn_bandas, pn_agotamiento, pn_corriente, silicio, silicio_espesor, cdte_contacto,
-           perovskita_mapa, perovskita_alineacion, temperatura, sq, val_exactas, val_scaps_curvas, val_scaps_dif, val_articulos, *graficas_opciones.FIGURES]
+           perovskita_mapa, perovskita_alineacion, temperatura, sq, val_exactas, val_scaps_curvas, val_scaps_dif, val_articulos, *graficas_opciones.FIGURES,
+           *graficas_2d.FIGURES]
 
 if __name__ == "__main__":
     style()

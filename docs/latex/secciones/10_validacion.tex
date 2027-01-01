@@ -23,6 +23,8 @@ Sesame & 2 heterouniones & 0.3~\% en corriente, 1~mV en $\Voc$ \\
 IonMonger, iones móviles & Una curva de ida y vuelta & $0.013\,\mAcm$ y 0.04~mV en $\Voc$ \\
 \code{tmm}, interferencia & 120 pilas de capas al azar & $2\times10^{-7}$ de la luz \\
 Tesis de Gloeckler, CIGS gradual & 7 celdas & 0.2 puntos en eficiencia \\
+\midrule
+Dos dimensiones (sección~\ref{sec:val_dosd}) & 8 dispositivos contra el cálculo en una, 9 casos exactos y un borde de grano de COMSOL & $7\times10^{-10}$~\% frente a una dimensión, 0.3~\% en los casos exactos y 0.7~\% frente a COMSOL \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -459,7 +461,7 @@ Los espacios vacíos son datos que la tesis no da. Dos datos de entrada tampoco 
 \item \textbf{Convergencia.} Ningún fallo en 134 dispositivos al azar hechos con materiales creíbles, de 7 a 60 capas. Tampoco en otros 164, de 4 a 15 capas, con túnel, gradientes, defectos distribuidos, estrechamiento del gap y Fermi-Dirac puestos al azar, ni en 156 con varias cargas y túnel hacia los defectos. Con parámetros deliberadamente extremos falló en 0 de 65 con 5 capas, en 1 de 24
 con 10 y en 3 de 12 con 20. Cuando falla, el programa lo dice.
 \item \textbf{Tiempo.} Ningún fallo al apagar la luz en 124 de esos dispositivos con varias cargas, ni en 42 a los que además se les pusieron iones móviles y se les midió la curva de ida y vuelta. En 60 se siguió hasta que nada cambiara: la corriente final es la del estado estacionario, con una diferencia relativa menor que $2\times10^{-7}$.
-\item \textbf{Procesador y compilador.} Se corrieron los ocho ejemplos y doce dispositivos al azar, con todas las opciones, en el núcleo compilado para Apple Silicon y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre la marcha, en cuatro, salvo corrientes menores que
+\item \textbf{Procesador y compilador.} Se corrieron los ocho ejemplos de una dimensión y doce dispositivos al azar, con todas las opciones, en el núcleo compilado para Apple Silicon y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre la marcha, en cuatro, salvo corrientes menores que
 $10^{-9}~\mathrm{A/cm^2}$. Las pruebas automáticas pasan en macOS, Linux y Windows (sección~\ref{sec:pruebas}).
 \item \textbf{Errores de memoria.} Ninguno con los detectores de Clang (\emph{AddressSanitizer} y \emph{UndefinedBehaviorSanitizer}).
 \end{itemize}
@@ -496,6 +498,7 @@ python validation/scaps_hamrouni.py              # SCAPS, con los datos incluido
 python validation/articles.py                    # artículos
 python validation/interference.py                # interferencia, contra tmm
 python validation/cigs_gloeckler.py              # CIGS gradual
+python validation/two_dimensions.py              # dos dimensiones
 git clone https://github.com/VMLC-PV/PVLC
 python validation/scaps_lecorre.py PVLC          # SCAPS, grupo de Le Corre
 python validation/ionmonger.py simulation_2.0.mat    # iones móviles

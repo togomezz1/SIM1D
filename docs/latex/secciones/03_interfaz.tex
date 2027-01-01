@@ -39,11 +39,11 @@ números de la figura~\ref{fig:ventana} se explican en la tabla~\ref{tab:ventana
 segundo después de cada cambio. \\
 3 & Dispositivo y Condiciones & Dos pestañas: de qué está hecha la celda y cómo se la prueba. \\
 4 & Pila de capas & De arriba hacia abajo es de izquierda a derecha en el dispositivo. La letra indica si la capa es tipo \textbf{n},
-\textbf{p} o intrínseca (\textbf{i}). Los contactos y las interfaces también se pueden elegir. Cada elemento dice si tiene algo especial: composición gradual, túnel o capas ópticas. \\
+\textbf{p} o intrínseca (\textbf{i}). Los contactos, las interfaces y la dirección lateral también se pueden elegir. Cada elemento dice si tiene algo especial: composición gradual, túnel o capas ópticas. \\
 5 & Acciones & Agregar, duplicar, mover o eliminar la capa elegida. \\
-6 & Propiedades & Los parámetros del elemento elegido: capa, interfaz o contacto. \\
+6 & Propiedades & Los parámetros del elemento elegido: capa, interfaz, contacto o dirección lateral. \\
 7 & Resultados & $\Voc$, $\Jsc$, factor de forma y eficiencia. \\
-8 & Gráficas & Nueve pestañas (figura~\ref{fig:pestanas}), y otras cuatro que aparecen cuando se pide lo que muestran (figura~\ref{fig:pestanas2}). \\
+8 & Gráficas & Nueve pestañas (figura~\ref{fig:pestanas}), y otras cuatro que aparecen cuando se pide lo que muestran (figura~\ref{fig:pestanas2}). En dos dimensiones hay una más, \menu{Mapa} (sección~\ref{sec:dosd_ventana}). \\
 9 & Herramientas de la gráfica & Vista completa, desplazar, ampliar y guardar la imagen. Al mover el cursor sobre la gráfica se leen los
 valores. \\
 10 & Punto de operación & Voltaje al que se dibuja el interior de la celda, desde el equilibrio hasta el último punto calculado.
@@ -113,6 +113,8 @@ pueden agregar defectos. Su densidad va en $\cmsq$ y su energía se mide desde l
 \textbf{Contactos} (figura~\ref{fig:contacto}). Con \menu{Banda plana} el metal no dobla las bandas, que es el contacto óhmico ideal.
 Sin esa opción se escribe la función de trabajo del metal, y si no coincide con la del semiconductor aparece una barrera. $S_n$ y $S_p$ son las
 velocidades de recombinación superficial de electrones y huecos.
+
+\textbf{Dirección lateral.} Va al final de la pila y está apagada. Sirve para simular en dos dimensiones, y se explica en la sección~\ref{sec:dosd_ventana}.
 
 \subsection{Opciones de las capas, las interfaces y los contactos}\label{sec:gui_opciones}
 
