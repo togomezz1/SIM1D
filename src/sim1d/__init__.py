@@ -3,6 +3,6 @@
 from .model import Conditions, Contact, Defect, Device, Grading, Interface, Layer, Level, OpticalLayer, load, load_example, save
 from .simulation import Metrics, Result, run
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = ["Conditions", "Contact", "Defect", "Device", "Grading", "Interface", "Layer", "Level", "Metrics", "OpticalLayer",
            "Result", "load", "load_example", "run", "save"]

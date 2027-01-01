@@ -186,7 +186,7 @@ se puede [abrir en Overleaf](https://www.overleaf.com/docs?snip_uri=https://raw.
 |---|---|
 | [`cpp/`](cpp) | Núcleo de cálculo en C++ y su conexión con Python |
 | [`src/sim1d/`](src/sim1d) | Paquete de Python: dispositivo, óptica, barridos, ejemplos e interfaz (`gui/`) |
-| [`tests/`](tests) | 278 pruebas automáticas |
+| [`tests/`](tests) | 293 pruebas automáticas |
 | [`validation/`](validation) | Comparaciones con fórmulas, SCAPS-1D y otros programas, con sus datos |
 | [`docs/`](docs) | Documentación, su fuente y los programas que hacen las gráficas |
 | [`instaladores/`](instaladores) | Cómo se arma el programa para Windows, Linux y macOS |
@@ -206,7 +206,7 @@ físico. Los errores y las propuestas se reciben en [Issues](https://github.com/
 
 ## Citar
 
-> T. Gómez Zuleta, *SIM1D: simulador de celdas solares en una dimensión*, versión 0.2.0, 2026. https://github.com/togomezz1/SIM1D
+> T. Gómez Zuleta, *SIM1D: simulador de celdas solares en una dimensión*, versión 0.2.1, 2027. https://github.com/togomezz1/SIM1D
 
 GitHub da la cita en otros formatos con el botón *Cite this repository*. SIM1D forma parte del trabajo de grado en Física de Tomás Gómez Zuleta en la
 Universidad de Antioquia.

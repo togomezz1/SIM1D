@@ -6,8 +6,8 @@ authors:
   - family-names: "Gómez Zuleta"
     given-names: "Tomás"
     affiliation: "Instituto de Física, Universidad de Antioquia"
-version: 0.2.0
-date-released: 2026-12-31
+version: 0.2.1
+date-released: 2027-01-01
 license: MIT
 repository-code: "https://github.com/togomezz1/SIM1D"
 keywords:

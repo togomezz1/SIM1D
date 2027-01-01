@@ -287,7 +287,7 @@ COMSOL, Sentaurus, Lumerical, nextnano y Setfos son marcas de sus dueños, que n
   y para Intel, y con Clang y GCC. En estado estacionario y con señal alterna los resultados coinciden en diez cifras. En el tiempo, donde el paso se elige sobre
   la marcha, en cuatro, salvo corrientes menores que 10⁻⁹ A/cm².
 - **Memoria:** ningún error con los detectores de Clang (AddressSanitizer y UndefinedBehaviorSanitizer).
-- **Sistemas:** GitHub instala SIM1D, corre las 278 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
+- **Sistemas:** GitHub instala SIM1D, corre las 293 pruebas y abre la ventana en Linux, Windows y macOS con cada cambio
   ([resultados](https://github.com/togomezz1/SIM1D/actions)).
 
 ## Errores que encontró esta validación
