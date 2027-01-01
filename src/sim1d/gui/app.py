@@ -148,10 +148,14 @@ class MainWindow(QMainWindow):
         bar.addWidget(self._auto)
         self._run = QPushButton("Simular")
         self._run.setObjectName("primary")
-        self._run.setShortcut(QKeySequence("Ctrl+R"))
         self._run.setToolTip("Calcular el dispositivo (Ctrl+R; en Mac, ⌘R)")
         self._run.clicked.connect(self._run_or_stop)
         bar.addWidget(self._run)
+        shortcut = QAction("Simular", self)  # no va en el botón: al cambiarle el texto a «Detener», Qt se lo quita
+        shortcut.setShortcut(QKeySequence("Ctrl+R"))
+        shortcut.setAutoRepeat(False)
+        shortcut.triggered.connect(self._simulate_now)
+        self.addAction(shortcut)
 
     def _build_results(self) -> QWidget:
         holder = QWidget()
@@ -331,8 +335,12 @@ class MainWindow(QMainWindow):
         if self._worker:
             self._worker.stop()
         else:
-            self.panel.commit()
-            self.simulate()
+            self._simulate_now()
+
+    def _simulate_now(self) -> None:
+        """Calcula con lo que se ve escrito. Si ya hay un cálculo en marcha, empieza otra vez."""
+        self.panel.commit()
+        self.simulate()
 
     def simulate(self) -> None:
         if self._worker:  # ya hay un cálculo en marcha: se cancela y se repite con los datos nuevos

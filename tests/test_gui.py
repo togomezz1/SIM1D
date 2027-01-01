@@ -400,15 +400,27 @@ def test_what_is_half_typed_is_not_discarded_without_asking(window, monkeypatch)
         window.setWindowModified(False)
 
 
-def test_the_simulate_shortcut_uses_what_is_half_typed(window):
-    """El botón saca el cursor del campo; el atajo, no."""
-    field = find_field(window, "Espesor")
-    half_type(window, field, "0.4")
-    QTest.keyClick(field, Qt.Key.Key_R, Qt.KeyboardModifier.ControlModifier)
-    end = time.time() + 20
-    while window._result is None and time.time() < end:
-        spin(10)
-    assert window._result.device.layers[0].thickness_um == 0.4
+def test_the_simulate_shortcut(window):
+    """Sirve siempre, no solo la primera vez, y usa lo que está a medio escribir. Si ya hay un cálculo, lo repite con lo nuevo."""
+    field, conditions = find_field(window, "Espesor"), window.panel.conditions
+
+    def press(text):
+        half_type(window, field, text)
+        QTest.keyClick(field, Qt.Key.Key_R, Qt.KeyboardModifier.ControlModifier)
+        spin(150)  # si el atajo fuera de un botón, Qt esperaría 100 ms
+
+    for text in ("0.4", "0.5"):
+        press(text)
+        wait(window)
+        assert window._result.device.layers[0].thickness_um == float(text)
+
+    quick, conditions.v_step = conditions.v_step, 1e-4  # con este paso se demora
+    press("0.6")
+    assert window._worker
+    conditions.v_step = quick
+    press("0.7")
+    wait(window)
+    assert window._result.device.layers[0].thickness_um == 0.7
 
 
 def test_auto_simulation_reruns_after_edits(window):
