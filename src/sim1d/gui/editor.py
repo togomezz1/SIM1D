@@ -6,7 +6,7 @@ import copy
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QScrollArea, QTabWidget, QToolButton, QVBoxLayout, QWidget)
 
@@ -293,7 +293,12 @@ class DevicePanel(QWidget):
             w = self._interface_form(which)
         else:
             w = self._contact_form(which)
+        # El formulario anterior puede tener la casilla o la lista que pidió el cambio, y Qt la sigue usando hasta que termina
+        # el clic. Por eso se borra después.
+        before = self._editor_area.takeWidget()
         self._editor_area.setWidget(self._padded(w))
+        if before is not None:
+            QTimer.singleShot(0, lambda: before.deleteLater())
 
     def _refresh_editor(self) -> None:
         """Rehace el formulario sin moverse de donde estaba el usuario."""
