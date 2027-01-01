@@ -427,22 +427,25 @@ class DevicePanel(QWidget):
 
         def choose(key: str) -> None:
             if key == "table":
-                table = self._load_alpha()
-                if table is None:
-                    combo.setCurrentIndex(combo.findData(model))
-                    return
-                owner.absorption = table
-            elif key == model:
-                return
-            else:
+                # Después del clic: con el diálogo abierto, el sistema puede pasar a modo oscuro y la ventana rehace entonces el
+                # formulario, con la lista que lo abrió.
+                QTimer.singleShot(0, load)
+            elif key != model:
                 owner.absorption = {"same": None, "sqrt": {"model": "sqrt", "A": 1e5, "B": 0.0},
                                     "material": {"model": "material", "name": "MAPbI3"}}.get(key, {"model": key})
-            self._edited()
-            self._refresh_editor()
+                self._edited()
+                self._refresh_editor()
+
+        def load() -> None:
+            table = self._load_alpha()
+            if table is not None:
+                owner.absorption = table
+                self._edited()
+            self._refresh_editor()  # si no se eligió ninguna, la lista vuelve a mostrar el modelo que había
 
         options = ((("same", "Como en y = 0"),) if follow else ()) + ABSORPTION
-        combo = f.choice(title, options, model, choose,
-                         "Borde directo: α = (A + B/hν)·√(hν − Eg)" + (". Como en y = 0: la de la capa, corrida con el gap" if follow else ""))
+        f.choice(title, options, model, choose,
+                 "Borde directo: α = (A + B/hν)·√(hν − Eg)" + (". Como en y = 0: la de la capa, corrida con el gap" if follow else ""))
         if model == "sqrt":
             for key, unit in (("A", "cm⁻¹eV⁻½"), ("B", "cm⁻¹eV½")):
                 edit = NumberEdit(current.get(key, 0.0), 0.0)

@@ -62,6 +62,16 @@ def edit(window, name, text):
     return field
 
 
+def pick(combo, key):
+    """Elige con el ratón una opción de una lista."""
+    combo.showPopup()
+    spin(5)
+    view = combo.view()
+    at = view.visualRect(view.model().index(combo.findData(key), 0)).center()
+    QTest.mouseMove(view.viewport(), at)
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=at)
+
+
 @pytest.mark.parametrize("value, text", [(1e17, "1e17"), (2.65e19, "2.65e19"), (0.3, "0.3"), (0, "0"), (1200, "1200"),
                                          (9.9e-32, "9.9e-32"), (1e6, "1e6"), (4.05, "4.05"), (-0.5, "-0.5")])
 def test_number_format(value, text):
@@ -190,6 +200,35 @@ def test_a_defect_with_several_charges(window):
     assert d.degeneracy is False
     choose("donor")
     assert rows() == 2 and d.more == []
+
+
+def test_the_form_can_change_while_a_table_is_chosen(window, monkeypatch, tmp_path):
+    """Con el diálogo abierto, el sistema puede pasar a modo oscuro y la ventana rehace entonces el formulario. Por eso el
+    diálogo espera a que termine el clic en la lista que lo abre."""
+    (tmp_path / "a.txt").write_text("300 1e5\n800 1e3\n", encoding="utf-8")
+    window.panel._select(("layer", 1))
+    layer, opened = window.panel.device.layers[1], []
+
+    def models():
+        return next(c for c in window.panel._editor_area.findChildren(QComboBox) if c.findData("sqrt") >= 0)
+
+    def dialog(*a):
+        opened.append("en medio del clic" if clicking else "después")
+        if not clicking:  # si no, la prueba se cerraría aquí en vez de fallar
+            window.retheme()
+            spin(20)
+        return path, ""
+
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", dialog)
+    for path, model in (("", "silicon"), (str(tmp_path / "a.txt"), "table")):  # primero se cancela
+        clicking = True
+        pick(models(), "table")
+        clicking = False
+        spin(20)
+        assert opened == ["después"]
+        assert layer.absorption["model"] == models().currentData() == model
+        assert window.isWindowModified() == (model == "table")
+        opened.clear()
 
 
 def test_unmarking_the_grading_is_an_edit(window):
