@@ -673,13 +673,14 @@ WideVector Solver2D::voltage_column() const {
     return e;
 }
 
-// Newton acoplado, con el mismo paso amortiguado del 1D.
-bool Solver2D::newton(int max_it) {
+// Newton acoplado, con el mismo paso amortiguado del 1D. Sin `insist` se rinde si da vueltas lejos de la solución: es más
+// rápido cuando todavía queda otro punto de partida por probar.
+bool Solver2D::newton(int max_it, bool insist) {
     constexpr double tol = 1e-7;
     const size_t N = u_.size();
     double before = 1e300;  // cambio en la iteración anterior
     double least = 1e300;   // el menor cambio del potencial hasta ahora
-    int lost = 0;           // cuántas veces no ha bajado de ese, lejos de la solución
+    int lost = 0;           // cuántas veces no ha bajado de ese, estando lejos
     for (int it = 0; it < max_it; ++it) {
         ++iterations_;
         assemble(circuit_.on);
@@ -709,7 +710,7 @@ bool Solver2D::newton(int max_it) {
         for (size_t n = 0; n < N; ++n) du = std::max(du, std::isfinite(d[3 * n].hi) ? std::abs(d[3 * n].hi) : 1e300);
         if (du > 1e4) return false;  // divergió: no insistir
         if (du < least) least = du;
-        else if (du > 4.0 && ++lost > 4) return false;  // da vueltas: es más rápido preparar otro punto de partida
+        else if (du > 4.0 && ++lost > 4 && !insist) return false;
         const double t = du > 4.0 ? 4.0 / du : 1.0;
         // Paso en densidades, siempre positivas. Los pasos muy pequeños ya son lineales, y así conservan las 32 cifras.
         const auto step = [&](DoubleDouble su, DoubleDouble q, double sign) {
@@ -750,7 +751,7 @@ bool Solver2D::attempt() {
     for (bool prepare : {false, true}) {
         try {
             if (prepare) gummel(30);
-            if (newton(prepare ? 60 : 40)) {
+            if (newton(prepare ? 60 : 40, prepare)) {
                 update_share();
                 return true;
             }

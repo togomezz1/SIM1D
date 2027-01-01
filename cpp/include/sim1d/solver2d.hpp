@@ -150,7 +150,7 @@ private:
     WideVector voltage_column() const;
     double step_one(int variable);
     void gummel(int iterations);
-    bool newton(int max_it);
+    bool newton(int max_it, bool insist = true);
     bool attempt();
     std::vector<std::array<double, 2>> densities() const;
     void relax();
