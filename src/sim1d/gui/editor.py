@@ -266,6 +266,7 @@ class DevicePanel(QWidget):
         self._insert(Layer("Capa nueva"))
 
     def _duplicate(self) -> None:
+        self._leave_field()
         L = copy.deepcopy(self.device.layers[self._selection[1]])
         L.name += " (copia)"
         self._insert(L)
@@ -285,7 +286,14 @@ class DevicePanel(QWidget):
 
     # ------------------------------------------------------------ editores
 
+    def _leave_field(self) -> None:
+        """Guarda lo que esté a medio escribir en el formulario, como al pasar a otro campo."""
+        focus = QApplication.focusWidget()
+        if focus is not None and self._editor_area.isAncestorOf(focus):
+            focus.clearFocus()
+
     def _rebuild_editor(self) -> None:
+        self._leave_field()  # primero, para que el formulario nuevo muestre lo que se guardó
         kind, which = self._selection
         if kind == "layer":
             w = self._layer_form(self.device.layers[which])

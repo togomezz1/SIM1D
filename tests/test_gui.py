@@ -231,6 +231,29 @@ def test_the_form_can_change_while_a_table_is_chosen(window, monkeypatch, tmp_pa
         opened.clear()
 
 
+def test_half_typed_values_are_kept(window):
+    """Si el formulario se rehace sin haber salido de un campo, lo escrito se guarda y el campo muestra lo que tiene el modelo."""
+    window.activateWindow()
+    spin(50)
+    p = window.panel
+
+    def field():
+        return next(e for e in p._editor_area.findChildren(NumberEdit) if e.accessibleName().startswith("Espesor"))
+
+    for text, action in (("0.5", lambda: QTest.mouseClick(p._tools["down"], Qt.MouseButton.LeftButton)),
+                         ("0.7", lambda: QTest.mouseClick(p._tools["dup"], Qt.MouseButton.LeftButton)),
+                         ("0.9", window.retheme)):
+        layer = p.device.layers[p._selection[1]]
+        field().setFocus()
+        field().selectAll()
+        QTest.keyClicks(field(), text)
+        action()
+        assert layer.thickness_um == p.device.layers[p._selection[1]].thickness_um == float(text)
+        assert field().text() == text
+        focus = QApplication.focusWidget()
+        assert focus is None or not p.stack.isAncestorOf(focus), "la tecla siguiente cambiaría de capa"
+
+
 def test_unmarking_the_grading_is_an_edit(window):
     """Al desmarcar la composición gradual, el cambio queda registrado y la celda se vuelve a simular."""
     window.panel._select(("layer", 1))
