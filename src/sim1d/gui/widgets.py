@@ -527,7 +527,7 @@ class GradingTable(QWidget):
     def __init__(self, layer: Layer):
         super().__init__()
         self._layer = layer
-        g = layer.grading
+        g = self._grading = layer.grading  # al desmarcar la casilla, la capa se queda sin ella antes de que esta tabla se borre
         grid = QGridLayout(self)
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(8)
@@ -568,7 +568,7 @@ class GradingTable(QWidget):
         for key, label in self._start.items():
             value = getattr(self._layer, key)
             label.setText(fmt(value))
-            if key not in self._layer.grading.end:
+            if key not in self._grading.end:
                 self._end[key].set_value(value)
 
 

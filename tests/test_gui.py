@@ -1,7 +1,9 @@
 """Recorre la interfaz sin pantalla, como lo haría una persona."""
 
 import os
+import sys
 import time
+import traceback
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if os.name == "nt":  # sin pantalla, Qt no encuentra por su cuenta las letras de Windows
@@ -10,7 +12,7 @@ if os.name == "nt":  # sin pantalla, Qt no encuentra por su cuenta las letras de
 import numpy as np
 import pytest
 from matplotlib.image import imread
-from PySide6.QtCore import QEventLoop, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLineEdit, QMessageBox, QPushButton
 from shiboken6 import isValid
@@ -40,12 +42,15 @@ def window(monkeypatch):
     theme.apply(app, theme.LIGHT)
     monkeypatch.setattr(QMessageBox, "exec", lambda self: QMessageBox.StandardButton.Discard)
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: pytest.fail(f"aviso inesperado: {a[2:]}"))
+    errors = []  # Qt sigue adelante cuando algo falla en medio de un clic: sin esto, la prueba no se entera
+    monkeypatch.setattr(sys, "excepthook", lambda *e: errors.append("".join(traceback.format_exception(*e))))
     w = gui.MainWindow()
     w.show()
     yield w
     w.close()
     w.deleteLater()  # si no, cada ventana nueva se demora en cambiar el estilo de las anteriores
     app.sendPostedEvents(None, 0)
+    assert not errors, "\n".join(errors)
 
 
 def edit(window, name, text):
@@ -185,6 +190,27 @@ def test_a_defect_with_several_charges(window):
     assert d.degeneracy is False
     choose("donor")
     assert rows() == 2 and d.more == []
+
+
+def test_unmarking_the_grading_is_an_edit(window):
+    """Al desmarcar la composición gradual, el cambio queda registrado y la celda se vuelve a simular."""
+    window.panel._select(("layer", 1))
+    layer = window.panel.device.layers[1]
+
+    def click():
+        box = next(b for b in window.panel._editor_area.findChildren(QCheckBox) if b.text().startswith("La composición cambia"))
+        QTest.mouseClick(box, Qt.MouseButton.LeftButton, pos=QPoint(8, box.height() // 2))
+
+    click()
+    assert layer.grading is not None
+    window._auto.setChecked(True)
+    wait(window)
+    graded = window._result
+    window.setWindowModified(False)
+    click()
+    assert layer.grading is None and window.isWindowModified()
+    wait(window)
+    assert window._result is not graded and window._result.device.layers[1].grading is None
 
 
 def test_auto_simulation_reruns_after_edits(window):
