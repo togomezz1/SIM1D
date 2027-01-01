@@ -13,6 +13,7 @@ from matplotlib.image import imread
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QFileDialog, QLineEdit, QMessageBox, QPushButton
+from shiboken6 import isValid
 
 from sim1d import Conditions, Device, Lateral, Layer, Level, load, save
 from sim1d.gui import app as gui
@@ -134,6 +135,22 @@ def test_layers_and_interfaces_stay_aligned(window):
         p._select(("layer", 0))
         p._delete()
     assert p.device.interfaces == [] and not p._tools["del"].isEnabled()
+
+
+def test_a_form_outlives_its_own_click(window):
+    """Algunas casillas y listas rehacen el formulario donde están. Qt las sigue usando hasta que termina el clic: si se
+    borran antes, el programa se cierra."""
+    window.panel._select(("layer", 1))
+    form = window.panel._editor_area.widget
+    before, combo = form(), next(c for c in form().findChildren(QComboBox) if c.findData("sqrt") >= 0)
+    combo.setCurrentIndex(combo.findData("sqrt"))
+    combo.activated.emit(combo.currentIndex())
+    assert window.panel.device.layers[1].absorption["model"] == "sqrt"
+    assert form() is not before and isValid(combo)
+    end = time.time() + 10
+    while isValid(combo) and time.time() < end:
+        spin(5)
+    assert not isValid(combo)
 
 
 def test_a_defect_with_several_charges(window):
