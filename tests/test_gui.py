@@ -21,7 +21,7 @@ from shiboken6 import isValid
 from sim1d import Conditions, Defect, Device, Grading, Interface, Layer, Level, OpticalLayer, load
 from sim1d.gui import app as gui
 from sim1d.gui import theme
-from sim1d.gui.widgets import DefectTable, NumberEdit, fmt
+from sim1d.gui.widgets import DefectTable, NumberEdit, ProfileTable, fmt
 
 
 def spin(ms):
@@ -71,6 +71,31 @@ def pick(combo, key):
     at = view.visualRect(view.model().index(combo.findData(key), 0)).center()
     QTest.mouseMove(view.viewport(), at)
     QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=at)
+
+
+def click_on(window, widget):
+    """Un clic como los del ratón: al soltar, lo recibe lo que haya entonces en ese lugar de la ventana."""
+    for area in (window.panel._stack_area, window.panel._editor_area):
+        if area.isAncestorOf(widget):
+            area.ensureWidgetVisible(widget)
+    at = widget.mapTo(window, widget.rect().center())
+    assert window.childAt(at) is widget, "no está a la vista"
+    for half in (QTest.mousePress, QTest.mouseRelease):
+        half(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+        spin(0)
+
+
+def find_field(window, name):
+    return next(e for e in window.panel.findChildren(QLineEdit) if e.accessibleName().startswith(name) and e.isVisible())
+
+
+def half_type(window, field, text):
+    """Escribe en un campo sin pulsar Enter ni salir de él."""
+    window.activateWindow()
+    spin(20)
+    field.setFocus()
+    field.selectAll()
+    QTest.keyClicks(field, text)
 
 
 @pytest.mark.parametrize("value, text", [(1e17, "1e17"), (2.65e19, "2.65e19"), (0.3, "0.3"), (0, "0"), (1200, "1200"),
@@ -271,23 +296,15 @@ def test_the_form_can_change_while_a_table_is_chosen(window, monkeypatch, tmp_pa
 
 def test_half_typed_values_are_kept(window):
     """Si el formulario se rehace sin haber salido de un campo, lo escrito se guarda y el campo muestra lo que tiene el modelo."""
-    window.activateWindow()
-    spin(50)
     p = window.panel
-
-    def field():
-        return next(e for e in p._editor_area.findChildren(NumberEdit) if e.accessibleName().startswith("Espesor"))
-
     for text, action in (("0.5", lambda: QTest.mouseClick(p._tools["down"], Qt.MouseButton.LeftButton)),
                          ("0.7", lambda: QTest.mouseClick(p._tools["dup"], Qt.MouseButton.LeftButton)),
                          ("0.9", window.retheme)):
         layer = p.device.layers[p._selection[1]]
-        field().setFocus()
-        field().selectAll()
-        QTest.keyClicks(field(), text)
+        half_type(window, find_field(window, "Espesor"), text)
         action()
         assert layer.thickness_um == p.device.layers[p._selection[1]].thickness_um == float(text)
-        assert field().text() == text
+        assert find_field(window, "Espesor").text() == text
         focus = QApplication.focusWidget()
         assert focus is None or not p.stack.isAncestorOf(focus), "la tecla siguiente cambiaría de capa"
 
@@ -311,6 +328,33 @@ def test_unmarking_the_grading_is_an_edit(window):
     assert layer.grading is None and window.isWindowModified()
     wait(window)
     assert window._result is not graded and window._result.device.layers[1].grading is None
+
+
+def test_the_click_that_ends_the_typing_counts(window):
+    """Con un valor a medio escribir, un clic en otro elemento guarda el valor, y eso rehace la lista en medio del clic. Aun
+    así, el elemento queda elegido."""
+    p = window.panel
+    layer, places = p.device.layers[1], [("contact", "left"), ("layer", 0), ("iface", 0), ("layer", 1), ("iface", 1), ("layer", 2),
+                                         ("contact", "right")]
+    for k, place in enumerate(places):
+        p._select(("layer", 1))
+        half_type(window, find_field(window, "Espesor"), f"0.{k + 1}")
+        click_on(window, p.stack._group.buttons()[k])
+        assert layer.thickness_um == float(f"0.{k + 1}") and p._selection == place
+        assert QApplication.focusWidget() is p.stack.selected_button()
+
+
+def test_removing_a_point_ends_the_typing(window):
+    """Lo mismo con el «×» de los puntos de una capa gradual. Si al guardar la posición los puntos cambian de orden, el clic no
+    cuenta: bajo el cursor ya hay otro."""
+    p = window.panel
+    grading = p.device.layers[1].grading = Grading([[0.0, 0.0], [0.3, 0.1], [0.6, 0.2], [1.0, 1.0]])
+    p._select(("layer", 1))
+    table = p.findChild(ProfileTable)._table
+    for text, left in (("0.8", [[0.0, 0.0], [0.6, 0.2], [0.8, 0.1], [1.0, 1.0]]), ("0.7", [[0.0, 0.0], [0.7, 0.2], [1.0, 1.0]])):
+        half_type(window, table.cellWidget(1, 0), text)
+        click_on(window, table.cellWidget(2, 2))
+        assert grading.profile == left
 
 
 def test_auto_simulation_reruns_after_edits(window):

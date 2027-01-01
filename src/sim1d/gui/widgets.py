@@ -467,8 +467,10 @@ class ProfileTable(RowTable):
         self._sort()
 
     def _sort(self) -> None:
+        before = self._items[:]
         self._items.sort(key=lambda p: p[0])
-        self._rebuild()
+        if self._items != before:  # rehacerla sin necesidad perdería el clic, o el Tab, con que se salió del campo
+            self._rebuild()
 
     def fill(self, row: int, point: list[float]) -> None:
         for column in (0, 1):

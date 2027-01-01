@@ -95,7 +95,9 @@ class StackView(QWidget):
         def add(button: QPushButton, key: tuple) -> None:
             button.setCheckable(True)
             button.setChecked(key == selection)
-            button.clicked.connect(lambda: self.selected.emit(key))
+            # Al apretar y no al soltar: si un campo quedó a medio escribir, este clic lo termina y la lista se rehace, así que
+            # al soltar el botón ya es otro.
+            button.pressed.connect(lambda: self.selected.emit(key))
             self._group.addButton(button)
             self._box.addWidget(button)
             button.show()  # Qt no ubica los botones nuevos hasta que se muestran
